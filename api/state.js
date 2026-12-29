@@ -438,7 +438,7 @@ export default async function handler(req, res) {
           return res.status(429).json({ error: 'Too many wrong tries. Please wait ' + Math.ceil((fail.until - Date.now()) / 1000) + ' seconds and try again.' });
         const member = s.members.find(m => phone10(m.phone) === ph);
         if (!member) return res.status(403).json({ error: 'This mobile number is not an approved member yet. Please send a Join request first.' });
-        if (!member.pinHash) return res.status(403).json({ error: 'You have not set your PIN yet. Use "First time? Set your PIN" below with your mobile number.' });
+        if (!member.pinHash) return res.status(403).json({ error: 'Your PIN is not set yet. Please contact IC Gym Cell to set your PIN.' });
         if (!pinOk(member, String(b.memberPin))) {
           const f = s.loginFails[ph] || { n: 0, until: 0 };
           f.n = (f.n || 0) + 1;
@@ -465,17 +465,9 @@ export default async function handler(req, res) {
         return res.status(200).json({ ok: true, token: raw, state: publicState(s, member) });
       }
       case 'setPin': {
-        // First-time PIN for an already-approved member who has no PIN yet
-        // (verified by their join mobile number). Once a PIN exists this
-        // stops working — admin can reset it from the Admin Panel.
-        const ph = phone10(b.phone);
-        if (ph.length < 10) return res.status(400).json({ error: 'Enter your 10-digit mobile number.' });
-        if (!validPin(b.memberPin)) return res.status(400).json({ error: 'Create a 4-digit PIN (numbers only).' });
-        const member = s.members.find(m => phone10(m.phone) === ph);
-        if (!member) return res.status(403).json({ error: 'This mobile number is not an approved member yet. Please send a Join request first.' });
-        if (member.pinHash) return res.status(400).json({ error: 'Your PIN is already set. Please login with your mobile number and PIN. If you forgot it, ask the IC Gym Cell to reset it.' });
-        Object.assign(member, pinFields(String(b.memberPin)));
-        break;
+        // Closed: PIN is created at Join time only. Forgot PIN -> admin
+        // resets it from the Admin Panel.
+        return res.status(403).json({ error: 'PIN is created when you join. Forgot your PIN? Contact IC Gym Cell.' });
       }
       case 'logout': {
         if (token) {
@@ -725,10 +717,13 @@ export default async function handler(req, res) {
         break;
       }
       case 'memberPinReset': {
+        // Admin sets a NEW 4-digit PIN for the member (and tells the
+        // student); old sessions are closed.
         if (needAdmin()) return;
         const m = s.members.find(x => x.id === b.id);
         if (!m) return res.status(400).json({ error: 'Member not found.' });
-        delete m.pinHash; delete m.pinSalt;
+        if (!validPin(b.newPin)) return res.status(400).json({ error: 'Set a new 4-digit PIN for this member.' });
+        Object.assign(m, pinFields(String(b.newPin)));
         s.sessions = (s.sessions || []).filter(x => x.memberId !== m.id);
         break;
       }

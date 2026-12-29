@@ -14,7 +14,33 @@ let deviceId='';try{deviceId=localStorage.getItem('gymcell-device')||'';
  if(!deviceId){deviceId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'dev-'+Date.now()+'-'+Math.random().toString(36).slice(2);
   localStorage.setItem('gymcell-device',deviceId)}}catch(e){deviceId='dev-'+Math.random().toString(36).slice(2)}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function show(t,ok=true){const m=$('msg');m.textContent=t;m.className='msg '+(ok?'ok':'err');m.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>m.className='msg',7000)}
+// Haptic feedback: short and sweet; silent where unsupported (iPhone
+// browsers do not allow website vibration) and with reduced motion.
+function buzz(pattern){
+ try{
+  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  if(navigator.vibrate)navigator.vibrate(pattern);
+ }catch(e){}
+}
+const buzzOk=()=>buzz([20,40,20]);
+const buzzErr=()=>buzz([70,40,70]);
+const buzzTick=()=>buzz(8);
+// Floating notification (toast): appears on the same screen at the top,
+// no scrolling needed; auto-hides, has a close button, new replaces old.
+let toastTimer=null;
+function show(t,ok=true){
+ let toast=$('toast');
+ if(!toast){toast=document.createElement('div');toast.id='toast';toast.setAttribute('role','status');
+  toast.innerHTML='<span id="toastText"></span><button id="toastClose" aria-label="Close notification">✕</button>';
+  document.body.appendChild(toast);
+  toast.querySelector('#toastClose').onclick=()=>{toast.classList.remove('show');clearTimeout(toastTimer)};}
+ toast.querySelector('#toastText').textContent=t;
+ toast.className='toast '+(ok?'ok':'err');
+ requestAnimationFrame(()=>toast.classList.add('show'));
+ clearTimeout(toastTimer);
+ toastTimer=setTimeout(()=>toast.classList.remove('show'),4500);
+ if(ok)buzzOk();else buzzErr();
+}
 async function api(body){
  const retryable=!body||['adminState','noticeAdd','noticeEdit','noticeDelete'].includes(body.action);
  for(let attempt=0;attempt<2;attempt++){
@@ -136,15 +162,6 @@ async function doLogin(){
   authToken=d.token;try{localStorage.setItem('gymcell-token',authToken)}catch(e){}
   S=d.state;selected=S.me?S.me.id:null;$('lPin').value='';render();
   show('✅ Welcome, '+(S.me?S.me.name:'member')+'! You are logged in.');
- }catch(e){show(e.message,false)}
-}
-async function doSetPin(){
- const phone=$('sPhone').value.trim(),memberPin=$('sPin').value.trim();
- if(phone.replace(/\D/g,'').length<10)return show('Enter your 10-digit mobile number.',false);
- if(!/^\d{4}$/.test(memberPin))return show('Create a 4-digit PIN (numbers only).',false);
- try{const d=await api({action:'setPin',phone,memberPin});
-  if(d.state)S=d.state;$('sPin').value='';$('lPhone').value=phone;render();
-  show('✅ Your PIN is set. Now login above with your mobile number and PIN.');
  }catch(e){show(e.message,false)}
 }
 async function doLogout(){
@@ -443,7 +460,7 @@ function refreshPinPad(){
 function pinKey(d){
  if(adminUnlocked||pinPadLocked())return;
  if(pinEntry.length>=12)return;
- pinEntry+=d;pinMsg('');renderPinDots();
+ pinEntry+=d;pinMsg('');renderPinDots();buzzTick();
  if(pinEntry.length>=6)submitPin();
 }
 function pinBack(){
@@ -462,7 +479,7 @@ async function submitPin(){
   show('🔓 Admin panel opened.');
  }catch(e){
   pinEntry='';renderPinDots();
-  const dots=$('pinDots');dots.classList.remove('shake');void dots.offsetWidth;dots.classList.add('shake');
+  const dots=$('pinDots');dots.classList.remove('shake');void dots.offsetWidth;dots.classList.add('shake');buzzErr();
   if(/Wrong admin PIN/i.test(e.message)){
    pinAttempts++;
    if(pinAttempts>=5){pinAttempts=0;pinLockUntil=Date.now()+30000;
@@ -529,7 +546,7 @@ async function adminFingerprint(){
   $('adminLock').style.display='none';$('adminPanelWrap').style.display='';
   renderPinDots();pinMsg('');renderAdmin();armAdminIdle();
   show('🔓 Admin panel opened with Fingerprint / Face ID.');
- }catch(e){pinMsg(e&&e.name==='NotAllowedError'?'Fingerprint / Face ID was cancelled. Please try again or use your PIN.':(e.message||'Fingerprint / Face ID failed. Please use your PIN.'))}
+ }catch(e){buzzErr();pinMsg(e&&e.name==='NotAllowedError'?'Fingerprint / Face ID was cancelled. Please try again or use your PIN.':(e.message||'Fingerprint / Face ID failed. Please use your PIN.'))}
 }
 async function enableFingerprint(){
  if(!webauthnSupported())return show('Fingerprint / Face ID is not supported in this browser/app. Please open the website in Chrome/Safari on your phone and try there.',false);
@@ -675,7 +692,10 @@ async function adminAct(body,msg){if(!adminUnlocked||(!adminPin&&!adminToken)){s
 const decide=(id,a)=>adminAct({action:a,id},a==='approve'?'✅ Member approved and added.':'Request rejected.');
 const decideComplaint=(id,a)=>adminAct({action:a,id},a==='complaintApprove'?'✅ Complaint approved and added to Maintenance list.':'Complaint rejected.');
 const addMember=()=>adminAct({action:'addMember',name:$('aName').value,batch:$('aBatch').value,shift:$('aShift').value,designation:$('aDesig').value,phone:$('aPhone').value,memberPin:$('aMemberPin').value.trim()},'✅ Member added.');
-const resetMemberPin=(id,name)=>{if(confirm('Reset PIN for '+name+'? They will set a new PIN with their mobile number (First time? Set your PIN) and will be logged out everywhere.'))adminAct({action:'memberPinReset',id},'✅ PIN reset. The member can now set a new PIN.')};
+const resetMemberPin=(id,name)=>{const v=prompt('Set a new 4-digit PIN for '+name+'. Tell the student this PIN — they will login with it. They will be logged out everywhere.');
+ if(v===null)return;
+ if(!/^\d{4}$/.test(v.trim()))return show('PIN must be exactly 4 digits.',false);
+ adminAct({action:'memberPinReset',id,newPin:v.trim()},'✅ New PIN set for '+name+'. Please tell the student their new PIN.')}
 const delMember=id=>{if(confirm('Remove this member?'))adminAct({action:'deleteMember',id},'Member removed.')};
 const resetMemberDevice=(id,name)=>{if(confirm('Reset device for '+name+'? Their old phone will be unlinked and logged out. They can then login from their new phone.'))adminAct({action:'memberDeviceReset',id},'✅ Device reset. The member can now login from a new phone.')};
 const unblockChat=(id,name)=>{if(confirm('Unblock chat for '+name+'? Their warning count will be cleared.'))adminAct({action:'chatUnblock',id},'✅ Chat unblocked for '+name+'.')};

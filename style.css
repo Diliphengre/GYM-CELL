@@ -469,3 +469,18 @@ filter:drop-shadow(0 0 7px rgba(255,190,80,.85))}
 section.locked>*:not(.lock-page){display:none!important}
 section.locked>.lock-page{display:block}
 .login-box{margin-top:26px;border-top:1px solid rgba(255,255,255,.14);padding-top:6px}
+
+/* Floating notification (toast) — same screen, top, no scroll needed */
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 14px);transform:translate(-50%,-24px);
+ z-index:9999;width:min(92vw,440px);display:flex;align-items:flex-start;gap:10px;
+ padding:14px 16px;border-radius:18px;font-weight:800;font-size:15px;line-height:1.45;color:#fff;
+ opacity:0;pointer-events:none;transition:opacity .28s ease,transform .28s ease;
+ backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);
+ box-shadow:0 18px 44px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.4)}
+.toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast.ok{background:rgba(8,92,48,.88);border:1px solid rgba(80,255,165,.55)}
+.toast.err{background:rgba(128,16,28,.9);border:1px solid rgba(255,120,120,.6)}
+.toast #toastText{flex:1;min-width:0;overflow-wrap:anywhere}
+.toast #toastClose{flex:none;width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,.45);
+ background:rgba(255,255,255,.14);color:#fff;font-weight:900;cursor:pointer;line-height:1}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}

@@ -49,7 +49,6 @@
 <button id="markBtn">✅ MARK ATTENDANCE</button>
 <p class="hint" id="markHint">Select your name below, then tap Mark Attendance. Attendance works only within 100 m of the gym.</p>
 <div class="banner" id="reminder"></div>
-<div class="msg" id="msg"></div>
 
 <section id="attendance"><div class="lock-page"><div class="lock-ic">🔒</div><h3>Members Only</h3><p>Please join and login to mark attendance.</p><button class="btn" onclick="goJoinLogin()">Join / Login</button></div><h2>Mark Attendance (In / Out)</h2>
 <label>Search your name</label><input id="search" placeholder="Type your name…">
@@ -143,11 +142,7 @@
 <label>Mobile number</label><input id="lPhone" inputmode="tel" autocomplete="tel" placeholder="+91 …">
 <label>4-digit PIN</label><input id="lPin" inputmode="numeric" autocomplete="current-password" type="password" maxlength="4" placeholder="4-digit PIN">
 <button class="btn" onclick="doLogin()">Login</button>
-<h3 style="margin-top:22px">First time? Set your PIN</h3>
-<p class="muted">Already an approved member but never set a PIN? Enter your join mobile number and create your 4-digit PIN here, then login above.</p>
-<label>Mobile number</label><input id="sPhone" inputmode="tel" autocomplete="tel" placeholder="+91 …">
-<label>Create a 4-digit PIN</label><input id="sPin" inputmode="numeric" autocomplete="new-password" type="password" maxlength="4" placeholder="4-digit PIN">
-<button class="btn grey" onclick="doSetPin()">Set My PIN</button>
+<p class="muted" style="margin-top:12px">Forgot your PIN? Contact IC Gym Cell.</p>
 </div>
 </div></section>
 
