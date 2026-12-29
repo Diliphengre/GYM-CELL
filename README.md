@@ -63,7 +63,7 @@ Both apps open the live GYM CELL web app full-screen, so every update appears au
 ## Contact and Admin
 - Contact Us is always visible at the bottom of the page, with tap-to-call numbers.
 - The Admin Panel is separate from the student menus, opened with a PIN, and it can also open with Face ID / fingerprint.
-- If a member forgets their PIN, a ready-written WhatsApp message goes to the admin, and the Device Reset option is right there beside it.
+- If a member forgets their PIN, a ready-written WhatsApp message goes to the admin. Members can login from any phone with their mobile number and PIN — one mobile number has one account.
 
 ## Where the app runs
 - Website: https://gym-cell-gmc-barmer.vercel.app — opens on phone, PC, anywhere.

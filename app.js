@@ -8,11 +8,6 @@ const photoImages={},photoLoading={};
 let likedPhotos=[];try{likedPhotos=JSON.parse(localStorage.getItem('gymcell-photo-likes')||'[]')}catch(e){}
 try{myStreakId=localStorage.getItem('gymcell-my-streak')||null}catch(e){}
 const $=id=>document.getElementById(id);
-// One device, one account: this phone keeps a random device ID; the server
-// binds the account to it on first login (only a hash is stored server-side).
-let deviceId='';try{deviceId=localStorage.getItem('gymcell-device')||'';
- if(!deviceId){deviceId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'dev-'+Date.now()+'-'+Math.random().toString(36).slice(2);
-  localStorage.setItem('gymcell-device',deviceId)}}catch(e){deviceId='dev-'+Math.random().toString(36).slice(2)}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Haptic feedback: short and sweet; silent where unsupported (iPhone
 // browsers do not allow website vibration) and with reduced motion.
@@ -46,8 +41,8 @@ async function api(body){
  for(let attempt=0;attempt<2;attempt++){
   try{
    const r=await fetch('/api/state',{method:body?'POST':'GET',cache:'no-store',
-    headers:{'Content-Type':'application/json','X-Device-Id':deviceId,...(authToken?{Authorization:'Bearer '+authToken}:{})},
-    body:body?JSON.stringify({deviceId,...(authToken&&!body.token?{token:authToken}:{}),...body}):undefined});
+    headers:{'Content-Type':'application/json',...(authToken?{Authorization:'Bearer '+authToken}:{})},
+    body:body?JSON.stringify({...(authToken&&!body.token?{token:authToken}:{}),...body}):undefined});
    const d=await r.json().catch(()=>({}));
    if(!r.ok)throw new Error(d.error||'Something went wrong. Please try again.');
    return d;
@@ -785,8 +780,8 @@ function renderAdmin(){
  <div style="margin-top:8px"><button class="btn small green" onclick="unblockChat('${m.id}','${esc(m.name)}')">Unblock chat</button></div></div>`).join('')
  :'<p class="muted">No chat warnings or blocks.</p>'}
  <h3>Members (${adminData.members.length})</h3>
- ${adminData.members.map(m=>`<div class="card"><b>${esc(m.name)}</b> <span class="muted">${esc(m.phone)}</span><br>${batchTag(m.batch)}<span class="tag">${esc(m.shift)}</span><span class="tag">${esc(m.designation)}</span><span class="tag ${m.hasPin?'green':'amber'}">${m.hasPin?'PIN set':'No PIN yet'}</span><span class="tag ${m.hasDevice?'green':'amber'}">${m.hasDevice?'Phone linked':'No phone linked'}</span>${m.chatBlocked?'<span class="tag red">Chat blocked</span>':(m.chatWarnings?'<span class="tag amber">Chat warning '+esc(m.chatWarnings)+'</span>':'')}
- <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="resetMemberPin('${m.id}','${esc(m.name)}')">Reset PIN</button><button class="btn small grey" onclick="resetMemberDevice('${m.id}','${esc(m.name)}')">Reset device</button></div>
+ ${adminData.members.map(m=>`<div class="card"><b>${esc(m.name)}</b> <span class="muted">${esc(m.phone)}</span><br>${batchTag(m.batch)}<span class="tag">${esc(m.shift)}</span><span class="tag">${esc(m.designation)}</span><span class="tag ${m.hasPin?'green':'amber'}">${m.hasPin?'PIN set':'No PIN yet'}</span>${m.chatBlocked?'<span class="tag red">Chat blocked</span>':(m.chatWarnings?'<span class="tag amber">Chat warning '+esc(m.chatWarnings)+'</span>':'')}
+ <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="resetMemberPin('${m.id}','${esc(m.name)}')">Reset PIN</button></div>
  <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="editMemberPhone('${m.id}','${esc(m.name)}','${esc(m.phone)}')">Edit mobile</button><button class="btn small" onclick="delMember('${m.id}')">Remove member</button></div></div>`).join('')}`;
  fillAdminWorkout();
  loadPhotoImages();
@@ -815,7 +810,6 @@ const resetMemberPin=(id,name)=>{const v=prompt('Set a new 4-digit PIN for '+nam
  if(!/^\d{4}$/.test(v.trim()))return show('PIN must be exactly 4 digits.',false);
  adminAct({action:'memberPinReset',id,newPin:v.trim()},'✅ New PIN set for '+name+'. Please tell the student their new PIN.')}
 const delMember=id=>{if(confirm('Remove this member?'))adminAct({action:'deleteMember',id},'Member removed.')};
-const resetMemberDevice=(id,name)=>{if(confirm('Reset device for '+name+'? Their old phone will be unlinked and logged out. They can then login from their new phone.'))adminAct({action:'memberDeviceReset',id},'✅ Device reset. The member can now login from a new phone.')};
 const unblockChat=(id,name)=>{if(confirm('Unblock chat for '+name+'? Their warning count will be cleared.'))adminAct({action:'chatUnblock',id},'✅ Chat unblocked for '+name+'.')};
 const editMemberPhone=(id,name,phone)=>{const v=prompt('Mobile number for '+name,phone);if(v===null)return;
  if(v.replace(/\D/g,'').length<10)return show('Enter a valid mobile number.',false);

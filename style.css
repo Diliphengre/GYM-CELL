@@ -532,9 +532,4 @@ section.locked>.lock-page{display:block}
  -webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);
  transition:transform .15s ease}
 .forgot-pin-btn:active{transform:scale(.97)}
-.device-reset-btn{display:block;text-decoration:none;width:100%;margin-top:10px;padding:11px 14px;border-radius:18px;cursor:pointer;
- color:rgba(255,255,255,.92);font-size:14px;font-weight:800;text-align:center;
- background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.28);
- box-shadow:inset 0 1px 0 rgba(255,255,255,.35);transition:transform .15s ease}
-.device-reset-btn:active{transform:scale(.97)}
 

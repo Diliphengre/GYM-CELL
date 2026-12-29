@@ -198,10 +198,9 @@ function authMember(s, token) {
   if (!sess) return null;
   return s.members.find(m => m.id === sess.memberId) || null;
 }
-// One device, one account: the browser keeps a random device ID; only its
-// hash is stored on the member/session. First login binds the account.
-const deviceHashOf = v => { const d = clean(v, 100); return d ? crypto.createHash('sha256').update('device:' + d).digest('hex') : ''; };
-function authSession(s, token, deviceId) {
+// No device lock (sir, 2026-12-30): a member can login from any phone with
+// mobile number + PIN. Any old deviceHash left in stored data is ignored.
+function authSession(s, token) {
   if (!token) return null;
   const th = crypto.createHash('sha256').update(String(token)).digest('hex');
   const now = Date.now();
@@ -210,10 +209,6 @@ function authSession(s, token, deviceId) {
   if (!sess) return null;
   const member = s.members.find(m => m.id === sess.memberId) || null;
   if (!member) return null;
-  const dh = deviceHashOf(deviceId);
-  // A session opened on the bound phone does not work from another phone.
-  if (sess.deviceHash && dh && sess.deviceHash !== dh) return null;
-  if (member.deviceHash && dh && member.deviceHash !== dh) return null;
   return { sess, member };
 }
 // Duplicate mobile: one mobile number = one account (approved or pending).
@@ -326,7 +321,7 @@ function adminStatePayload(s) {
     ok: true,
     joinRequests: s.joinRequests.filter(r => r.status === 'pending').map(({ pinHash, pinSalt, ...r }) => r),
     complaints: (s.complaints || []).filter(c => c.status === 'pending'),
-    members: s.members.map(({ pinHash, pinSalt, deviceHash, ...m }) => ({ ...m, hasPin: !!pinHash, hasDevice: !!deviceHash,
+    members: s.members.map(({ pinHash, pinSalt, deviceHash, ...m }) => ({ ...m, hasPin: !!pinHash,
       chatWarnings: m.chatWarnings || 0, chatBlocked: !!m.chatBlocked })),
     adminCreds: (s.adminCreds || []).map(c => ({ id: c.id, label: c.label, createdAt: c.createdAt })),
     maintenance: s.maintenance || [],
@@ -416,7 +411,7 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       const s0 = await load();
       const tok = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
-      const sess0 = authSession(s0, tok, req.headers['x-device-id']);
+      const sess0 = authSession(s0, tok);
       return res.status(200).json(publicState(s0, sess0 ? sess0.member : null));
     }
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
@@ -424,8 +419,7 @@ export default async function handler(req, res) {
     const s = await load();
     const admin = () => (process.env.ADMIN_PIN && String(b.pin || '') === process.env.ADMIN_PIN) || adminTokenOk(s, b.adminToken);
     const token = b.token || String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
-    const deviceId = b.deviceId || req.headers['x-device-id'];
-    const authSess = authSession(s, token, deviceId);
+    const authSess = authSession(s, token);
     const me = authSess ? authSess.member : null;
     const needMember = () => { if (!me) { res.status(403).json({ error: 'Members only. Please join and login first.' }); return true; } return false; };
     const needAdmin = () => { if (!admin()) { res.status(403).json({ error: 'Wrong admin PIN.' }); return true; } return false; };
@@ -461,20 +455,13 @@ export default async function handler(req, res) {
           await save(s);
           return res.status(403).json({ error: 'Incorrect PIN. Please try again.' });
         }
-        // One device, one account.
-        const dh = deviceHashOf(deviceId);
-        if (!dh) return res.status(400).json({ error: 'Please reopen the app and try again.' });
-        if (member.deviceHash && member.deviceHash !== dh)
-          return res.status(403).json({ error: 'This account is linked to another phone. If you changed your phone, please contact IC Gym Cell.' });
-        if (s.members.some(m => m.id !== member.id && m.deviceHash === dh))
-          return res.status(403).json({ error: 'This phone is already linked to another account. One phone can be used for only one account. If you changed your phone, please contact IC Gym Cell.' });
-        if (!member.deviceHash) member.deviceHash = dh; // first login binds the phone
+        delete member.deviceHash; // clear any old device binding
         delete s.loginFails[ph];
         const raw = crypto.randomBytes(32).toString('hex');
         if (!Array.isArray(s.sessions)) s.sessions = [];
         s.sessions = s.sessions.filter(x => Date.parse(x.expiresAt) > Date.now());
         s.sessions.push({ tokenHash: crypto.createHash('sha256').update(raw).digest('hex'),
-          memberId: member.id, deviceHash: dh, expiresAt: new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString() });
+          memberId: member.id, expiresAt: new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString() });
         await save(s);
         return res.status(200).json({ ok: true, token: raw, state: publicState(s, member) });
       }
@@ -496,11 +483,6 @@ export default async function handler(req, res) {
         const member = me; // attendance only for yourself
         if (b.memberId && b.memberId !== me.id)
           return res.status(403).json({ error: 'You can mark attendance only for yourself.' });
-        const adh = deviceHashOf(deviceId);
-        if (!adh) return res.status(400).json({ error: 'Please reopen the app and try again.' });
-        if (me.deviceHash && me.deviceHash !== adh)
-          return res.status(403).json({ error: 'Attendance can be marked only from your linked phone. If you changed your phone, please contact IC Gym Cell.' });
-        if (!me.deviceHash) { me.deviceHash = adh; if (authSess) authSess.sess.deviceHash = adh; }
         const lat = Number(b.lat), lng = Number(b.lng);
         if (!isFinite(lat) || !isFinite(lng)) return res.status(400).json({ error: 'Location is required to mark attendance.' });
         const d = Math.round(distM(lat, lng, GYM.lat, GYM.lng));
@@ -681,14 +663,6 @@ export default async function handler(req, res) {
         const m = s.members.find(x => x.id === b.id);
         if (!m) return res.status(400).json({ error: 'Member not found.' });
         m.chatWarnings = 0; m.chatBlocked = false;
-        break;
-      }
-      case 'memberDeviceReset': {
-        if (needAdmin()) return;
-        const m = s.members.find(x => x.id === b.id);
-        if (!m) return res.status(400).json({ error: 'Member not found.' });
-        delete m.deviceHash;
-        s.sessions = (s.sessions || []).filter(x => x.memberId !== m.id);
         break;
       }
       case 'editMemberPhone': {
