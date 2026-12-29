@@ -4,6 +4,17 @@ This app is built for the gym at GMC Barmer, where students from different batch
 
 **Live app:** https://gym-cell-gmc-barmer.vercel.app
 
+## Screenshots
+
+<p align="center">
+  <img src="https://gym-cell-gmc-barmer.vercel.app/screenshots/screenshot-home.jpg" width="220" alt="GYM CELL home screen">
+  <img src="https://gym-cell-gmc-barmer.vercel.app/screenshots/screenshot-attendance.jpg" width="220" alt="GYM CELL attendance screen">
+  <img src="https://gym-cell-gmc-barmer.vercel.app/screenshots/screenshot-workout.jpg" width="220" alt="GYM CELL today's workout screen">
+  <img src="https://gym-cell-gmc-barmer.vercel.app/screenshots/screenshot-records.jpg" width="220" alt="GYM CELL student records and streak screen">
+</p>
+
+<p align="center"><i>Home &nbsp;•&nbsp; Attendance &nbsp;•&nbsp; Today's Workout &nbsp;•&nbsp; Records &amp; Streak</i></p>
+
 ## Members and Joining
 - A new student sends a join request from the Join tab — with name, batch, Morning/Evening shift, designation, and mobile number.
 - The student becomes a member only after the admin approves the request.
@@ -54,3 +65,7 @@ Nursing Officer
 Email: [heydiliphengre@gmail.com](mailto:heydiliphengre@gmail.com)
 
 [![Follow me on Instagram](https://img.shields.io/badge/Follow%20me%20on%20Instagram-%40dr.hengre-E4405F?style=for-the-badge&logo=instagram&logoColor=white)](https://www.instagram.com/dr.hengre/)
+
+## License
+
+This project is licensed under the MIT License — see [LICENSE](LICENSE).
