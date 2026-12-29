@@ -21,7 +21,7 @@ The iPhone app is available as a stable release — **[GYM CELL v1.0.0](https://
 
 - The IPA is unsigned, so it is installed by sideloading: sign it with your own Apple ID using **AltStore** or **Sideloadly**, then install it on your iPhone.
 - With a free Apple ID, the signing expires after 7 days and the app needs to be re-signed.
-- The IPA is tested and works properly.
+- Tested on iPhone (iOS 27.3.1).
 - The app opens the live GYM CELL web app full-screen, so every update appears automatically — no reinstall needed.
 
 ## Members and Joining
