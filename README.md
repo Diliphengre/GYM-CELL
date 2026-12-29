@@ -45,3 +45,12 @@ This app is built for the gym at GMC Barmer, where students from different batch
 - Any update made on the website appears in the app automatically, no reinstall needed.
 
 Developed and Maintained by **DILIP HENGRE** 🫶
+
+## Contact
+
+**Dilip Hengre**
+Nursing Officer
+
+Email: [heydiliphengre@gmail.com](mailto:heydiliphengre@gmail.com)
+
+[![Follow me on Instagram](https://img.shields.io/badge/Follow%20me%20on%20Instagram-%40dr.hengre-E4405F?style=for-the-badge&logo=instagram&logoColor=white)](https://www.instagram.com/dr.hengre/)
