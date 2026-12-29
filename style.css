@@ -1,0 +1,471 @@
+
+:root{--red:#e11d2e;--maroon:#7a1020;--glow:#ff4655;--ink:#f7f1ee;--muted:#d3c4bf;--glass:rgba(22,17,21,.86);--line:rgba(255,96,96,.22)}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0b090c;color:var(--ink);min-height:100vh}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(5,3,6,.78),rgba(12,5,9,.92) 55%,rgba(5,3,6,.97)),url('hero.jpg') center/cover no-repeat}
+header{position:relative;overflow:visible;color:#fff;text-align:center;padding:44px 16px 40px;isolation:isolate;border-bottom:2px solid rgba(255,70,85,.55);box-shadow:0 12px 40px rgba(225,29,46,.25)}
+header::before{content:"";position:absolute;inset:-6%;z-index:-2;background:url('hero.jpg') center 42%/cover no-repeat;animation:heroZoom 20s ease-in-out infinite alternate}
+header::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(0,0,0,.42),rgba(60,4,14,.55) 62%,rgba(8,4,7,.94)),radial-gradient(ellipse at 50% 0%,rgba(225,29,46,.35),transparent 62%)}
+@keyframes heroZoom{from{transform:scale(1.04) translateY(0)}to{transform:scale(1.16) translateY(-1.5%)}}
+header img{width:104px;height:104px;border-radius:50%;object-fit:cover;background:#5c0a18;border:3px solid var(--glow);box-shadow:0 0 0 5px rgba(225,29,46,.25),0 0 34px rgba(255,70,85,.65)}
+h1{margin:14px 0 4px;font-size:clamp(42px,11vw,60px);font-weight:900;font-style:italic;letter-spacing:3px;line-height:1;text-shadow:0 3px 0 rgba(122,16,32,.9),0 0 30px rgba(255,70,85,.75)}
+header p{margin:0;font-size:13px;font-weight:700;letter-spacing:2.5px;color:#ffe9e4;text-shadow:0 1px 8px #000}
+header .tagline{margin-top:12px;display:inline-block;padding:6px 16px;border:1px solid rgba(255,120,120,.65);border-radius:999px;background:rgba(122,16,32,.55);font-size:11px;letter-spacing:3px;color:#ffd9d2}
+main{max-width:760px;margin:0 auto;padding:16px 14px 90px;animation:fadeUp .55s ease both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:14px 0}
+@media (min-width:560px){.stats{grid-template-columns:repeat(4,1fr)}}
+.stat{background:linear-gradient(160deg,rgba(64,10,20,.88),var(--glass));border:1px solid var(--line);border-top:3px solid var(--red);border-radius:16px;padding:16px 8px;text-align:center;box-shadow:0 10px 28px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08);backdrop-filter:blur(10px)}
+.stat b{font-size:34px;display:block;color:#ff5a66;text-shadow:0 0 18px rgba(255,70,85,.65);line-height:1.1}
+.stat span{font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted)}
+#markBtn{width:100%;padding:21px 16px;font-size:clamp(19px,5.4vw,24px);font-weight:900;font-style:italic;letter-spacing:1px;border:0;border-radius:18px;background:linear-gradient(135deg,#1ed760,#0d9b4c 55%,#087a3a);color:#fff;cursor:pointer;animation:pulseBtn 1.9s ease-in-out infinite}
+@keyframes pulseBtn{0%,100%{box-shadow:0 8px 26px rgba(20,200,100,.45),0 0 0 0 rgba(30,215,96,.5)}50%{box-shadow:0 8px 34px rgba(20,200,100,.65),0 0 0 10px rgba(30,215,96,0)}}
+#markBtn:active{transform:scale(.985)}
+.hint{text-align:center;color:var(--muted);font-size:13px;margin:10px 4px 0;text-shadow:0 1px 6px #000}
+nav{display:flex;gap:8px;overflow:auto;padding:16px 2px 6px;scrollbar-width:none}nav::-webkit-scrollbar{display:none}
+nav button{flex:1;white-space:nowrap;padding:11px 15px;border-radius:999px;border:1px solid var(--line);background:rgba(24,18,23,.88);color:var(--ink);font-weight:800;cursor:pointer;backdrop-filter:blur(8px)}
+nav button.on{background:linear-gradient(135deg,#c21427,#7a1020);color:#fff;border-color:#ff5a66;box-shadow:0 6px 20px rgba(225,29,46,.5)}
+section{display:none;background:var(--glass);border:1px solid var(--line);border-radius:18px;padding:19px;margin-top:12px;box-shadow:0 16px 40px rgba(0,0,0,.55);backdrop-filter:blur(12px)}
+section.on{display:block;animation:fadeUp .4s ease both}
+.contact-always{display:block;background:var(--glass);border:1px solid var(--line);border-radius:18px;padding:19px;margin-top:12px;box-shadow:0 16px 40px rgba(0,0,0,.55);backdrop-filter:blur(12px)}
+h2{margin:0 0 13px;font-size:21px;font-weight:900;letter-spacing:.4px;border-left:4px solid var(--red);padding-left:10px}
+h3{color:#ffb3ab;letter-spacing:.4px}
+label{display:block;font-size:13px;font-weight:800;margin:12px 0 5px;color:#f0ddd7}
+input,select,textarea{width:100%;padding:12px;border:1px solid rgba(255,150,150,.32);border-radius:11px;font-size:16px;background:rgba(10,8,12,.82);color:#fff;color-scheme:dark}
+input::placeholder,textarea::placeholder{color:#9d8d89}
+input:focus,select:focus,textarea:focus{outline:2px solid rgba(255,70,85,.75);outline-offset:1px;border-color:var(--glow);box-shadow:0 0 16px rgba(225,29,46,.35)}
+.btn{width:100%;padding:14px;margin-top:16px;border:0;border-radius:13px;background:linear-gradient(135deg,#d61c30,#7a1020);color:#fff;font-size:16px;font-weight:900;cursor:pointer;box-shadow:0 8px 22px rgba(225,29,46,.38)}
+.btn:active{transform:scale(.99)}
+.btn.green{background:linear-gradient(135deg,#1ed760,#0a8a44);box-shadow:0 8px 22px rgba(20,200,100,.35)}
+.btn.grey{background:linear-gradient(135deg,#4a3f47,#2a2229);box-shadow:0 8px 20px rgba(0,0,0,.45)}
+.btn.small{width:auto;padding:8px 14px;margin:0;font-size:14px}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.card{border:1px solid rgba(255,150,150,.2);background:linear-gradient(160deg,rgba(255,255,255,.055),rgba(255,255,255,.018));border-radius:14px;padding:14px;margin:10px 0}
+.card b{font-size:16px}
+.tag{display:inline-block;background:rgba(163,22,33,.42);color:#ffd9d2;border:1px solid rgba(255,120,120,.35);border-radius:999px;padding:2px 9px;font-size:12px;font-weight:800;margin:4px 4px 0 0}
+.muted{color:var(--muted);font-size:13px}
+.msg{padding:12px;border-radius:11px;margin:12px 0;display:none;font-weight:700}
+.msg.ok{display:block;background:rgba(10,90,48,.85);color:#c9ffe0;border:1px solid rgba(60,255,150,.45)}
+.msg.err{display:block;background:rgba(110,10,20,.88);color:#ffe0e0;border:1px solid rgba(255,100,100,.5)}
+.banner{background:rgba(96,70,4,.88);border:1px solid rgba(255,205,70,.6);color:#ffedb5;padding:13px;border-radius:13px;margin:12px 0;font-weight:800;display:none}
+a.call{display:block;text-decoration:none;color:var(--ink)}
+a.principal-card{display:flex;align-items:center;gap:16px}
+a.principal-card img{flex:0 0 92px;width:92px;height:92px;border-radius:50%;object-fit:cover;background:#fff;box-shadow:0 0 0 3px rgba(225,29,46,.55),0 8px 24px rgba(225,29,46,.35)}
+a.principal-card .pc-main{min-width:0}
+a.principal-card .pc-name{font-size:18px;font-weight:900;line-height:1.25}
+a.principal-card .pc-post{color:var(--muted);font-size:13px;font-weight:700;margin-top:3px;line-height:1.35}
+a.principal-card .pc-phone{margin-top:7px;font-weight:800}
+.qr{display:flex;justify-content:center;margin:12px auto;padding:10px;background:#fff;border-radius:14px;width:max-content;max-width:100%}
+footer{text-align:center;color:#b9a7a2;font-size:12px;letter-spacing:1.5px;padding:22px;text-shadow:0 1px 6px #000}
+.sel{outline:3px solid #1ed760;box-shadow:0 0 22px rgba(30,215,96,.4)}
+.tag.green{background:rgba(10,110,55,.5);color:#c9ffe0;border-color:rgba(60,255,150,.4)}
+.tag.red{background:rgba(140,15,28,.55);color:#ffe0e0;border-color:rgba(255,100,100,.45)}
+.tag.amber{background:rgba(120,88,4,.55);color:#ffedb5;border-color:rgba(255,205,70,.45)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 6px;border-bottom:1px solid rgba(255,150,150,.16);text-align:left}
+th{color:#ff8f97;letter-spacing:.5px}
+.notice-img{display:block;width:100%;max-height:560px;object-fit:contain;background:rgba(0,0,0,.45);border:1px solid rgba(255,150,150,.25);border-radius:13px;margin:10px 0;cursor:zoom-in}
+.notice-thumb{display:block;width:100%;max-height:190px;object-fit:cover;border:1px solid rgba(255,150,150,.25);border-radius:12px;margin:8px 0;cursor:zoom-in}
+.img-preview{margin-top:10px}
+.img-preview img{display:block;width:100%;max-height:320px;object-fit:contain;background:rgba(0,0,0,.45);border:1px solid rgba(255,150,150,.3);border-radius:13px}
+input[type=file]{padding:11px;font-size:15px}
+#imgOverlay{position:fixed;inset:0;z-index:99;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.93);padding:14px;cursor:zoom-out}
+#imgOverlay.open{display:flex}
+#imgOverlay img{max-width:100%;max-height:94vh;object-fit:contain;border-radius:12px;box-shadow:0 18px 60px rgba(0,0,0,.8)}
+.lb-row{display:flex;align-items:center;gap:12px;padding:11px 4px;border-bottom:1px solid rgba(255,150,150,.16)}
+.lb-row:last-child{border-bottom:0}
+.lb-rank{flex:0 0 38px;width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px;background:rgba(163,22,33,.42);color:#ffd9d2;border:1px solid rgba(255,120,120,.4)}
+.lb-rank.r1{background:linear-gradient(145deg,#ffe27a,#d9a400);color:#4a3200;border-color:#ffe27a;box-shadow:0 0 16px rgba(255,205,70,.55)}
+.lb-rank.r2{background:linear-gradient(145deg,#f2f2f2,#a8a8b3);color:#2c2c33;border-color:#e8e8ee;box-shadow:0 0 14px rgba(220,220,230,.45)}
+.lb-rank.r3{background:linear-gradient(145deg,#f0b27a,#a35a24);color:#3d1e05;border-color:#f0b27a;box-shadow:0 0 14px rgba(240,160,90,.45)}
+.lb-main{flex:1;min-width:0}
+.lb-days{text-align:right;font-weight:900;color:#ff8f97;white-space:nowrap}
+.lb-days span{display:block;font-size:11px;font-weight:700;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){header::before,#markBtn,main,section.on{animation:none}}
+/* ===== Liquid Glass (Apple iOS 26 style) — design only, 2026-12-29 =====
+   Translucent frosted surfaces over the fixed gym backdrop, bright specular
+   top edge, thin light border, soft depth, pill shapes. Solid dark fallback
+   where backdrop-filter is unsupported (old Android WebView). */
+body::before{background:radial-gradient(ellipse 90% 55% at 15% -5%,rgba(225,29,46,.38),transparent 60%),radial-gradient(ellipse 80% 50% at 95% 30%,rgba(255,120,60,.16),transparent 60%),radial-gradient(ellipse 90% 60% at 50% 110%,rgba(122,16,32,.45),transparent 65%),linear-gradient(180deg,rgba(5,3,6,.52),rgba(12,5,9,.72) 55%,rgba(5,3,6,.88)),url('hero.jpg') center/cover no-repeat}
+header{border-bottom:1px solid rgba(255,255,255,.22)}
+header .tagline{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.38);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 18px rgba(0,0,0,.35)}
+header img{border:2px solid rgba(255,255,255,.55);box-shadow:0 0 0 5px rgba(255,255,255,.10),inset 0 1px 0 rgba(255,255,255,.5),0 14px 34px rgba(0,0,0,.5),0 0 34px rgba(255,70,85,.45)}
+/* Glass surfaces — readable translucent default (also the no-blur fallback) */
+section,.contact-always,.stat{background:linear-gradient(150deg,rgba(255,255,255,.13),rgba(255,255,255,.04) 42%,rgba(255,255,255,.07)),rgba(26,18,26,.80);border:1px solid rgba(255,255,255,.26);box-shadow:inset 0 1px 0 rgba(255,255,255,.38),inset 0 -1px 0 rgba(255,255,255,.07),inset 1px 0 0 rgba(255,255,255,.10),0 18px 44px rgba(0,0,0,.48)}
+section,.contact-always{border-radius:28px}
+.stat{border-radius:24px;border-top:1px solid rgba(255,255,255,.26)}
+.stat b{color:#ff6b76}
+.card{background:linear-gradient(150deg,rgba(255,255,255,.11),rgba(255,255,255,.035) 45%,rgba(255,255,255,.06));border:1px solid rgba(255,255,255,.20);border-radius:20px;box-shadow:inset 0 1px 0 rgba(255,255,255,.30),0 10px 26px rgba(0,0,0,.32)}
+/* Sticky glass tab bar, Apple-style floating pill */
+nav{position:sticky;top:10px;z-index:60;padding:8px;margin:16px 0 4px;border-radius:999px;background:rgba(24,16,24,.78);border:1px solid rgba(255,255,255,.24);box-shadow:inset 0 1px 0 rgba(255,255,255,.36),0 14px 34px rgba(0,0,0,.45)}
+nav button{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.28)}
+nav button.on{background:linear-gradient(150deg,rgba(255,110,120,.85),rgba(193,20,39,.82) 55%,rgba(122,16,32,.85));border-color:rgba(255,255,255,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 8px 22px rgba(225,29,46,.45)}
+/* Glass inputs + pill buttons */
+input,select,textarea{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.24);border-radius:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 2px 8px rgba(0,0,0,.25)}
+input:focus,select:focus,textarea:focus{outline:2px solid rgba(255,255,255,.65);border-color:rgba(255,255,255,.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 0 0 4px rgba(225,29,46,.28)}
+.btn{border-radius:999px;border:1px solid rgba(255,255,255,.35);background:linear-gradient(150deg,rgba(255,110,120,.88),rgba(214,28,48,.85) 50%,rgba(122,16,32,.88));box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(0,0,0,.18),0 12px 28px rgba(225,29,46,.40)}
+.btn.green{background:linear-gradient(150deg,rgba(90,255,160,.88),rgba(20,190,95,.85) 50%,rgba(8,130,62,.88));box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -1px 0 rgba(0,0,0,.18),0 12px 28px rgba(20,200,100,.38)}
+.btn.grey{background:linear-gradient(150deg,rgba(255,255,255,.20),rgba(90,78,92,.75) 55%,rgba(42,34,41,.85));box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 12px 28px rgba(0,0,0,.42)}
+#markBtn{border-radius:999px;border:1px solid rgba(255,255,255,.5);background:linear-gradient(150deg,rgba(120,255,180,.92),rgba(30,215,96,.88) 48%,rgba(8,140,66,.92))}
+@keyframes pulseBtn{0%,100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.65),inset 0 -1px 0 rgba(0,0,0,.15),0 10px 30px rgba(20,200,100,.5),0 0 0 0 rgba(30,215,96,.5)}50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.65),inset 0 -1px 0 rgba(0,0,0,.15),0 10px 38px rgba(20,200,100,.7),0 0 0 10px rgba(30,215,96,0)}}
+.tag{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.32)}
+.msg{border-radius:18px;box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.banner{border-radius:18px;box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+a.principal-card img{border:2px solid rgba(255,255,255,.5);box-shadow:0 0 0 4px rgba(255,255,255,.10),0 12px 28px rgba(0,0,0,.45),0 0 26px rgba(255,70,85,.35)}
+.qr{border-radius:20px;box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 14px 34px rgba(0,0,0,.45)}
+.notice-img,.notice-thumb,.img-preview img{border:1px solid rgba(255,255,255,.26);border-radius:18px}
+.lb-rank{box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+/* Real frosted glass where supported: lighter surface + blur/saturate so the
+   gym backdrop shows through. Blur only on big surfaces (scroll performance);
+   nested cards/inputs stay translucent without their own blur layer. */
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+section,.contact-always{background:linear-gradient(150deg,rgba(255,255,255,.15),rgba(255,255,255,.05) 42%,rgba(255,255,255,.08)),rgba(30,20,30,.52);-webkit-backdrop-filter:blur(22px) saturate(170%);backdrop-filter:blur(22px) saturate(170%)}
+.stat{background:linear-gradient(150deg,rgba(255,255,255,.17),rgba(255,255,255,.05) 45%,rgba(255,255,255,.09)),rgba(52,16,26,.48);-webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%)}
+nav{background:rgba(28,18,28,.50);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%)}
+nav button{-webkit-backdrop-filter:blur(10px) saturate(160%);backdrop-filter:blur(10px) saturate(160%)}
+header .tagline{-webkit-backdrop-filter:blur(14px) saturate(170%);backdrop-filter:blur(14px) saturate(170%)}
+#markBtn{-webkit-backdrop-filter:blur(14px) saturate(170%);backdrop-filter:blur(14px) saturate(170%)}
+.btn{-webkit-backdrop-filter:blur(12px) saturate(160%);backdrop-filter:blur(12px) saturate(160%)}
+}
+@media (prefers-reduced-motion:reduce){header::before,#markBtn,main,section.on{animation:none}}
+/* ===== Floating bottom menu (Apple floating tab bar) — 2026-12-29 =====
+   All 9 menus as floating Liquid Glass buttons in a pill bar fixed to the
+   bottom; sideways scroll inside the bar, active button auto-centres (JS).
+   Page gets extra bottom padding so Contact cards + footer stay clear. */
+main{padding-bottom:26px}
+footer{padding-bottom:calc(132px + env(safe-area-inset-bottom,0px))}
+nav{position:fixed;left:12px;right:12px;top:auto;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:80;max-width:736px;margin:0 auto;padding:8px;gap:6px;border-radius:999px;background:rgba(24,16,24,.82);border:1px solid rgba(255,255,255,.26);box-shadow:inset 0 1px 0 rgba(255,255,255,.40),inset 0 -1px 0 rgba(255,255,255,.07),0 20px 46px rgba(0,0,0,.55);overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
+nav button{flex:0 0 auto;min-width:66px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 12px;border-radius:999px;font-size:10.5px;font-weight:800;letter-spacing:.2px;color:var(--muted)}
+nav button .ic{font-size:19px;line-height:1.15}
+nav button.on{color:#fff}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+nav{background:rgba(28,18,28,.52);-webkit-backdrop-filter:blur(26px) saturate(185%);backdrop-filter:blur(26px) saturate(185%)}
+}
+/* ===== Life effects: animated background + icons — 2026-12-29 =====
+   Transform/opacity only, so scroll stays smooth and battery use is low.
+   The gym backdrop slowly breathes while soft maroon/red/gold glow orbs
+   drift behind the Liquid Glass, so colours keep shifting through it. */
+body::before{inset:-5%;animation:bgBreathe 38s ease-in-out infinite alternate;will-change:transform}
+@keyframes bgBreathe{from{transform:scale(1.02) translate3d(0,0,0)}to{transform:scale(1.10) translate3d(-1.2%,1.4%,0)}}
+body::after{content:"";position:fixed;inset:-28%;z-index:-1;pointer-events:none;opacity:.85;will-change:transform,opacity;
+background:radial-gradient(circle at 18% 22%,rgba(225,29,46,.42),transparent 26%),
+radial-gradient(circle at 84% 30%,rgba(255,170,60,.26),transparent 24%),
+radial-gradient(circle at 72% 82%,rgba(255,70,85,.34),transparent 28%),
+radial-gradient(circle at 24% 88%,rgba(122,16,32,.55),transparent 30%),
+radial-gradient(circle at 52% 52%,rgba(255,205,90,.13),transparent 22%);
+animation:orbDrift 30s ease-in-out infinite alternate}
+@keyframes orbDrift{from{transform:translate3d(-2.5%,-1.5%,0) rotate(-2deg) scale(1);opacity:.72}
+50%{opacity:.95}
+to{transform:translate3d(2.5%,2%,0) rotate(2.5deg) scale(1.07);opacity:.80}}
+/* Header life: logo heartbeat, tagline gentle glow */
+header img{animation:logoBeat 3.8s ease-in-out infinite;will-change:transform}
+@keyframes logoBeat{0%,100%{transform:scale(1)}12%{transform:scale(1.045)}24%{transform:scale(1)}36%{transform:scale(1.03)}48%{transform:scale(1)}}
+header .tagline{animation:tagGlow 4.5s ease-in-out infinite}
+@keyframes tagGlow{0%,100%{opacity:.88}50%{opacity:1}}
+/* Stats: little floating icons + number pop when a value changes */
+.stat{position:relative;overflow:hidden}
+.stat::before{display:block;font-size:17px;line-height:1.25;animation:iconFloat 3.4s ease-in-out infinite}
+.stat:nth-child(1)::before{content:"👥"}
+.stat:nth-child(2)::before{content:"🏋️";animation-delay:.45s}
+.stat:nth-child(3)::before{content:"🚪";animation-delay:.9s}
+.stat:nth-child(4)::before{content:"👋";animation-delay:1.35s}
+@keyframes iconFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.stat b{display:block}
+.stat b.pop{animation:statPop .55s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes statPop{0%{transform:scale(1)}40%{transform:scale(1.28)}100%{transform:scale(1)}}
+/* Shimmer sweep across stat + contact cards, with a long rest between passes */
+.stat::after,a.principal-card{position:relative}
+.stat::after{content:"";position:absolute;top:0;bottom:0;left:-70%;width:45%;pointer-events:none;
+background:linear-gradient(105deg,transparent,rgba(255,255,255,.20),transparent);
+transform:skewX(-18deg);animation:shimmer 8s ease-in-out infinite}
+.stat:nth-child(2)::after{animation-delay:1.2s}.stat:nth-child(3)::after{animation-delay:2.4s}.stat:nth-child(4)::after{animation-delay:3.6s}
+a.principal-card{overflow:hidden}
+a.principal-card::after{content:"";position:absolute;top:0;bottom:0;left:-70%;width:40%;pointer-events:none;
+background:linear-gradient(105deg,transparent,rgba(255,255,255,.14),transparent);
+transform:skewX(-18deg);animation:shimmer 11s ease-in-out infinite}
+@keyframes shimmer{0%,58%{transform:translateX(0) skewX(-18deg);opacity:0}
+64%{opacity:1}82%,100%{transform:translateX(430%) skewX(-18deg);opacity:0}}
+/* Bottom menu icons: gentle idle float, active icon bounces, tap springs */
+nav button .ic{display:inline-block;transform-origin:50% 85%;animation:iconFloat 3.6s ease-in-out infinite;will-change:transform}
+nav button:nth-child(2) .ic{animation-delay:.35s}nav button:nth-child(3) .ic{animation-delay:.7s}
+nav button:nth-child(4) .ic{animation-delay:1.05s}nav button:nth-child(5) .ic{animation-delay:1.4s}
+nav button:nth-child(6) .ic{animation-delay:1.75s}nav button:nth-child(7) .ic{animation-delay:2.1s}
+nav button:nth-child(8) .ic{animation-delay:2.45s}nav button:nth-child(9) .ic{animation-delay:2.8s}
+nav button.on .ic{animation:iconBounce 2.3s ease-in-out infinite}
+@keyframes iconBounce{0%,100%{transform:translateY(0) scale(1.12)}30%{transform:translateY(-4px) scale(1.18)}55%{transform:translateY(0) scale(1.08)}72%{transform:translateY(-2px) scale(1.14)}}
+nav button.tap .ic{animation:iconSpring .52s cubic-bezier(.2,1.8,.35,1) both}
+@keyframes iconSpring{0%{transform:scale(.72) translateY(2px)}45%{transform:scale(1.32) translateY(-5px)}72%{transform:scale(.94) translateY(0)}100%{transform:scale(1.12) translateY(0)}}
+nav button{transition:transform .28s cubic-bezier(.2,1.6,.4,1),background .25s ease,color .25s ease}
+nav button:active{transform:scale(.93)}
+/* Section change: smooth fade-slide; buttons spring a little on tap */
+section.on{animation:sectionIn .46s cubic-bezier(.22,1,.36,1) both}
+@keyframes sectionIn{from{opacity:0;transform:translateY(16px) scale(.992)}to{opacity:1;transform:none}}
+.btn{transition:transform .28s cubic-bezier(.2,1.6,.4,1)}
+.btn:active{transform:scale(.975)}
+#markBtn{transition:transform .28s cubic-bezier(.2,1.6,.4,1)}
+/* Leaderboard medals breathe softly */
+.lb-rank.r1,.lb-rank.r2,.lb-rank.r3{animation:medalGlow 3s ease-in-out infinite}
+@keyframes medalGlow{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+/* Respect reduced motion: every life effect stops */
+@media (prefers-reduced-motion:reduce){
+*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+
+/* Opening splash: gym barbell lift, ~2s, tap to skip, CSS auto-hide fallback */
+#splash{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;cursor:pointer;background:radial-gradient(ellipse 80% 45% at 50% 38%,rgba(225,29,46,.42),transparent 65%),radial-gradient(ellipse 60% 35% at 50% 95%,rgba(255,140,60,.18),transparent 65%),linear-gradient(180deg,rgba(5,3,6,.72),rgba(12,5,9,.9) 55%,rgba(5,3,6,.97)),url('hero.jpg') center/cover no-repeat,#0b090c;animation:splashOut .45s ease 1.65s forwards}
+#splash.gone{opacity:0;visibility:hidden;transform:scale(1.045);transition:opacity .35s ease,transform .35s ease,visibility .35s}
+@keyframes splashOut{to{opacity:0;visibility:hidden;transform:scale(1.045)}}
+#splash .s-logo{width:74px;height:74px;border-radius:50%;object-fit:cover;border:3px solid var(--glow);box-shadow:0 0 0 5px rgba(225,29,46,.25),0 0 34px rgba(255,70,85,.7);animation:splashPop .6s cubic-bezier(.2,1.6,.4,1) .08s both}
+@keyframes splashPop{from{opacity:0;transform:scale(.55)}to{opacity:1;transform:scale(1)}}
+#splash .s-barbell{width:min(300px,78vw);margin:10px 0 2px;overflow:visible;animation:barbellLift 1.18s cubic-bezier(.34,1.3,.5,1) .18s both;filter:drop-shadow(0 14px 22px rgba(0,0,0,.65))}
+@keyframes barbellLift{0%{opacity:0;transform:translateY(34px) rotate(-2.4deg)}38%{opacity:1;transform:translateY(-17px) rotate(1.1deg)}58%{transform:translateY(5px) rotate(-.5deg)}76%{transform:translateY(-6px) rotate(.25deg)}100%{opacity:1;transform:translateY(0) rotate(0)}}
+#splash .s-shadow{width:190px;height:16px;border-radius:50%;background:radial-gradient(ellipse,rgba(0,0,0,.75),transparent 70%);animation:shadowPulse 1.18s ease .18s both}
+@keyframes shadowPulse{0%{opacity:0;transform:scaleX(.65)}38%{opacity:.45;transform:scaleX(.8)}100%{opacity:.9;transform:scaleX(1)}}
+#splash .s-title{margin:14px 0 4px;font-size:clamp(36px,10.5vw,56px);font-weight:900;font-style:italic;letter-spacing:2px;white-space:nowrap;line-height:1;color:#fff}
+#splash .s-title span{display:inline-block;opacity:0;animation:letterIn .5s cubic-bezier(.2,1.7,.4,1) both;text-shadow:0 3px 0 rgba(122,16,32,.95),0 0 30px rgba(255,70,85,.85)}
+#splash .s-title span:nth-child(1){animation-delay:.42s}#splash .s-title span:nth-child(2){animation-delay:.5s}
+#splash .s-title span:nth-child(3){animation-delay:.58s}#splash .s-title span:nth-child(4){animation-delay:.66s}
+#splash .s-title span:nth-child(5){animation-delay:.74s}#splash .s-title span:nth-child(6){animation-delay:.82s}
+#splash .s-title span:nth-child(7){animation-delay:.9s}#splash .s-title span:nth-child(8){animation-delay:.98s}
+@keyframes letterIn{from{opacity:0;transform:translateY(26px) scale(.7) rotate(-6deg)}to{opacity:1;transform:none}}
+#splash .s-inst{margin:2px 0 0;font-size:12.5px;font-weight:700;letter-spacing:2.6px;color:#ffe9e4;text-shadow:0 1px 8px #000;opacity:0;animation:splashFade .5s ease .88s both}
+#splash .s-tag{margin-top:14px;display:inline-block;padding:7px 18px;border:1px solid rgba(255,120,120,.7);border-radius:999px;background:rgba(122,16,32,.55);font-size:11px;font-weight:700;letter-spacing:3px;color:#ffd9d2;opacity:0;animation:splashFade .5s ease 1.02s both}
+#splash .s-skip{position:absolute;bottom:calc(26px + env(safe-area-inset-bottom,0px));left:0;right:0;font-size:11px;letter-spacing:2px;color:rgba(255,233,228,.55);opacity:0;animation:splashFade .5s ease .95s both}
+@keyframes splashFade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#splash{display:none!important}}
+
+html,body{overflow-x:clip}
+/* Animated GYM CELL heading: letters wave, last L lifts a mini barbell */
+h1 .hl{display:inline-block;animation:headWave 2.9s ease-in-out infinite}
+h1 .hl:nth-child(1){animation-delay:0s}h1 .hl:nth-child(2){animation-delay:.13s}
+h1 .hl:nth-child(3){animation-delay:.26s}h1 .hl:nth-child(4){animation-delay:.39s}
+h1 .hl:nth-child(5){animation-delay:.52s}h1 .hl:nth-child(6){animation-delay:.65s}
+h1 .hl:nth-child(7){animation-delay:.78s}
+@keyframes headWave{0%,100%{transform:translateY(0)}12%{transform:translateY(-5px)}24%{transform:translateY(0)}}
+h1 .lift-letter{position:relative;display:inline-block;color:#ffd97a;animation:letterLift 2.3s ease-in-out infinite;transform-origin:50% 100%}
+h1 .lift-letter svg{position:absolute;left:50%;bottom:96%;width:52px;max-width:none;transform:translateX(-50%);overflow:visible;filter:drop-shadow(0 4px 8px rgba(0,0,0,.6))}
+@keyframes letterLift{0%,100%{transform:translateY(0) scaleY(1)}18%{transform:translateY(3px) scaleY(.94)}42%{transform:translateY(-11px) rotate(-2.5deg) scaleY(1.03)}55%{transform:translateY(-12px) rotate(1.5deg)}68%{transform:translateY(-10px) rotate(-1deg)}84%{transform:translateY(1px) scaleY(.97)}}
+@media (prefers-reduced-motion:reduce){h1 .hl,h1 .lift-letter{animation:none!important}}
+
+/* ===== Overflow fix 2026-12-29 night (Dilip: Batch-wise report table was
+   spilling out of its card on mobile, "Total visit days" outside the box).
+   Fixed table layout with set column widths so the whole table always fits
+   inside the card at 360-430px, headers wrap, numbers centred. Plus general
+   guards so long names/words/tags in every list stay inside their cards. */
+table{table-layout:fixed}
+th,td{overflow-wrap:break-word}
+.batch-table th,.batch-table td{padding:8px 3px;text-align:center;vertical-align:middle}
+.batch-table th:first-child,.batch-table td:first-child{text-align:left;padding-left:2px}
+.batch-table th{line-height:1.3}
+@media (max-width:480px){
+.batch-table{font-size:13px}
+.batch-table th{font-size:11.5px;letter-spacing:0}
+.batch-table th,.batch-table td{padding:7px 2px}
+section,.contact-always{padding:16px 14px}
+.card{padding:13px 12px}
+}
+.card,.lb-main,a.principal-card .pc-main{min-width:0;overflow-wrap:anywhere}
+.card p,.card b{overflow-wrap:anywhere}
+.tag{max-width:100%;overflow-wrap:anywhere}
+.row>*{min-width:0}
+input,select,textarea{min-width:0}
+img{max-width:100%}
+.lb-days{flex:0 0 auto}
+
+/* ===== Aaj ka Workout + Streak badges (Snapchat-style) — 2026-12-29 ===== */
+.day-chips{display:flex;gap:4px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:none}
+.day-chips::-webkit-scrollbar{display:none}
+.day-chip{flex:1 1 0;min-width:0;padding:9px 2px;border-radius:999px;border:1px solid rgba(255,255,255,.24);
+background:rgba(255,255,255,.07);color:var(--muted);font-weight:800;font-size:12.5px;cursor:pointer;text-align:center;
+box-shadow:inset 0 1px 0 rgba(255,255,255,.28);transition:transform .25s cubic-bezier(.2,1.6,.4,1)}
+.day-chip:active{transform:scale(.94)}
+.day-chip.on{background:linear-gradient(150deg,rgba(255,110,120,.88),rgba(193,20,39,.85) 55%,rgba(122,16,32,.88));color:#fff;border-color:rgba(255,255,255,.45)}
+.day-chip .today-dot{display:block;font-size:9.5px;letter-spacing:1px;color:#ffd97a;margin-top:1px}
+.day-chip.on .today-dot{color:#ffe9b0}
+.wo-title{font-size:clamp(24px,6.4vw,32px);font-weight:900;font-style:italic;line-height:1.15;margin:2px 0 4px;
+text-shadow:0 2px 0 rgba(122,16,32,.9),0 0 22px rgba(255,70,85,.55)}
+.wo-day{font-size:12px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:#ffb3ab}
+.ex-row{display:flex;align-items:center;gap:12px;padding:11px 4px;border-bottom:1px solid rgba(255,150,150,.16)}
+.ex-row:last-child{border-bottom:0}
+.ex-num{flex:0 0 32px;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+font-weight:900;font-size:14px;background:rgba(163,22,33,.42);color:#ffd9d2;border:1px solid rgba(255,120,120,.4);
+box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.ex-main{flex:1;min-width:0;font-weight:700;overflow-wrap:anywhere}
+.ex-sets{flex:0 0 auto;text-align:right;font-weight:900;color:#ff8f97;font-size:13px;max-width:38%}
+.wo-note{margin-top:12px;padding:11px 13px;border-radius:16px;background:rgba(255,255,255,.07);
+border:1px solid rgba(255,255,255,.20);font-size:13px;color:var(--muted);line-height:1.55}
+.tag.streak{background:linear-gradient(150deg,rgba(255,170,60,.40),rgba(225,29,46,.38));color:#ffe9c9;
+border-color:rgba(255,190,90,.55);font-size:13px}
+.tag.badge{background:linear-gradient(150deg,rgba(255,226,122,.38),rgba(217,164,0,.30));color:#fff3cf;
+border-color:rgba(255,215,110,.6)}
+/* My Streak card */
+.mystreak{text-align:center}
+.ms-flame{display:inline-block;line-height:1;animation:flamePulse 1.6s ease-in-out infinite;transform-origin:50% 90%}
+.ms-flame.f0{font-size:44px;filter:grayscale(.7);opacity:.65;animation:none}
+.ms-flame.f1{font-size:56px}
+.ms-flame.f2{font-size:68px;filter:drop-shadow(0 0 14px rgba(255,140,40,.75))}
+.ms-flame.f3{font-size:80px;filter:drop-shadow(0 0 20px rgba(255,120,30,.9))}
+.ms-flame.f4{font-size:92px;filter:drop-shadow(0 0 28px rgba(255,100,20,1))}
+@keyframes flamePulse{0%,100%{transform:scale(1) rotate(-2deg)}50%{transform:scale(1.09) rotate(2deg)}}
+.ms-num{font-size:clamp(34px,9vw,46px);font-weight:900;font-style:italic;line-height:1.1;
+text-shadow:0 2px 0 rgba(122,16,32,.9),0 0 24px rgba(255,140,40,.65)}
+.ms-week{display:flex;justify-content:center;gap:5px;margin:14px 0 4px;flex-wrap:nowrap}
+.ms-day{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10.5px;font-weight:800;
+letter-spacing:.6px;color:var(--muted);text-transform:uppercase}
+.ms-dot{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+font-weight:900;font-size:16px;background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.22);color:transparent}
+.ms-dot.done{background:linear-gradient(150deg,rgba(255,170,60,.85),rgba(225,29,46,.85));color:#fff;
+border-color:rgba(255,210,140,.8);box-shadow:0 0 14px rgba(255,140,40,.55),inset 0 1px 0 rgba(255,255,255,.5)}
+.ms-dot.today{border-color:#ffd97a;color:#ffd97a;animation:todayPulse 1.4s ease-in-out infinite}
+.ms-dot.future{opacity:.45}
+@keyframes todayPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,205,90,.55)}50%{box-shadow:0 0 0 8px rgba(255,205,90,0)}}
+.ms-bar{height:12px;border-radius:999px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.20);
+overflow:hidden;margin:8px 0 6px}
+.ms-bar i{display:block;height:100%;border-radius:999px;
+background:linear-gradient(90deg,#e0a52e,#ff7a2e,#e11d2e);transition:width .6s cubic-bezier(.22,1,.36,1)}
+.ms-status{font-weight:900;font-size:15px;margin-top:10px}
+.ms-status.safe{color:#7dffb0}.ms-status.risk{color:#ffd97a}
+@media (prefers-reduced-motion:reduce){.ms-flame,.ms-dot.today{animation:none!important}}
+/* ===== Gallery (24h pics) + Chat coming soon — 2026-12-29 ===== */
+.gallery-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+@media (max-width:380px){.gallery-grid{grid-template-columns:1fr}}
+.photo-card{border:1px solid rgba(255,255,255,.20);border-radius:20px;overflow:hidden;
+background:linear-gradient(150deg,rgba(255,255,255,.11),rgba(255,255,255,.035) 45%,rgba(255,255,255,.06));
+box-shadow:inset 0 1px 0 rgba(255,255,255,.30),0 10px 26px rgba(0,0,0,.32)}
+.photo-card img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;cursor:zoom-in;background:rgba(0,0,0,.4)}
+.photo-ph{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:1/1;
+background:rgba(0,0,0,.35);color:var(--muted);font-size:13px;font-weight:700}
+.photo-meta{padding:10px 12px 12px}
+.photo-meta b{font-size:14.5px}
+.photo-cap{font-size:13px;color:var(--ink);margin:3px 0;overflow-wrap:anywhere}
+.photo-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:7px}
+.like-btn{border:1px solid rgba(255,150,170,.45);background:rgba(255,255,255,.08);color:#fff;
+border-radius:999px;padding:6px 11px;font-weight:900;font-size:13.5px;cursor:pointer;white-space:nowrap;
+box-shadow:inset 0 1px 0 rgba(255,255,255,.35);transition:transform .25s cubic-bezier(.2,1.8,.4,1)}
+.like-btn:active{transform:scale(1.18)}
+.like-btn.liked{background:linear-gradient(150deg,rgba(255,110,140,.85),rgba(214,28,72,.85));border-color:rgba(255,255,255,.5)}
+.photo-left{font-size:11.5px;font-weight:800;color:#ffd97a;white-space:nowrap}
+.chat-soon{text-align:center;padding:8px 2px 4px}
+.chat-bubbles{display:flex;flex-direction:column;gap:10px;max-width:320px;margin:16px auto}
+.bubble{max-width:82%;padding:11px 15px;border-radius:20px;font-weight:700;font-size:14.5px;text-align:left;
+animation:bubbleFloat 3.4s ease-in-out infinite;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 10px 24px rgba(0,0,0,.35)}
+.bubble.left{align-self:flex-start;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.26);border-bottom-left-radius:6px}
+.bubble.right{align-self:flex-end;background:linear-gradient(150deg,rgba(255,110,120,.85),rgba(193,20,39,.85));
+border:1px solid rgba(255,255,255,.4);border-bottom-right-radius:6px;animation-delay:.7s}
+.bubble.typing{align-self:flex-start;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.26);
+border-bottom-left-radius:6px;animation-delay:1.3s;letter-spacing:3px}
+@keyframes bubbleFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.chat-title{font-size:clamp(28px,7.5vw,38px);font-weight:900;font-style:italic;line-height:1.15;margin:6px 0;
+text-shadow:0 2px 0 rgba(122,16,32,.9),0 0 24px rgba(255,70,85,.6)}
+@media (prefers-reduced-motion:reduce){.bubble{animation:none!important}}
+
+/* ===== Top Gallery/Chat (Instagram style) + 1-to-1 Chat preview +
+   separate secure Admin Panel — 2026-12-29 night (Dilip asked) ===== */
+header{padding-top:88px}
+.top-action{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));z-index:6;
+display:flex;align-items:center;gap:7px;padding:9px 15px 9px 12px;border-radius:999px;cursor:pointer;
+border:1px solid rgba(255,255,255,.34);color:#fff;font-weight:900;font-size:13.5px;letter-spacing:.3px;
+background:linear-gradient(150deg,rgba(255,255,255,.20),rgba(255,255,255,.06) 48%,rgba(255,255,255,.10)),rgba(28,16,26,.55);
+box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 12px 28px rgba(0,0,0,.45);
+-webkit-backdrop-filter:blur(16px) saturate(175%);backdrop-filter:blur(16px) saturate(175%);
+transition:transform .25s cubic-bezier(.2,1.6,.4,1),background .25s ease}
+.top-action:active{transform:scale(.93)}
+.top-action .ta-ic{font-size:20px;line-height:1}
+.top-action.left{left:12px}.top-action.right{right:12px}
+.top-action.on{background:linear-gradient(150deg,rgba(255,110,120,.92),rgba(193,20,39,.88) 55%,rgba(122,16,32,.9));
+border-color:rgba(255,255,255,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 10px 26px rgba(225,29,46,.55)}
+.top-action .ta-badge{font-size:9px;font-weight:900;letter-spacing:.8px;padding:2px 7px;border-radius:999px;
+background:linear-gradient(150deg,#ffd97a,#e0a52e);color:#4a3200;box-shadow:inset 0 1px 0 rgba(255,255,255,.7)}
+@media (max-width:380px){.top-action{padding:8px 11px 8px 9px;font-size:12.5px}.top-action .ta-ic{font-size:18px}}
+.sec-head{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.sec-head h2{margin:0;flex:1;min-width:0}
+.back-btn{flex:0 0 auto;width:42px;height:42px;border-radius:50%;cursor:pointer;font-size:19px;font-weight:900;color:#fff;
+border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.09);
+box-shadow:inset 0 1px 0 rgba(255,255,255,.35);transition:transform .25s cubic-bezier(.2,1.6,.4,1)}
+.back-btn:active{transform:scale(.9)}
+/* 1-to-1 chat list + thread preview (Coming Soon) */
+.chat-search{margin:10px 0 4px}
+.chat-row{display:flex;align-items:center;gap:13px;width:100%;text-align:left;cursor:pointer;color:var(--ink);
+padding:12px 8px;border:0;border-bottom:1px solid rgba(255,150,150,.16);background:transparent;font:inherit;
+transition:background .2s ease}
+.chat-row:last-child{border-bottom:0}
+.chat-row:active{background:rgba(255,255,255,.07)}
+.chat-ava{flex:0 0 52px;width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+font-weight:900;font-size:21px;color:#fff;border:2px solid rgba(255,255,255,.4);
+background:linear-gradient(150deg,rgba(255,110,120,.9),rgba(163,22,33,.9) 60%,rgba(90,10,24,.95));
+box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 20px rgba(225,29,46,.35)}
+.chat-ava.small{flex-basis:44px;width:44px;height:44px;font-size:18px}
+.chat-row-main{flex:1;min-width:0}
+.chat-row-main b{font-size:16px;display:block;overflow-wrap:anywhere}
+.chat-row-main span{font-size:12.5px;color:var(--muted);font-weight:700}
+.chat-row .chev{flex:0 0 auto;color:var(--muted);font-size:20px;font-weight:900}
+.thread-head{display:flex;align-items:center;gap:11px;padding-bottom:12px;border-bottom:1px solid rgba(255,150,150,.2)}
+.thread-head .th-main{flex:1;min-width:0}
+.thread-head .th-main b{font-size:17px;display:block;overflow-wrap:anywhere}
+.thread-head .th-main span{font-size:12.5px;color:var(--muted);font-weight:700}
+.chat-input-row{display:flex;gap:9px;align-items:center;margin-top:14px;opacity:.65}
+.chat-input-row input{flex:1;min-width:0}
+.chat-send{flex:0 0 auto;width:50px;height:50px;border-radius:50%;border:1px solid rgba(255,255,255,.35);
+background:linear-gradient(150deg,rgba(255,110,120,.85),rgba(193,20,39,.85));color:#fff;font-size:19px;cursor:not-allowed}
+/* Secure admin: separate login button + phone-lock PIN pad */
+.admin-login-btn{display:inline-flex;align-items:center;gap:7px;margin:4px auto 14px;padding:9px 18px;border-radius:999px;
+cursor:pointer;font-weight:900;font-size:13px;letter-spacing:.4px;color:#ffd9d2;
+border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.07);
+box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 8px 20px rgba(0,0,0,.35);
+transition:transform .25s cubic-bezier(.2,1.6,.4,1)}
+.admin-login-btn:active{transform:scale(.94)}
+.pin-screen{text-align:center;padding:10px 2px 4px}
+.pin-lock{font-size:58px;line-height:1.15;filter:drop-shadow(0 10px 22px rgba(0,0,0,.6))}
+.pin-title{font-size:clamp(24px,6.4vw,32px);font-weight:900;font-style:italic;line-height:1.15;margin:4px 0 2px;
+text-shadow:0 2px 0 rgba(122,16,32,.9),0 0 22px rgba(255,70,85,.55)}
+.pin-dots{display:flex;justify-content:center;gap:14px;margin:22px 0 6px;min-height:18px}
+.pin-dots.shake{animation:pinShake .45s ease}
+@keyframes pinShake{0%,100%{transform:translateX(0)}18%{transform:translateX(-11px)}38%{transform:translateX(10px)}
+58%{transform:translateX(-7px)}78%{transform:translateX(5px)}}
+.pin-dot{width:17px;height:17px;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:transparent;
+transition:background .15s ease,transform .15s ease}
+.pin-dot.full{background:#fff;transform:scale(1.12);box-shadow:0 0 14px rgba(255,255,255,.65)}
+.pin-msg{min-height:22px;font-weight:800;font-size:14px;color:#ffd97a;margin:4px 0 2px}
+.pin-pad{display:grid;grid-template-columns:repeat(3,76px);gap:13px;justify-content:center;margin:16px auto 6px}
+.pin-key{width:76px;height:76px;border-radius:50%;cursor:pointer;color:#fff;font-size:29px;font-weight:800;
+border:1px solid rgba(255,255,255,.30);
+background:linear-gradient(150deg,rgba(255,255,255,.17),rgba(255,255,255,.05) 48%,rgba(255,255,255,.09)),rgba(30,20,30,.45);
+box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 10px 24px rgba(0,0,0,.4);
+-webkit-backdrop-filter:blur(12px) saturate(165%);backdrop-filter:blur(12px) saturate(165%);
+transition:transform .18s cubic-bezier(.2,1.7,.4,1),background .18s ease}
+.pin-key:active{transform:scale(.9);background:linear-gradient(150deg,rgba(255,110,120,.85),rgba(193,20,39,.85))}
+.pin-key.fn{font-size:23px}
+.pin-key:disabled{opacity:.38;cursor:not-allowed}
+@media (max-width:380px){.pin-pad{grid-template-columns:repeat(3,68px);gap:11px}.pin-key{width:68px;height:68px;font-size:26px}}
+.admin-topbar{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.admin-topbar .at-main{flex:1;min-width:0;font-weight:900}
+.lock-btn{flex:0 0 auto;padding:10px 17px;border-radius:999px;cursor:pointer;font-weight:900;font-size:14px;color:#fff;
+border:1px solid rgba(255,255,255,.4);background:linear-gradient(150deg,rgba(255,110,120,.9),rgba(163,22,33,.9));
+box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 8px 20px rgba(225,29,46,.4)}
+.lock-btn:active{transform:scale(.94)}
+@media (prefers-reduced-motion:reduce){.pin-dots.shake{animation:none!important}}
+
+/* Gallery: Take Photo / Choose from Gallery buttons */
+.photo-pick-row{display:flex;gap:10px;margin-top:8px}
+.photo-pick-row .btn{flex:1;margin-top:0;padding:15px 8px;font-size:15px}
+
+/* Modern SVG menu icons (Instagram/iOS style) — 2026-12-29 night */
+nav button .ic{display:inline-flex;align-items:center;justify-content:center}
+nav button .ic svg{width:23px;height:23px;display:block}
+nav button{color:#cfc4c0}
+nav button.on{color:#fff}
+nav button.on .ic svg{stroke:#ffd97a;fill:rgba(255,217,122,.38);
+filter:drop-shadow(0 0 7px rgba(255,190,80,.85))}
+.top-action .ta-ic{display:inline-flex;align-items:center}
+.top-action .ta-ic svg{width:21px;height:21px;display:block}
+.top-action.on .ta-ic svg{stroke:#ffd97a;fill:rgba(255,217,122,.38);
+filter:drop-shadow(0 0 7px rgba(255,190,80,.85))}
+
+/* Members-only lock page (privacy: no member data without login) */
+.lock-page{display:none;text-align:center;padding:34px 18px}
+.lock-page .lock-ic{font-size:52px;line-height:1}
+.lock-page h3{margin:14px 0 6px;font-size:21px}
+.lock-page p{color:#d8c9cf;line-height:1.6;margin:0 auto 18px;max-width:320px}
+section.locked>*:not(.lock-page){display:none!important}
+section.locked>.lock-page{display:block}
+.login-box{margin-top:26px;border-top:1px solid rgba(255,255,255,.14);padding-top:6px}

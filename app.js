@@ -1,0 +1,817 @@
+
+let S=null,selected=null,authToken='';try{authToken=localStorage.getItem('gymcell-token')||''}catch(e){}
+let adminData=null,editMaintId=null,editEquipId=null,pendingNoticeImage='',pendingComplaintImage='';
+let workoutDay=null,adminWorkoutDay=null,myStreakId=null,pendingGalleryImage='';
+let lastMainTab='join',chatThreadId=null;
+let adminPin='',adminToken='',pinEntry='',pinAttempts=0,pinLockUntil=0,pinLockTimer=null,adminIdleTimer=null,adminUnlocked=false;
+const photoImages={},photoLoading={};
+let likedPhotos=[];try{likedPhotos=JSON.parse(localStorage.getItem('gymcell-photo-likes')||'[]')}catch(e){}
+try{myStreakId=localStorage.getItem('gymcell-my-streak')||null}catch(e){}
+const $=id=>document.getElementById(id);
+// One device, one account: this phone keeps a random device ID; the server
+// binds the account to it on first login (only a hash is stored server-side).
+let deviceId='';try{deviceId=localStorage.getItem('gymcell-device')||'';
+ if(!deviceId){deviceId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'dev-'+Date.now()+'-'+Math.random().toString(36).slice(2);
+  localStorage.setItem('gymcell-device',deviceId)}}catch(e){deviceId='dev-'+Math.random().toString(36).slice(2)}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function show(t,ok=true){const m=$('msg');m.textContent=t;m.className='msg '+(ok?'ok':'err');m.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>m.className='msg',7000)}
+async function api(body){
+ const retryable=!body||['adminState','noticeAdd','noticeEdit','noticeDelete'].includes(body.action);
+ for(let attempt=0;attempt<2;attempt++){
+  try{
+   const r=await fetch('/api/state',{method:body?'POST':'GET',cache:'no-store',
+    headers:{'Content-Type':'application/json','X-Device-Id':deviceId,...(authToken?{Authorization:'Bearer '+authToken}:{})},
+    body:body?JSON.stringify({deviceId,...(authToken&&!body.token?{token:authToken}:{}),...body}):undefined});
+   const d=await r.json().catch(()=>({}));
+   if(!r.ok)throw new Error(d.error||'Something went wrong. Please try again.');
+   return d;
+  }catch(e){
+   const network=e instanceof TypeError;
+   if(network&&retryable&&attempt===0){await new Promise(res=>setTimeout(res,900));continue}
+   if(network)throw new Error('Network problem — the request could not reach the server. Please check your internet and try again. If a notice already appears in the list, do not post it again.');
+   throw e;
+  }
+ }
+}
+const fmt=t=>t?new Date(t).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'—';
+const openVisit=id=>S.visits.find(v=>v.memberId===id&&!v.outAt);
+const batchTag=b=>b?`<span class="tag">Batch ${esc(b)}</span>`:'<span class="tag">No batch</span>';
+const batchOptions=cur=>{const batches=[...new Set(S.members.map(m=>m.batch).filter(Boolean))].sort();const noBatch=S.members.some(m=>!m.batch);return '<option value="">All batches</option>'+batches.map(b=>`<option ${b===cur?'selected':''}>${esc(b)}</option>`).join('')+(noBatch?`<option value="__none__" ${cur==='__none__'?'selected':''}>No batch</option>`:'')};
+const batchMatch=(m,val)=>!val||(val==='__none__'?!m.batch:m.batch===val);
+// Streak badges: highest badge earned is shown (Snapchat-style 🔥 number + badge)
+const BADGES=[[100,'👑 100-Day Legend'],[60,'💎 60-Day Diamond'],[30,'🏆 30-Day Champion'],[15,'⭐ 15-Day Star'],[7,'🔥 7-Day Streak'],[3,'✨ 3-Day Streak']];
+const badgeFor=streak=>{const b=BADGES.find(x=>streak>=x[0]);return b?b[1]:''};
+const streakOfMember=id=>((S.studentStats||{})[id]||{}).streak||0;
+function streakTag(id){const st=streakOfMember(id);if(!st)return '';
+ const badge=badgeFor(st);
+ return `<span class="tag streak">${st} 🔥</span>`+(badge?`<span class="tag badge">${badge}</span>`:'')}
+// Today's Workout helpers (IST day)
+const WO_DAYS=[['mon','Monday'],['tue','Tuesday'],['wed','Wednesday'],['thu','Thursday'],['fri','Friday'],['sat','Saturday'],['sun','Sunday']];
+const todayKeyIST=()=>{const wd=new Date().toLocaleDateString('en-US',{timeZone:'Asia/Kolkata',weekday:'short'});
+ return {Mon:'mon',Tue:'tue',Wed:'wed',Thu:'thu',Fri:'fri',Sat:'sat',Sun:'sun'}[wd]||'mon'};
+function renderWorkout(){
+ const plan=S.workout||{};const today=todayKeyIST();
+ if(!workoutDay)workoutDay=today;
+ const day=plan[workoutDay]||{title:'Workout',exercises:[]};
+ const dayName=(WO_DAYS.find(d=>d[0]===workoutDay)||[])[1]||'';
+ $('workoutBox').innerHTML=`
+ <div class="day-chips">${WO_DAYS.map(([k,name])=>`<button class="day-chip ${k===workoutDay?'on':''}" onclick="pickWorkoutDay('${k}')">${name.slice(0,3)}${k===today?'<span class="today-dot">TODAY</span>':''}</button>`).join('')}</div>
+ <div class="card">
+ <div class="wo-day">${esc(dayName)}${workoutDay===today?' • Today\'s workout':''}</div>
+ <div class="wo-title">${esc(day.title)}</div>
+ <p class="muted">🔥 Warm up first: 5 minutes of light walking/cycling + stretching, then start.</p>
+ ${(day.exercises||[]).map((ex,i)=>{const parts=String(ex).split('—');const name=parts[0].trim();const sets=parts.slice(1).join('—').trim();
+  return `<div class="ex-row"><div class="ex-num">${i+1}</div><div class="ex-main">${esc(name)}</div>${sets?`<div class="ex-sets">${esc(sets)}</div>`:''}</div>`}).join('')}
+ <div class="wo-note">⚠️ Safety: keep your form correct and choose a weight you can handle. Stop if anything hurts and tell the IC Gym Cell. Rest 60–90 seconds between sets and keep drinking water.</div>
+ </div>
+ <p class="muted">Tap a day above to see the full week plan. Today's workout opens automatically.</p>`;
+}
+function pickWorkoutDay(k){workoutDay=k;renderWorkout()}
+// My Streak card (Snapchat-style): big flame, week circles, next-badge progress
+function renderMyStreak(){
+ const box=$('myStreak');if(!box)return;
+ if(!S.members.length){box.innerHTML='';return}
+ if(me())myStreakId=S.me.id;
+ if(!myStreakId||!S.members.some(m=>m.id===myStreakId))myStreakId=S.members[0].id;
+ const m=S.members.find(x=>x.id===myStreakId);
+ const st=(S.studentStats||{})[m.id]||{streak:0,bestStreak:0,week:[],todayIndex:0,todayDone:false};
+ const streak=st.streak||0,badge=badgeFor(streak);
+ const flameCls=streak>=30?'f4':streak>=15?'f3':streak>=7?'f2':streak>=1?'f1':'f0';
+ const next=BADGES.map(b=>b[0]).filter(n=>n>streak).sort((a,b)=>a-b)[0];
+ const prev=[0,...BADGES.map(b=>b[0])].filter(n=>n<=streak).sort((a,b)=>b-a)[0]||0;
+ const pct=next?Math.min(100,Math.round((streak-prev)/(next-prev)*100)):100;
+ const status=st.todayDone
+  ?'<div class="ms-status safe">Streak safe 🔥 Today\'s attendance is marked!</div>'
+  :(streak>0?'<div class="ms-status risk">⏳ Come today and save your streak! If you miss today, your streak will break.</div>'
+            :'<div class="ms-status">Mark your attendance today and start a new streak 🔥</div>');
+ box.innerHTML=`<div class="card mystreak"><b>🔥 My Streak</b>
+ <label style="text-align:left">Select your name</label>
+ <select id="myStreakSelect" onchange="pickMyStreak(this.value)">
+ ${S.members.map(x=>`<option value="${esc(x.id)}" ${x.id===m.id?'selected':''}>${esc(x.name)}</option>`).join('')}
+ </select>
+ <div style="margin-top:12px"><span class="ms-flame ${flameCls}">🔥</span></div>
+ <div class="ms-num">${streak} ${streak===1?'day':'days'}</div>
+ ${badge?`<span class="tag badge" style="font-size:13px">${badge}</span>`:''}
+ <div class="ms-week">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((d,i)=>{
+   const done=(st.week||[])[i];const isToday=i===st.todayIndex;
+   const cls=done?'done':(isToday?'today':(i>st.todayIndex?'future':''));
+   return `<div class="ms-day"><div class="ms-dot ${cls}">${done?'✓':(isToday?'!':'')}</div>${d}</div>`}).join('')}
+ </div>
+ <span class="muted">This week — ✓ means you came to the gym that day</span>
+ ${status}
+ <div style="text-align:left;margin-top:14px"><span class="muted">${next?`Next badge: <b>${next}-Day</b> — only <b>${next-streak} ${next-streak===1?'day':'days'}</b> to go!`:'You have earned the highest badge 👑'}</span>
+ <div class="ms-bar"><i style="width:${pct}%"></i></div>
+ <span class="muted">Best streak: <b>${st.bestStreak||0} 🔥</b> • Total visit days: <b>${st.days||0}</b></span></div>
+ </div>`;
+}
+function pickMyStreak(id){myStreakId=id;try{localStorage.setItem('gymcell-my-streak',id)}catch(e){}renderMyStreak()}
+function renderStreakChampions(){
+ const list=S.streakChampions||[];
+ $('streakChampions').innerHTML=`<div class="card"><b>🔥 Streak Champions</b>
+ <br><span class="muted">Longest current streak — come every day and keep the flame burning!</span>
+ ${list.length?list.map((x,i)=>`<div class="lb-row"><div class="lb-rank ${i<3?'r'+(i+1):''}">${i+1}</div>
+  <div class="lb-main"><b>${esc(x.name)}</b><br>${batchTag(x.batch)}<span class="tag">${esc(x.shift)} shift</span>${badgeFor(x.streak)?`<span class="tag badge">${badgeFor(x.streak)}</span>`:''}</div>
+  <div class="lb-days" style="font-size:19px">${esc(x.streak)} 🔥<span>${x.streak===1?'day':'days'} streak</span></div></div>`).join('')
+ :'<p class="muted">No streaks yet. Mark your attendance today and become the first Streak Champion! 🔥</p>'}
+ </div>`;
+}
+// Life effect: stat number pops when its value changes (incl. auto-refresh)
+function setStat(id,val){const el=$(id),v=String(val);if(el.textContent!==v){el.textContent=v;el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop')}}
+function memberCard(m,clickable){const o=openVisit(m.id);return `<div class="card ${selected===m.id?'sel':''}" ${clickable?`onclick="selectMember('${m.id}')" style="cursor:pointer"`:''}>
+<b>${esc(m.name)}</b> ${o?'<span class="tag" style="background:#dff3e6;color:#0b5c30">IN since '+fmt(o.inAt)+'</span>':''}<br>
+${batchTag(m.batch)}<span class="tag">${esc(m.shift)} shift</span><span class="tag">${esc(m.designation)}</span>${streakTag(m.id)}
+${clickable?`<div class="qr" id="qr-${m.id}"></div><p class="muted" style="text-align:center">Your QR — scan to open the app with your name selected</p>`:''}</div>`}
+function drawQr(id,text,size=150){const el=$(id);if(el&&window.QRCode&&!el.dataset.done){el.dataset.done=1;new QRCode(el,{text,width:size,height:size})}}
+
+// Member login (mobile + 4-digit PIN). Without login the server sends no
+// member data at all; locked sections show an English lock page.
+const me=()=>S&&S.me;
+function goJoinLogin(){showSection('join');$('join').scrollIntoView({behavior:'smooth',block:'start'});
+ setTimeout(()=>{const el=me()?$('loggedInBox'):$('lPhone');if(el)el.scrollIntoView({behavior:'smooth',block:'center'})},350)}
+async function doLogin(){
+ const phone=$('lPhone').value.trim(),memberPin=$('lPin').value.trim();
+ if(phone.replace(/\D/g,'').length<10)return show('Enter your 10-digit mobile number.',false);
+ if(!/^\d{4}$/.test(memberPin))return show('Enter your 4-digit PIN.',false);
+ try{const d=await api({action:'login',phone,memberPin});
+  authToken=d.token;try{localStorage.setItem('gymcell-token',authToken)}catch(e){}
+  S=d.state;selected=S.me?S.me.id:null;$('lPin').value='';render();
+  show('✅ Welcome, '+(S.me?S.me.name:'member')+'! You are logged in.');
+ }catch(e){show(e.message,false)}
+}
+async function doSetPin(){
+ const phone=$('sPhone').value.trim(),memberPin=$('sPin').value.trim();
+ if(phone.replace(/\D/g,'').length<10)return show('Enter your 10-digit mobile number.',false);
+ if(!/^\d{4}$/.test(memberPin))return show('Create a 4-digit PIN (numbers only).',false);
+ try{const d=await api({action:'setPin',phone,memberPin});
+  if(d.state)S=d.state;$('sPin').value='';$('lPhone').value=phone;render();
+  show('✅ Your PIN is set. Now login above with your mobile number and PIN.');
+ }catch(e){show(e.message,false)}
+}
+async function doLogout(){
+ try{const d=await api({action:'logout'});if(d.state)S=d.state}catch(e){}
+ authToken='';selected=null;try{localStorage.removeItem('gymcell-token')}catch(e){}
+ render();show('Logged out. Member data is now hidden on this device.');
+}
+function applyLocks(){
+ const locked=!me();
+ ['attendance','gallery','chat','members','records'].forEach(id=>{const el=$(id);if(el)el.classList.toggle('locked',locked)});
+ const lb=$('loggedInBox'),lf=$('loginForm');
+ if(lb&&lf){lb.style.display=me()?'':'none';lf.style.display=me()?'none':'';
+  if(me())$('loggedInText').textContent='✅ Logged in as '+S.me.name+(S.me.batch?' • Batch '+S.me.batch:'')+' • '+S.me.shift+' shift. Your login stays saved on this device for 30 days.'}
+ const pa=$('gPostingAs');
+ if(pa)pa.textContent=me()?('Posting as '+S.me.name+'. Your pic goes to the admin for approval first.')
+  :'Only approved GYM CELL members can post a pic.';
+}
+function render(){
+ const today=new Date().toDateString();
+ const tv=S.visits.filter(v=>new Date(v.inAt).toDateString()===today);
+ if(me())selected=S.me.id;
+ applyLocks();
+ const cnt=S.counts||{};
+ setStat('totalMembers',cnt.totalMembers??S.members.length);
+ setStat('insideCount',cnt.inside??S.visits.filter(v=>!v.outAt).length);
+ setStat('inToday',cnt.entriesToday??tv.length);setStat('outToday',cnt.exitsToday??tv.filter(v=>v.outAt).length);
+ const q=$('search').value.trim().toLowerCase();
+ const list=me()?S.members.filter(m=>m.id===S.me.id):[];
+ $('memberList').innerHTML=list.length?list.map(m=>memberCard(m,true)).join(''):'<p class="muted">No member found. New here? Use the Join tab first.</p>';
+ list.forEach(m=>drawQr('qr-'+m.id,location.origin+'/?member='+m.id,130));
+ const inside=S.visits.filter(v=>!v.outAt);
+ $('insideList').innerHTML=inside.length?inside.map(v=>{const m=S.members.find(x=>x.id===v.memberId);return `<div class="card"><b>${esc(m?m.name:'Member')}</b><br><span class="muted">In at ${fmt(v.inAt)}</span></div>`}).join(''):'<p class="muted">Nobody is inside right now.</p>';
+ $('history').innerHTML=tv.length?[...tv].reverse().map(v=>{const m=S.members.find(x=>x.id===v.memberId);return `<div class="card"><b>${esc(m?m.name:'Member')}</b><br><span class="muted">In: ${fmt(v.inAt)} &nbsp;•&nbsp; Out: ${fmt(v.outAt)}</span></div>`}).join(''):'<p class="muted">No entries today yet.</p>';
+ $('fBatch').innerHTML=batchOptions($('fBatch').value);
+ const fm=S.members.filter(m=>batchMatch(m,$('fBatch').value)&&(!$('fShift').value||m.shift===$('fShift').value));
+ $('membersHeading').textContent=`Members (${S.members.length})`;
+ $('membersShowing').textContent=`Showing ${fm.length} of ${S.members.length} members`;
+ $('allMembers').innerHTML=fm.length?fm.map(m=>memberCard(m,false)).join(''):(S.members.length?'<p class="muted">No members match this filter.</p>':'<p class="muted">No members yet.</p>');
+ $('noticeList').innerHTML=S.notices.length?S.notices.map(n=>`<div class="card"><b>${esc(n.title)}</b><p>${esc(n.message)}</p>${n.image?`<img class="notice-img" src="${esc(n.image)}" alt="${esc(n.title)}" loading="lazy" onclick="openNoticeImage(this.src)">`:''}<span class="muted">${esc(n.by)} • ${fmt(n.createdAt)}${n.image?' • Tap image to enlarge':''}</span></div>`).join(''):'<p class="muted">No notices yet.</p>';
+ $('waBox').innerHTML=S.settings.whatsappLink?`<a class="btn green" style="display:block;text-align:center;text-decoration:none" href="${esc(S.settings.whatsappLink)}" target="_blank" rel="noopener">Join WhatsApp Group</a>`:'<p class="muted">WhatsApp group link coming soon.</p>';
+ drawQr('appQr',location.origin+'/',180);
+ const sel=S.members.find(m=>m.id===selected);
+ if(sel){const o=openVisit(sel.id);$('markHint').textContent=(o?'You are IN. Tap the button to mark OUT, ':'Tap the button to mark IN, ')+sel.name+'. Location must be within 100 m of the gym.'}
+ else $('markHint').textContent='Members only — join and login first, then mark your attendance at the gym (within 100 m).';
+ renderWorkout();renderGallery();renderChatList();renderRecords();renderMaintenance();renderEquipment();
+ checkReminder();
+}
+const fmtDate=t=>t?new Date(t).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}):'—';
+function renderLeaderboard(){
+ const list=S.leaderboard||[];
+ const month=new Date().toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+ $('leaderboard').innerHTML=`<div class="card"><b>Regular Students — This Month</b>
+ <br><span class="muted">${esc(month)} • Most visit days this month</span>
+ ${list.length?list.map((x,i)=>`<div class="lb-row"><div class="lb-rank ${i<3?'r'+(i+1):''}">${i+1}</div>
+  <div class="lb-main"><b>${esc(x.name)}</b><br>${batchTag(x.batch)}<span class="tag">${esc(x.shift)} shift</span>${x.streak?`<span class="tag streak">${esc(x.streak)} 🔥</span>`:''}${badgeFor(x.streak||0)?`<span class="tag badge">${badgeFor(x.streak)}</span>`:''}</div>
+  <div class="lb-days">${esc(x.days)} ${x.days===1?'day':'days'}<span>${esc(x.entries)} ${x.entries===1?'entry':'entries'}</span></div></div>`).join('')
+ :'<p class="muted">No visits yet this month. Be the first regular student!</p>'}
+ </div>`;
+}
+function renderRecords(){
+ renderMyStreak();
+ renderLeaderboard();
+ renderStreakChampions();
+ const stats=S.studentStats||{};
+ const batches=[...new Set(S.members.map(m=>m.batch).filter(Boolean))].sort();
+ const hasNoBatch=S.members.some(m=>!m.batch);
+ $('rBatch').innerHTML=batchOptions($('rBatch').value);
+ const reportRow=(label,ms)=>{const days=ms.reduce((a,m)=>a+((stats[m.id]||{}).days||0),0);
+  return `<tr><td><b>${esc(label)}</b></td><td>${ms.length}</td><td>${ms.filter(m=>m.shift==='Morning').length}</td><td>${ms.filter(m=>m.shift==='Evening').length}</td><td>${days}</td></tr>`};
+ $('batchReport').innerHTML=(batches.length||hasNoBatch)?`<div class="card"><b>Batch-wise report</b><table class="batch-table">
+ <colgroup><col style="width:22%"><col style="width:21%"><col style="width:20%"><col style="width:20%"><col style="width:17%"></colgroup>
+ <tr><th>Batch</th><th>Students</th><th>Morning</th><th>Evening</th><th>Total visit days</th></tr>
+ ${batches.map(b=>reportRow(b,S.members.filter(m=>m.batch===b))).join('')}
+ ${hasNoBatch?reportRow('No batch',S.members.filter(m=>!m.batch)):''}
+ </table></div>`:'<p class="muted">No students yet.</p>';
+ const q=$('rSearch').value.trim().toLowerCase();
+ const list=S.members.filter(m=>batchMatch(m,$('rBatch').value)&&(!q||m.name.toLowerCase().includes(q)))
+  .sort((a,b)=>(a.batch||'~').localeCompare(b.batch||'~')||a.name.localeCompare(b.name));
+ $('studentRecords').innerHTML=list.length?list.map(m=>{const st=stats[m.id]||{days:0,totalVisits:0,lastVisit:null};
+  return `<div class="card"><b>${esc(m.name)}</b><br>
+  ${batchTag(m.batch)}<span class="tag">${esc(m.shift)} shift</span><span class="tag">${esc(m.designation)}</span>${streakTag(m.id)}
+  <br><span class="muted">Joined: ${fmtDate(m.createdAt)} • Days visited: <b>${st.days}</b> • Total entries: ${st.totalVisits} • Last visit: ${st.lastVisit?fmt(st.lastVisit):'Never'}<br>Streak: <b>${st.streak||0} 🔥</b>${badgeFor(st.streak||0)?' • '+badgeFor(st.streak):''} • Best streak: <b>${st.bestStreak||0} 🔥</b></span></div>`}).join('')
+  :'<p class="muted">No student record found.</p>';
+}
+function renderMaintenance(){
+ $('equipmentOptions').innerHTML=(S.equipment||[]).map(e=>`<option value="${esc(e.name)}">`).join('');
+ const list=S.maintenance||[];
+ const pending=list.filter(m=>m.status!=='Done').length;
+ $('maintenanceList').innerHTML=(list.length?`<p class="muted">${pending} pending • ${list.length-pending} done</p>`:'')
+  +(list.length?list.map(m=>`<div class="card"><b>${esc(m.title)}</b>
+   <span class="tag ${m.status==='Done'?'green':'amber'}">${esc(m.status)}</span>
+   ${m.description?`<p>${esc(m.description)}</p>`:''}
+   ${m.image?`<img class="notice-img" src="${esc(m.image)}" alt="${esc(m.title)}" loading="lazy" onclick="openNoticeImage(this.src)">`:''}
+   <span class="muted">Date: ${esc(m.date||fmtDate(m.createdAt))}${m.reportedBy?' • Reported by '+esc(m.reportedBy):''}${m.image?' • Tap photo to enlarge':''}</span></div>`).join('')
+  :'<p class="muted">No maintenance entries yet.</p>');
+}
+function renderEquipment(){
+ const list=S.equipment||[];
+ const cls=c=>c==='Good'?'green':(c==='Out of Order'?'red':'amber');
+ $('equipmentList').innerHTML=list.length?list.map(e=>`<div class="card"><b>${esc(e.name)}</b>
+  <span class="tag ${cls(e.condition)}">${esc(e.condition)}</span><span class="tag">Qty ${esc(e.quantity)}</span>
+  ${e.note?`<br><span class="muted">${esc(e.note)}</span>`:''}</div>`).join('')
+  :'<p class="muted">No equipment added yet.</p>';
+}
+// Gallery: approved pics only, each lives 24h from approval (server deletes after)
+function photoTimeLeft(ph){
+ const exp=ph.expiresAt?Date.parse(ph.expiresAt):Date.parse(ph.createdAt)+24*3600*1000;
+ const ms=exp-Date.now();if(!(ms>0))return '⏳ expiring soon';
+ const h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000);
+ return '⏳ '+(h>0?h+'h '+m+'m':m+'m')+' left';
+}
+function renderGallery(){
+ const list=S.photos||[];
+ $('galleryFeed').innerHTML=list.length?`<div class="gallery-grid">${list.map(ph=>`
+ <div class="photo-card">
+ ${photoImages[ph.id]?`<img src="${photoImages[ph.id]}" alt="Gym pic by ${esc(ph.name)}" loading="lazy" onclick="openNoticeImage(this.src)">`:`<div class="photo-ph" id="ph-${esc(ph.id)}">📸 Loading…</div>`}
+ <div class="photo-meta"><b>${esc(ph.name)}</b>
+ ${ph.caption?`<div class="photo-cap">${esc(ph.caption)}</div>`:''}
+ <span class="muted">${fmt(ph.approvedAt||ph.createdAt)}</span>
+ <div class="photo-row"><button class="like-btn ${likedPhotos.includes(ph.id)?'liked':''}" onclick="togglePhotoLike('${esc(ph.id)}')">❤️ ${esc(ph.likes||0)}</button>
+ <span class="photo-left">${photoTimeLeft(ph)}</span></div>
+ </div></div>`).join('')}</div>`
+ :'<p class="muted">No pics yet. Be the first to post your gym pic! 📸</p>';
+ const gb=$('galleryBadge');if(gb){gb.textContent=list.length;gb.style.display=list.length?'':'none'}
+ if($('gallery').classList.contains('on'))loadPhotoImages();
+}
+async function loadPhotoImages(){
+ for(const ph of [...(S.photos||[]),...((adminUnlocked&&adminData&&adminData.photos)||[])]){
+  if(photoImages[ph.id]||photoLoading[ph.id])continue;
+  photoLoading[ph.id]=1;
+  try{const d=await api({action:'photoGet',id:ph.id,...(adminUnlocked?{pin:pin()}:{})});photoImages[ph.id]=d.image;
+   const el=$('ph-'+ph.id);
+   if(el){const img=document.createElement('img');img.src=d.image;img.alt='Gym pic by '+ph.name;
+    img.loading='lazy';img.onclick=()=>openNoticeImage(d.image);el.replaceWith(img)}
+   document.querySelectorAll('[data-photo-thumb="'+ph.id+'"]').forEach(t=>{t.src=d.image});
+  }catch(e){const el=$('ph-'+ph.id);if(el)el.textContent='📸 Pic has expired'}
+  delete photoLoading[ph.id];
+ }
+}
+async function togglePhotoLike(id){
+ const liked=likedPhotos.includes(id);
+ const ph=(S.photos||[]).find(x=>x.id===id);if(!ph)return;
+ likedPhotos=liked?likedPhotos.filter(x=>x!==id):[...likedPhotos,id];
+ try{localStorage.setItem('gymcell-photo-likes',JSON.stringify(likedPhotos))}catch(e){}
+ ph.likes=Math.max(0,(ph.likes||0)+(liked?-1:1));renderGallery();
+ try{const d=await api({action:'photoLike',id,delta:liked?-1:1});ph.likes=d.likes;renderGallery()}
+ catch(e){show(e.message,false)}
+}
+async function galleryPhotoChosen(input){
+ const file=input.files&&input.files[0];if(!file)return;
+ $('gPhotoPreview').innerHTML='<p class="muted">Compressing photo…</p>';
+ try{
+  pendingGalleryImage=await fileToNoticeImage(file,800,260000);
+  $('gPhotoPreview').innerHTML=`<img src="${pendingGalleryImage}" alt="Selected photo preview">
+  <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="clearGalleryPhoto()">Remove photo</button></div>
+  <p class="muted">Photo is ready. When you post it, it will go to the admin for approval.</p>`;
+ }catch(e){pendingGalleryImage='';input.value='';$('gPhotoPreview').innerHTML='';show(e.message,false)}
+}
+function clearGalleryPhoto(){pendingGalleryImage='';['gCamera','gPick'].forEach(id=>{const i=$(id);if(i)i.value=''});const p=$('gPhotoPreview');if(p)p.innerHTML=''}
+async function sendPhoto(){
+ if(!me()){show('Members only. Please join and login to post a pic.',false);goJoinLogin();return}
+ if(!pendingGalleryImage){show('Please take a photo or choose one from your gallery first.',false);return}
+ try{const d=await api({action:'photoAdd',caption:$('gCaption').value,image:pendingGalleryImage});
+  S=d.state;render();$('gCaption').value='';clearGalleryPhoto();
+  show('✅ Photo sent! It will appear in the Gallery once the admin approves it, then disappear automatically after 24 hours.');
+ }catch(e){show(e.message,false)}
+}
+
+// Chat (Coming Soon) — 1-to-1 style: student list, tap a student for the
+// personal chat preview. No group chat, no mobile numbers.
+const chatInitial=name=>{const t=String(name||'?').trim();return esc((t[0]||'?').toUpperCase())};
+const chatSub=m=>(m.batch?'Batch '+esc(m.batch):'No batch')+' • '+esc(m.shift)+' shift';
+function renderChatList(){
+ const box=$('chatList');if(!box||!S)return;
+ const q=($('chatSearch').value||'').trim().toLowerCase();
+ const list=S.members.filter(m=>(!me()||m.id!==S.me.id)&&(!q||m.name.toLowerCase().includes(q)))
+  .sort((a,b)=>a.name.localeCompare(b.name));
+ box.innerHTML=list.length?list.map(m=>`<button class="chat-row" onclick="openChatThread('${esc(m.id)}')">
+ <span class="chat-ava">${chatInitial(m.name)}</span>
+ <span class="chat-row-main"><b>${esc(m.name)}</b><span>${chatSub(m)}${streakOfMember(m.id)?' • '+streakOfMember(m.id)+' 🔥':''}</span></span>
+ <span class="chev">›</span></button>`).join('')
+ :(S.members.length?'<p class="muted">No other student found with this name.</p>'
+  :'<p class="muted">No students have joined yet. The student list will appear here once members join.</p>');
+ if(chatThreadId&&!S.members.some(m=>m.id===chatThreadId))closeChatThread();
+}
+function openChatThread(id){
+ const m=S.members.find(x=>x.id===id);if(!m)return;
+ chatThreadId=id;
+ $('chatListWrap').style.display='none';
+ const t=$('chatThread');t.style.display='';
+ t.innerHTML=`<div class="thread-head">
+ <button class="back-btn" onclick="closeChatThread()" aria-label="Back to student list">←</button>
+ <span class="chat-ava small">${chatInitial(m.name)}</span>
+ <div class="th-main"><b>${esc(m.name)}</b><span>${chatSub(m)}</span></div></div>
+ <div class="chat-soon">
+ <div class="chat-bubbles">
+ <div class="bubble left">Bhai, aaj leg day hai 🦵</div>
+ <div class="bubble right">Main 6 baje aa raha hoon 💪</div>
+ <div class="bubble typing">● ● ●</div>
+ </div>
+ <div class="chat-title">Chat Coming Soon</div>
+ <p class="muted" style="font-size:15px;line-height:1.6">Jald hi aap <b>${esc(m.name)}</b> se seedha yahin chat kar sakenge aur workout ideas share kar sakenge ❤️</p>
+ <div id="chatWarn"></div>
+ </div>
+ <div class="chat-input-row" style="opacity:1"><input id="chatMsgInput" placeholder="Message... (jald aa raha hai)" maxlength="500"
+  ${me()&&S.me.chatBlocked?'disabled':''} onkeydown="if(event.key==='Enter')sendChatPreview()">
+ <button class="chat-send" aria-label="Send" ${me()&&S.me.chatBlocked?'disabled':''} onclick="sendChatPreview()">➤</button></div>
+ ${me()&&S.me.chatBlocked?'<p class="muted" style="color:#ffb3ba;font-weight:800">Your chat is blocked. Please contact IC Gym Cell.</p>':''}`;
+}
+async function sendChatPreview(){
+ const input=$('chatMsgInput');if(!input)return;
+ const text=input.value.trim();if(!text)return;
+ try{
+  const d=await api({action:'chatSend',text});
+  if(d.state)S=d.state;
+  input.value='';
+  const warn=$('chatWarn');
+  if(d.warned||d.blocked){
+   if(warn)warn.innerHTML='<div class="card" style="border-color:rgba(255,90,90,.7);font-weight:800">'+esc(d.message)+'</div>';
+   show(d.message,false);
+   if(d.blocked&&chatThreadId){const id=chatThreadId;openChatThread(id);
+    const w2=$('chatWarn');if(w2)w2.innerHTML='<div class="card" style="border-color:rgba(255,90,90,.7);font-weight:800">'+esc(d.message)+'</div>'}
+  }else{
+   if(warn)warn.innerHTML='<div class="card" style="font-weight:800">💬 '+esc(d.message)+'</div>';
+   show('💬 '+d.message);
+  }
+ }catch(e){show(e.message,false)}
+}
+function closeChatThread(){chatThreadId=null;$('chatThread').style.display='none';
+ $('chatThread').innerHTML='';$('chatListWrap').style.display=''}
+function selectMember(id){selected=id;render();window.scrollTo({top:0,behavior:'smooth'})}
+function checkReminder(){
+ const long=S.visits.filter(v=>!v.outAt&&Date.now()-new Date(v.inAt)>3*3600*1000);
+ const b=$('reminder');
+ if(long.length){const names=long.map(v=>{const m=S.members.find(x=>x.id===v.memberId);return m?m.name:'Member'}).join(', ');
+  b.style.display='block';b.textContent='⏰ Reminder: '+names+' — you checked IN more than 3 hours ago. Please mark OUT when you leave.';
+  if(window.Notification&&Notification.permission==='granted'&&!b.dataset.notified){b.dataset.notified=1;new Notification('GYM CELL',{body:'You checked IN more than 3 hours ago. Please mark OUT when you leave.'})}
+ }else b.style.display='none';
+}
+setInterval(()=>{if(S)checkReminder()},60000);
+$('markBtn').onclick=()=>{
+ if(!me()){show('Members only. Please join and login first to mark attendance.',false);goJoinLogin();return}
+ selected=S.me.id;
+ if(!navigator.geolocation)return show('Location is not available on this device. Attendance needs your location.',false);
+ $('markBtn').textContent='📍 Checking location…';
+ navigator.geolocation.getCurrentPosition(async pos=>{
+   try{const d=await api({action:'attendance',memberId:selected,lat:pos.coords.latitude,lng:pos.coords.longitude});
+     S=d.state;render();show(d.type==='in'?`✅ IN marked for ${d.member}. Welcome to GYM CELL!`:`✅ OUT marked for ${d.member}. See you again!`);
+   }catch(e){show(e.message,false)}
+   $('markBtn').textContent='✅ MARK ATTENDANCE';
+ },()=>{$('markBtn').textContent='✅ MARK ATTENDANCE';show('Location permission is needed. Please allow location and try again — attendance is marked only at the gym location.',false)},
+ {enableHighAccuracy:true,timeout:15000});
+};
+async function sendJoin(){
+ if(!/^\d{4}$/.test($('jPin').value.trim()))return show('Create a 4-digit PIN (numbers only). You will use it with your mobile number to login.',false);
+ try{const d=await api({action:'join',name:$('jName').value,batch:$('jBatch').value,shift:$('jShift').value,designation:$('jDesig').value,phone:$('jPhone').value,memberPin:$('jPin').value.trim()});
+  S=d.state;render();$('jPin').value='';show('✅ Join request sent. The IC Gym Cell or the Principal will approve it. After approval, login with your mobile number and PIN.');
+ }catch(e){show(e.message,false)}
+}
+async function complaintPhotoChosen(input){
+ const file=input.files&&input.files[0];
+ if(!file)return;
+ $('cPhotoPreview').innerHTML='<p class="muted">Compressing photo…</p>';
+ try{
+  pendingComplaintImage=await fileToNoticeImage(file);
+  $('cPhotoPreview').innerHTML=`<img src="${pendingComplaintImage}" alt="Selected complaint photo preview">
+  <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="clearComplaintPhoto()">Remove photo</button></div>
+  <p class="muted">Photo ready. It will be sent with your complaint.</p>`;
+ }catch(e){pendingComplaintImage='';input.value='';$('cPhotoPreview').innerHTML='';show(e.message,false)}
+}
+function clearComplaintPhoto(){pendingComplaintImage='';const input=$('cPhoto');if(input)input.value='';const p=$('cPhotoPreview');if(p)p.innerHTML=''}
+async function sendComplaint(){
+ try{const d=await api({action:'complaintAdd',name:$('cName').value,machine:$('cMachine').value,
+   detail:$('cDetail').value,phone:$('cPhone').value,image:pendingComplaintImage});
+  S=d.state;render();
+  $('cName').value='';$('cMachine').value='';$('cDetail').value='';$('cPhone').value='';clearComplaintPhoto();
+  show('✅ Complaint sent. It will appear in the Maintenance list after the admin approves it.');
+ }catch(e){show(e.message,false)}
+}
+// Secure Admin Panel: PIN lives only in memory (never shown, never saved),
+// phone-lock style number pad, wrong-PIN shake, 5 wrong tries = 30s wait,
+// Lock button + 5-minute idle auto-lock.
+const pin=()=>adminPin;
+function renderPinDots(){
+ const n=Math.max(6,pinEntry.length);
+ $('pinDots').innerHTML=Array.from({length:n},(_,i)=>`<span class="pin-dot ${i<pinEntry.length?'full':''}"></span>`).join('');
+}
+function pinMsg(t){$('pinMsg').textContent=t||''}
+function pinPadLocked(){return Date.now()<pinLockUntil}
+function refreshPinPad(){
+ const locked=pinPadLocked();
+ document.querySelectorAll('#pinPad .pin-key').forEach(b=>b.disabled=locked);
+ if(locked){const sec=Math.ceil((pinLockUntil-Date.now())/1000);
+  pinMsg('⛔ Too many wrong tries. Wait '+sec+' seconds, then try again.')}
+}
+function pinKey(d){
+ if(adminUnlocked||pinPadLocked())return;
+ if(pinEntry.length>=12)return;
+ pinEntry+=d;pinMsg('');renderPinDots();
+ if(pinEntry.length>=6)submitPin();
+}
+function pinBack(){
+ if(adminUnlocked||pinPadLocked())return;
+ pinEntry=pinEntry.slice(0,-1);renderPinDots();
+}
+async function submitPin(){
+ if(adminUnlocked||pinPadLocked())return;
+ if(!pinEntry){pinMsg('Enter your 6-digit PIN.');return}
+ const entered=pinEntry;
+ try{
+  adminData=await api({action:'adminState',pin:entered});
+  adminPin=entered;adminToken='';pinEntry='';pinAttempts=0;adminUnlocked=true;
+  $('adminLock').style.display='none';$('adminPanelWrap').style.display='';
+  renderPinDots();pinMsg('');renderAdmin();armAdminIdle();
+  show('🔓 Admin panel opened.');
+ }catch(e){
+  pinEntry='';renderPinDots();
+  const dots=$('pinDots');dots.classList.remove('shake');void dots.offsetWidth;dots.classList.add('shake');
+  if(/Wrong admin PIN/i.test(e.message)){
+   pinAttempts++;
+   if(pinAttempts>=5){pinAttempts=0;pinLockUntil=Date.now()+30000;
+    clearInterval(pinLockTimer);
+    pinLockTimer=setInterval(()=>{refreshPinPad();if(!pinPadLocked()){clearInterval(pinLockTimer);pinMsg('You can try again now.');refreshPinPad()}},500);
+    refreshPinPad();
+   }else pinMsg('❌ Incorrect PIN. Please try again. ('+pinAttempts+'/5)');
+  }else pinMsg(e.message);
+ }
+}
+function lockAdmin(manual){
+ adminPin='';adminToken='';pinEntry='';adminData=null;adminUnlocked=false;
+ clearTimeout(adminIdleTimer);
+ $('adminBox').innerHTML='';
+ $('adminPanelWrap').style.display='none';$('adminLock').style.display='';
+ renderPinDots();refreshPinPad();
+ if(manual)show('🔒 Admin Panel locked.');
+}
+function armAdminIdle(){
+ clearTimeout(adminIdleTimer);
+ if(!adminUnlocked)return;
+ adminIdleTimer=setTimeout(()=>{if(adminUnlocked){lockAdmin(false);
+  show('🔒 Admin Panel locked automatically after 5 minutes of inactivity. Enter your PIN to open it again.',false)}},5*60*1000);
+}
+['pointerdown','keydown','input'].forEach(ev=>document.addEventListener(ev,()=>{if(adminUnlocked)armAdminIdle()},{passive:true}));
+document.addEventListener('keydown',e=>{
+ if(adminUnlocked||!$('admin').classList.contains('on'))return;
+ const ae=document.activeElement;
+ if(ae&&['INPUT','TEXTAREA','SELECT'].includes(ae.tagName))return;
+ if(/^[0-9]$/.test(e.key))pinKey(e.key);
+ else if(e.key==='Backspace')pinBack();
+ else if(e.key==='Enter')submitPin();
+});
+// Fingerprint / Face ID (WebAuthn passkey). PIN always stays as backup.
+const b64urlToBuf=v=>{const b=atob(String(v).replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-String(v).length%4)%4));
+ const a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a.buffer};
+const bufToB64url=buf=>{const a=new Uint8Array(buf);let s='';a.forEach(x=>s+=String.fromCharCode(x));
+ return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const webauthnSupported=()=>!!(window.PublicKeyCredential&&navigator.credentials&&window.isSecureContext);
+async function refreshWebauthnButton(){
+ const box=$('webauthnBox');if(!box)return;
+ if(!webauthnSupported()){box.innerHTML='<p class="muted" style="font-size:13px">Fingerprint / Face ID is not supported in this browser/app. Please use your PIN, or open the website in Chrome/Safari.</p>';return}
+ try{
+  const d=await api({action:'adminAuthOptions'});
+  box.innerHTML=d.hasCreds
+   ?'<button class="btn green" style="width:100%" onclick="adminFingerprint()">🔐 Use Fingerprint / Face ID</button>'
+   :'<p class="muted" style="font-size:13px">Fingerprint / Face ID is not set up yet. Open with your PIN once, then enable it in the Admin Panel.</p>';
+ }catch(e){box.innerHTML=''}
+}
+async function adminFingerprint(){
+ if(!webauthnSupported())return pinMsg('Fingerprint / Face ID is not supported here. Please use your PIN.');
+ try{
+  const d=await api({action:'adminAuthOptions'});
+  if(!d.hasCreds)return pinMsg('Fingerprint / Face ID is not set up yet. Please use your PIN.');
+  const pk=d.publicKey;
+  pk.challenge=b64urlToBuf(pk.challenge);
+  pk.allowCredentials=(pk.allowCredentials||[]).map(c=>({type:'public-key',id:b64urlToBuf(c.id)}));
+  const cred=await navigator.credentials.get({publicKey:pk});
+  const out=await api({action:'adminAuthVerify',credential:{id:cred.id,response:{
+   clientDataJSON:bufToB64url(cred.response.clientDataJSON),
+   authenticatorData:bufToB64url(cred.response.authenticatorData),
+   signature:bufToB64url(cred.response.signature)}}});
+  adminData=out;adminToken=out.adminToken;adminPin='';pinEntry='';pinAttempts=0;adminUnlocked=true;
+  $('adminLock').style.display='none';$('adminPanelWrap').style.display='';
+  renderPinDots();pinMsg('');renderAdmin();armAdminIdle();
+  show('🔓 Admin panel opened with Fingerprint / Face ID.');
+ }catch(e){pinMsg(e&&e.name==='NotAllowedError'?'Fingerprint / Face ID was cancelled. Please try again or use your PIN.':(e.message||'Fingerprint / Face ID failed. Please use your PIN.'))}
+}
+async function enableFingerprint(){
+ if(!webauthnSupported())return show('Fingerprint / Face ID is not supported in this browser/app. Please open the website in Chrome/Safari on your phone and try there.',false);
+ const label=prompt('Name for this device (for example: My phone)','My phone');
+ if(label===null)return;
+ try{
+  const d=await api({action:'adminRegOptions',pin:pin(),adminToken});
+  const pk=d.publicKey;
+  pk.challenge=b64urlToBuf(pk.challenge);
+  pk.user.id=b64urlToBuf(pk.user.id);
+  pk.excludeCredentials=(pk.excludeCredentials||[]).map(c=>({type:'public-key',id:b64urlToBuf(c.id)}));
+  const cred=await navigator.credentials.create({publicKey:pk});
+  await adminAct({action:'adminRegVerify',label:label||'Admin device',credential:{id:cred.id,response:{
+   clientDataJSON:bufToB64url(cred.response.clientDataJSON),
+   attestationObject:bufToB64url(cred.response.attestationObject)}}},
+   '✅ Fingerprint / Face ID enabled on this device. Next time, open the Admin Panel with your fingerprint or face.');
+  refreshWebauthnButton();
+ }catch(e){show(e&&e.name==='NotAllowedError'?'Fingerprint / Face ID setup was cancelled.':(e.message||'Setup failed. Please try again.'),false)}
+}
+const delAdminCred=id=>{if(confirm('Remove Fingerprint / Face ID from that device?'))adminAct({action:'adminCredDelete',id},'Device removed. PIN still works.')};
+function renderAdmin(){
+ pendingNoticeImage='';
+ const reqs=adminData.joinRequests;
+ $('adminBox').innerHTML=`
+ <h3>🔐 Fingerprint / Face ID</h3>
+ <p class="muted">Enable it once on your phone, then open the Admin Panel with your fingerprint or face. Your PIN always keeps working as backup. It works in the phone browser (Chrome/Safari) on this website; if the installed app does not support it, use the browser.</p>
+ <button class="btn green" onclick="enableFingerprint()">Enable Fingerprint / Face ID on this device</button>
+ ${(adminData.adminCreds||[]).length?(adminData.adminCreds||[]).map(c=>`<div class="card"><b>📱 ${esc(c.label||'Admin device')}</b><br><span class="muted">Set up ${fmt(c.createdAt)}</span>
+ <div style="margin-top:8px"><button class="btn small grey" onclick="delAdminCred('${esc(c.id)}')">Remove this device</button></div></div>`).join('')
+ :'<p class="muted">No device set up yet.</p>'}
+ <h3>Pending join requests (${reqs.length})</h3>
+ ${reqs.length?reqs.map(r=>`<div class="card"><b>${esc(r.name)}</b><br>${batchTag(r.batch)}<span class="tag">${esc(r.shift)}</span><span class="tag">${esc(r.designation)}</span><br><span class="muted">${esc(r.phone)} • ${fmt(r.createdAt)}</span>
+ <div class="row" style="margin-top:10px"><button class="btn small green" onclick="decide('${r.id}','approve')">Approve</button><button class="btn small" onclick="decide('${r.id}','reject')">Reject</button></div></div>`).join(''):'<p class="muted">No pending requests.</p>'}
+ <h3>Student Complaints (${(adminData.complaints||[]).length})</h3>
+ ${(adminData.complaints||[]).length?(adminData.complaints||[]).map(c=>`<div class="card"><b>${esc(c.machine)}</b><br>
+ <span class="muted">Reported by ${esc(c.name)} • ${fmt(c.createdAt)}${c.phone?' • 📞 '+esc(c.phone):''}</span>
+ <p>${esc(c.detail)}</p>
+ ${c.image?`<img class="notice-thumb" src="${esc(c.image)}" alt="${esc(c.machine)}" loading="lazy" onclick="openNoticeImage(this.src)">`:''}
+ <div class="row" style="margin-top:10px"><button class="btn small green" onclick="decideComplaint('${c.id}','complaintApprove')">Approve</button><button class="btn small" onclick="decideComplaint('${c.id}','complaintReject')">Reject</button></div></div>`).join(''):'<p class="muted">No pending student complaints.</p>'}
+ <h3>Add member directly</h3>
+ <label>Name</label><input id="aName"><label>Batch</label><input id="aBatch" inputmode="numeric" placeholder="e.g. 2024">
+ <label>Shift</label><select id="aShift"><option>Morning</option><option>Evening</option></select>
+ <label>Designation</label><input id="aDesig"><label>Mobile</label><input id="aPhone" inputmode="tel">
+ <label>Member PIN (optional, 4 digits)</label><input id="aMemberPin" inputmode="numeric" type="password" maxlength="4" placeholder="Leave blank — member can set it first time">
+ <button class="btn" onclick="addMember()">Add Member</button>
+ <h3>Post a notice</h3>
+ <label>Title</label><input id="nTitle"><label>Message</label><textarea id="nMsg" rows="3"></textarea>
+ <label>Posted by</label><select id="nBy"><option>Principal, GMC Barmer</option><option>IC Gym Cell</option></select>
+ <label>Notice image (optional)</label><input id="nImage" type="file" accept="image/*" onchange="noticeImageChosen(this)">
+ <p class="muted">Choose a photo from gallery or camera. It is compressed automatically before posting.</p>
+ <div class="img-preview" id="nImagePreview"></div>
+ <button class="btn" onclick="addNotice()">Post Notice</button>
+ <h3>Manage notices</h3>
+ ${S.notices.map(n=>`<div class="card"><b>${esc(n.title)}</b><br><span class="muted">${esc(n.by)} • ${fmt(n.createdAt)}</span>
+ ${n.image?`<img class="notice-thumb" src="${esc(n.image)}" alt="${esc(n.title)}" loading="lazy" onclick="openNoticeImage(this.src)">`:''}
+ <input id="chgImg-${n.id}" type="file" accept="image/*" style="display:none" onchange="changeNoticeImage('${n.id}',this)">
+ <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="editNotice('${n.id}')">Edit</button><button class="btn small" onclick="delNotice('${n.id}')">Delete</button></div>
+ <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="document.getElementById('chgImg-${n.id}').click()">${n.image?'Change image':'Add image'}</button>${n.image?`<button class="btn small grey" onclick="removeNoticeImage('${n.id}')">Remove image</button>`:''}</div></div>`).join('')||'<p class="muted">No notices.</p>'}
+ <h3>Photo approvals (${(adminData.pendingPhotos||[]).length})</h3>
+ <p class="muted">An approved pic shows in the Gallery for 24 hours, then deletes itself. A pending pic that is not approved within 24 hours is also deleted.</p>
+ ${(adminData.pendingPhotos||[]).length?(adminData.pendingPhotos||[]).map(ph=>`<div class="card"><b>${esc(ph.name)}</b>
+ <span class="photo-left">${photoTimeLeft({createdAt:ph.createdAt})}</span><br>
+ <span class="muted">${fmt(ph.createdAt)}</span>
+ ${ph.caption?`<p>${esc(ph.caption)}</p>`:''}
+ <img class="notice-thumb" src="${esc(ph.image)}" alt="Pending gym pic by ${esc(ph.name)}" loading="lazy" onclick="openNoticeImage(this.src)">
+ <div class="row" style="margin-top:8px"><button class="btn small green" onclick="decidePhoto('${ph.id}','photoApprove')">Approve</button>
+ <button class="btn small" onclick="decidePhoto('${ph.id}','photoReject')">Reject</button></div></div>`).join('')
+ :'<p class="muted">No pending photos.</p>'}
+ <h3>Gallery photos (${(adminData.photos||[]).length})</h3>
+ ${(adminData.photos||[]).length?(adminData.photos||[]).map(ph=>`<div class="card"><b>${esc(ph.name)}</b>
+ <span class="photo-left">${photoTimeLeft(ph)}</span><br>
+ <span class="muted">${ph.caption?esc(ph.caption)+' • ':''}❤️ ${esc(ph.likes||0)} • ${fmt(ph.approvedAt||ph.createdAt)}</span>
+ <img class="notice-thumb" data-photo-thumb="${esc(ph.id)}" ${photoImages[ph.id]?`src="${photoImages[ph.id]}"`:''} alt="Gallery pic by ${esc(ph.name)}" loading="lazy" onclick="if(this.src)openNoticeImage(this.src)">
+ <div style="margin-top:8px"><button class="btn small" onclick="delPhoto('${ph.id}')">Delete photo</button></div></div>`).join('')
+ :'<p class="muted">No photos in gallery.</p>'}
+ <h3>Workout plan (Today's Workout)</h3>
+ <p class="muted">Pick a day and edit the title and exercises — one exercise per line, for example "Push-ups — 3 sets × 12 reps". The new plan appears in the Workout tab as soon as you save.</p>
+ <label>Day</label><select id="woDay" onchange="adminWorkoutDayChanged()">
+ ${WO_DAYS.map(([k,name])=>`<option value="${k}" ${k===(adminWorkoutDay||todayKeyIST())?'selected':''}>${name}</option>`).join('')}
+ </select>
+ <label>Workout title</label><input id="woTitle" maxlength="80">
+ <label>Exercises (one per line)</label><textarea id="woExercises" rows="7"></textarea>
+ <div class="row" style="margin-top:10px"><button class="btn small green" onclick="saveWorkout()">Save Workout</button>
+ <button class="btn small grey" onclick="resetWorkout()">Reset to Default</button></div>
+ <h3>WhatsApp group link</h3><label>Link</label><input id="waLink" value="${esc(S.settings.whatsappLink||'')}" placeholder="https://chat.whatsapp.com/…">
+ <button class="btn grey" onclick="saveWa()">Save WhatsApp Link</button>
+ <h3>Maintenance record</h3>
+ <label>Equipment / problem</label><input id="mtTitle" placeholder="e.g. Treadmill belt torn">
+ <label>Details</label><textarea id="mtDesc" rows="2" placeholder="What is wrong, repair notes…"></textarea>
+ <div class="row"><div><label>Status</label><select id="mtStatus"><option>Pending</option><option>Done</option></select></div>
+ <div><label>Cost (₹)</label><input id="mtCost" inputmode="numeric" placeholder="0"></div>
+ <div><label>Date</label><input id="mtDate" type="date"></div></div>
+ <button class="btn" id="mtSave" onclick="saveMaintenance()">Add Maintenance Entry</button>
+ ${(adminData.maintenance||[]).map(m=>`<div class="card"><b>${esc(m.title)}</b>
+ <span class="tag ${m.status==='Done'?'green':'amber'}">${esc(m.status)}</span>
+ ${m.description?`<p>${esc(m.description)}</p>`:''}
+ ${m.image?`<img class="notice-thumb" src="${esc(m.image)}" alt="${esc(m.title)}" loading="lazy" onclick="openNoticeImage(this.src)">`:''}
+ <span class="muted">Date: ${esc(m.date||'')} • Cost: ₹${esc(m.cost||0)}${m.reportedBy?' • Reported by '+esc(m.reportedBy):''}</span>
+ <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="editMaintenance('${m.id}')">Edit</button>
+ <button class="btn small" onclick="delMaintenance('${m.id}')">Delete</button></div></div>`).join('')||'<p class="muted">No maintenance entries.</p>'}
+ <p class="muted"><b>Total maintenance cost: ₹${(adminData.maintenance||[]).reduce((a,m)=>a+(Number(m.cost)||0),0)}</b> (cost is visible only in admin panel)</p>
+ <h3>Equipment list</h3>
+ <label>Equipment name</label><input id="eqName" placeholder="e.g. Treadmill">
+ <div class="row"><div><label>Quantity</label><input id="eqQty" inputmode="numeric" value="1"></div>
+ <div><label>Condition</label><select id="eqCond"><option>Good</option><option>Needs Repair</option><option>Out of Order</option></select></div></div>
+ <label>Note (optional)</label><input id="eqNote" placeholder="e.g. Near the window">
+ <button class="btn" id="eqSave" onclick="saveEquipment()">Add Equipment</button>
+ ${(adminData.equipment||[]).map(e=>`<div class="card"><b>${esc(e.name)}</b>
+ <span class="tag ${e.condition==='Good'?'green':(e.condition==='Out of Order'?'red':'amber')}">${esc(e.condition)}</span><span class="tag">Qty ${esc(e.quantity)}</span>
+ ${e.note?`<br><span class="muted">${esc(e.note)}</span>`:''}
+ <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="editEquipment('${e.id}')">Edit</button>
+ <button class="btn small" onclick="delEquipment('${e.id}')">Delete</button></div></div>`).join('')||'<p class="muted">No equipment added.</p>'}
+ <h3>Danger zone</h3><button class="btn" onclick="resetData()">Delete all members, attendance, requests, notices, maintenance, complaints & equipment</button>
+ <h3>Chat blocked members (${adminData.members.filter(m=>m.chatBlocked||m.chatWarnings).length})</h3>
+ ${adminData.members.filter(m=>m.chatBlocked||m.chatWarnings).length?adminData.members.filter(m=>m.chatBlocked||m.chatWarnings).map(m=>`<div class="card"><b>${esc(m.name)}</b>
+ <span class="tag ${m.chatBlocked?'red':'amber'}">${m.chatBlocked?'Chat blocked':'Warning '+esc(m.chatWarnings||0)}</span><br>
+ <span class="muted">Warnings: ${esc(m.chatWarnings||0)}${m.chatBlocked?' • Chat is blocked':''}</span>
+ <div style="margin-top:8px"><button class="btn small green" onclick="unblockChat('${m.id}','${esc(m.name)}')">Unblock chat</button></div></div>`).join('')
+ :'<p class="muted">No chat warnings or blocks.</p>'}
+ <h3>Members (${adminData.members.length})</h3>
+ ${adminData.members.map(m=>`<div class="card"><b>${esc(m.name)}</b> <span class="muted">${esc(m.phone)}</span><br>${batchTag(m.batch)}<span class="tag">${esc(m.shift)}</span><span class="tag">${esc(m.designation)}</span><span class="tag ${m.hasPin?'green':'amber'}">${m.hasPin?'PIN set':'No PIN yet'}</span><span class="tag ${m.hasDevice?'green':'amber'}">${m.hasDevice?'Phone linked':'No phone linked'}</span>${m.chatBlocked?'<span class="tag red">Chat blocked</span>':(m.chatWarnings?'<span class="tag amber">Chat warning '+esc(m.chatWarnings)+'</span>':'')}
+ <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="resetMemberPin('${m.id}','${esc(m.name)}')">Reset PIN</button><button class="btn small grey" onclick="resetMemberDevice('${m.id}','${esc(m.name)}')">Reset device</button></div>
+ <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="editMemberPhone('${m.id}','${esc(m.name)}','${esc(m.phone)}')">Edit mobile</button><button class="btn small" onclick="delMember('${m.id}')">Remove member</button></div></div>`).join('')}`;
+ fillAdminWorkout();
+ loadPhotoImages();
+}
+const decidePhoto=(id,a)=>adminAct({action:a,id},a==='photoApprove'?'✅ Photo approved — it will show in the Gallery for 24 hours.':'Photo rejected.');
+const delPhoto=id=>{if(confirm('Delete this gallery photo?')){delete photoImages[id];adminAct({action:'photoDelete',id},'Photo deleted.')}};
+function fillAdminWorkout(){
+ const day=adminWorkoutDay||todayKeyIST();adminWorkoutDay=day;
+ const plan=(adminData&&adminData.workout)||S.workout||{};
+ const d=plan[day]||{title:'',exercises:[]};
+ if($('woDay'))$('woDay').value=day;
+ if($('woTitle'))$('woTitle').value=d.title||'';
+ if($('woExercises'))$('woExercises').value=(d.exercises||[]).join('\n');
+}
+function adminWorkoutDayChanged(){adminWorkoutDay=$('woDay').value;fillAdminWorkout()}
+function saveWorkout(){adminWorkoutDay=$('woDay').value;
+ adminAct({action:'workoutSave',day:adminWorkoutDay,title:$('woTitle').value,exercises:$('woExercises').value},'✅ Workout plan saved.')}
+function resetWorkout(){adminWorkoutDay=$('woDay').value;
+ if(confirm('Reset this day to the default workout plan?'))adminAct({action:'workoutReset',day:adminWorkoutDay},'Workout reset to default.')}
+async function adminAct(body,msg){if(!adminUnlocked||(!adminPin&&!adminToken)){show('🔒 Admin Panel is locked. Enter your PIN to open it.',false);return}try{const d=await api({...body,pin:pin(),adminToken});if(d.state){S=d.state;if(body.image&&(body.action==='noticeAdd'||body.action==='noticeEdit')){const n=S.notices.find(x=>x.id===(body.clientId||body.id));if(n)n.image=body.image}}try{adminData=await api({action:'adminState',pin:pin(),adminToken})}catch(e){render();show(msg+' (Admin list could not refresh — please lock and reopen the Admin Panel.)');return}render();renderAdmin();show(msg)}catch(e){if(/Wrong admin PIN/i.test(e.message))lockAdmin(false);show(e.message,false)}}
+const decide=(id,a)=>adminAct({action:a,id},a==='approve'?'✅ Member approved and added.':'Request rejected.');
+const decideComplaint=(id,a)=>adminAct({action:a,id},a==='complaintApprove'?'✅ Complaint approved and added to Maintenance list.':'Complaint rejected.');
+const addMember=()=>adminAct({action:'addMember',name:$('aName').value,batch:$('aBatch').value,shift:$('aShift').value,designation:$('aDesig').value,phone:$('aPhone').value,memberPin:$('aMemberPin').value.trim()},'✅ Member added.');
+const resetMemberPin=(id,name)=>{if(confirm('Reset PIN for '+name+'? They will set a new PIN with their mobile number (First time? Set your PIN) and will be logged out everywhere.'))adminAct({action:'memberPinReset',id},'✅ PIN reset. The member can now set a new PIN.')};
+const delMember=id=>{if(confirm('Remove this member?'))adminAct({action:'deleteMember',id},'Member removed.')};
+const resetMemberDevice=(id,name)=>{if(confirm('Reset device for '+name+'? Their old phone will be unlinked and logged out. They can then login from their new phone.'))adminAct({action:'memberDeviceReset',id},'✅ Device reset. The member can now login from a new phone.')};
+const unblockChat=(id,name)=>{if(confirm('Unblock chat for '+name+'? Their warning count will be cleared.'))adminAct({action:'chatUnblock',id},'✅ Chat unblocked for '+name+'.')};
+const editMemberPhone=(id,name,phone)=>{const v=prompt('Mobile number for '+name,phone);if(v===null)return;
+ if(v.replace(/\D/g,'').length<10)return show('Enter a valid mobile number.',false);
+ adminAct({action:'editMemberPhone',id,phone:v},'✅ Mobile number updated.')};
+function openNoticeImage(src){$('imgOverlayImg').src=src;$('imgOverlay').classList.add('open')}
+function closeNoticeImage(){$('imgOverlay').classList.remove('open');$('imgOverlayImg').removeAttribute('src')}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeNoticeImage()});
+async function fileToNoticeImage(file,maxDim=1080,targetChars=520000){
+ if(!file||!file.type||!file.type.startsWith('image/'))throw new Error('Please choose an image file.');
+ const url=URL.createObjectURL(file);
+ try{
+  const img=await new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(new Error('This image could not be read. Please choose another image.'));i.src=url});
+  let scale=Math.min(1,maxDim/img.naturalWidth,(maxDim*4/3)/img.naturalHeight);
+  let quality=0.78,dataUrl='';
+  for(let attempt=0;attempt<10;attempt++){
+   const w=Math.max(1,Math.round(img.naturalWidth*scale)),h=Math.max(1,Math.round(img.naturalHeight*scale));
+   const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+   const ctx=canvas.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,w,h);ctx.drawImage(img,0,0,w,h);
+   dataUrl=canvas.toDataURL('image/jpeg',quality);
+   if(dataUrl.length<=targetChars)break;
+   if(quality>0.5)quality-=0.1;else scale*=0.82;
+  }
+  if(dataUrl.length>Math.max(760000,targetChars*1.5))throw new Error('This image is too large even after compression. Please choose a smaller image.');
+  return dataUrl;
+ }finally{URL.revokeObjectURL(url)}
+}
+async function noticeImageChosen(input){
+ const file=input.files&&input.files[0];
+ if(!file)return;
+ $('nImagePreview').innerHTML='<p class="muted">Compressing image…</p>';
+ try{
+  pendingNoticeImage=await fileToNoticeImage(file);
+  $('nImagePreview').innerHTML=`<img src="${pendingNoticeImage}" alt="Selected notice image preview">
+  <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="clearNoticeImage()">Remove image</button></div>
+  <p class="muted">Image ready. It will be posted with this notice.</p>`;
+ }catch(e){pendingNoticeImage='';input.value='';$('nImagePreview').innerHTML='';show(e.message,false)}
+}
+function clearNoticeImage(){pendingNoticeImage='';const input=$('nImage');if(input)input.value='';const p=$('nImagePreview');if(p)p.innerHTML=''}
+let postingNotice=false;
+async function addNotice(){
+ if(postingNotice)return;
+ const title=$('nTitle').value.trim(),message=$('nMsg').value.trim();
+ if(!title||!message){show('Title and message are required.',false);return}
+ postingNotice=true;show('Posting notice… please wait.');
+ try{
+  const clientId='n'+Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+  await adminAct({action:'noticeAdd',clientId,title,message,by:$('nBy').value,image:pendingNoticeImage},'✅ Notice posted.');
+ }finally{postingNotice=false}
+}
+async function changeNoticeImage(id,input){
+ const file=input.files&&input.files[0];if(!file)return;
+ const n=S.notices.find(x=>x.id===id);if(!n)return;
+ try{show('Compressing and uploading image…');const image=await fileToNoticeImage(file);
+  await adminAct({action:'noticeEdit',id,title:n.title,message:n.message,by:n.by,image},'✅ Notice image updated.');
+ }catch(e){show(e.message,false)}
+ input.value='';
+}
+function removeNoticeImage(id){const n=S.notices.find(x=>x.id===id);if(!n)return;
+ if(confirm('Remove the image from this notice?'))adminAct({action:'noticeEdit',id,title:n.title,message:n.message,by:n.by,image:''},'Notice image removed.')}
+const delNotice=id=>{if(confirm('Delete this notice?'))adminAct({action:'noticeDelete',id},'Notice deleted.')};
+function editNotice(id){const n=S.notices.find(x=>x.id===id);const title=prompt('Notice title',n.title);if(title===null)return;const message=prompt('Notice message',n.message);if(message===null)return;adminAct({action:'noticeEdit',id,title,message,by:n.by},'✅ Notice updated.')}
+const resetData=()=>{if(confirm('Delete ALL app data? This cannot be undone.'))adminAct({action:'resetData'},'All data deleted.')};
+const saveWa=()=>adminAct({action:'setWhatsapp',link:$('waLink').value},'✅ WhatsApp link saved.');
+function saveMaintenance(){
+ const body={action:editMaintId?'maintenanceEdit':'maintenanceAdd',id:editMaintId,
+  title:$('mtTitle').value,description:$('mtDesc').value,status:$('mtStatus').value,
+  cost:$('mtCost').value,date:$('mtDate').value};
+ const wasEdit=!!editMaintId;editMaintId=null;
+ adminAct(body,wasEdit?'✅ Maintenance entry updated.':'✅ Maintenance entry added.');
+}
+function editMaintenance(id){const m=(adminData.maintenance||[]).find(x=>x.id===id);if(!m)return;
+ editMaintId=id;$('mtTitle').value=m.title;$('mtDesc').value=m.description||'';
+ $('mtStatus').value=m.status;$('mtCost').value=m.cost||0;$('mtDate').value=m.date||'';
+ $('mtSave').textContent='Save Maintenance Entry';$('mtTitle').scrollIntoView({behavior:'smooth',block:'center'});}
+const delMaintenance=id=>{if(confirm('Delete this maintenance entry?'))adminAct({action:'maintenanceDelete',id},'Maintenance entry deleted.')};
+function saveEquipment(){
+ const body={action:editEquipId?'equipmentEdit':'equipmentAdd',id:editEquipId,
+  name:$('eqName').value,quantity:$('eqQty').value,condition:$('eqCond').value,note:$('eqNote').value};
+ const wasEdit=!!editEquipId;editEquipId=null;
+ adminAct(body,wasEdit?'✅ Equipment updated.':'✅ Equipment added.');
+}
+function editEquipment(id){const e=(adminData.equipment||[]).find(x=>x.id===id);if(!e)return;
+ editEquipId=id;$('eqName').value=e.name;$('eqQty').value=e.quantity;
+ $('eqCond').value=e.condition;$('eqNote').value=e.note||'';
+ $('eqSave').textContent='Save Equipment';$('eqName').scrollIntoView({behavior:'smooth',block:'center'});}
+const delEquipment=id=>{if(confirm('Delete this equipment?'))adminAct({action:'equipmentDelete',id},'Equipment deleted.')};
+const BOTTOM_TABS=['join','attendance','workout','members','records','maintenance','equipment','notices','more'];
+function showSection(id){
+ document.querySelectorAll('section').forEach(s=>s.classList.remove('on'));
+ $(id).classList.add('on');
+ document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x.dataset.t===id));
+ $('topGallery').classList.toggle('on',id==='gallery');
+ $('topChat').classList.toggle('on',id==='chat');
+ if(BOTTOM_TABS.includes(id))lastMainTab=id;
+ if(id==='gallery'&&S)loadPhotoImages();
+}
+function openTopSection(id){
+ showSection(id);
+ $(id).scrollIntoView({behavior:'smooth',block:'start'});
+}
+function openAdmin(){
+ showSection('admin');
+ if(!adminUnlocked){renderPinDots();refreshPinPad();refreshWebauthnButton()}
+ $('admin').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function goBack(){showSection(lastMainTab||'join');
+ $(lastMainTab||'join').scrollIntoView({behavior:'smooth',block:'start'})}
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
+ b.classList.remove('tap');void b.offsetWidth;b.classList.add('tap');setTimeout(()=>b.classList.remove('tap'),560);
+ showSection(b.dataset.t);
+ const nav=$('tabs');nav.scrollTo({left:b.offsetLeft-nav.clientWidth/2+b.clientWidth/2,behavior:'smooth'})});
+$('search').oninput=render;$('fBatch').onchange=render;$('fShift').onchange=render;
+$('rBatch').onchange=render;$('rSearch').oninput=render;
+(async()=>{try{S=await api();
+ if(S.me)selected=S.me.id;
+ render();
+ if(window.Notification&&Notification.permission==='default')Notification.requestPermission().catch(()=>{});
+}catch(e){show('Could not load app data: '+e.message,false)}})();
+// Live auto-refresh: every 25 seconds pull fresh data (stats, members,
+// notices, records, maintenance, equipment) without reloading the page,
+// so the installed app always shows the latest live update. Skipped while
+// the user is typing in any form/admin field or editing, so nothing they
+// are filling gets disturbed; form fields themselves are never touched.
+let refreshing=false;
+async function autoRefresh(){
+ if(refreshing||document.hidden||!S)return;
+ const ae=document.activeElement;
+ if(ae&&['INPUT','TEXTAREA','SELECT'].includes(ae.tagName))return;
+ if(editMaintId||editEquipId)return;
+ const ov=$('imgOverlay');if(ov&&ov.classList.contains('open'))return;
+ refreshing=true;
+ try{const fresh=await api();if(fresh&&fresh.members){S=fresh;render()}}catch(e){}
+ refreshing=false;
+}
+renderPinDots();
+setInterval(autoRefresh,25000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoRefresh()});

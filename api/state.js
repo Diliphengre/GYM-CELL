@@ -1,0 +1,907 @@
+import { get, put } from '@vercel/blob';
+import crypto from 'node:crypto';
+
+const PATH = 'gym-cell/state.json';
+const GYM = { lat: 25.8279574, lng: 71.4003976, radius: 100 };
+
+// Default weekly workout plan (admin can edit each day from the Admin tab;
+// edits are stored in state.workout and merged over these defaults).
+const DEFAULT_WORKOUT = {
+  mon: { title: 'Chest + Triceps', exercises: ['Push-ups — 3 sets × 10–12 reps', 'Dumbbell Bench Press — 3 sets × 10 reps', 'Incline Dumbbell Press — 3 sets × 10 reps', 'Dumbbell Fly — 3 sets × 12 reps', 'Triceps Pushdown — 3 sets × 12 reps', 'Overhead Dumbbell Extension — 2 sets × 12 reps'] },
+  tue: { title: 'Back + Biceps', exercises: ['Lat Pulldown — 3 sets × 10 reps', 'Seated Cable Row — 3 sets × 10 reps', 'One-Arm Dumbbell Row — 3 sets × 10 reps each side', 'Straight-Arm Pulldown — 2 sets × 12 reps', 'Dumbbell Curl — 3 sets × 12 reps', 'Hammer Curl — 2 sets × 12 reps'] },
+  wed: { title: 'Legs', exercises: ['Bodyweight Squats — 3 sets × 15 reps', 'Leg Press — 3 sets × 12 reps', 'Dumbbell Lunges — 2 sets × 10 reps each leg', 'Leg Extension — 3 sets × 12 reps', 'Lying Leg Curl — 3 sets × 12 reps', 'Standing Calf Raise — 3 sets × 15 reps'] },
+  thu: { title: 'Shoulders + Abs', exercises: ['Dumbbell Shoulder Press — 3 sets × 10 reps', 'Lateral Raise — 3 sets × 12 reps', 'Front Raise — 2 sets × 12 reps', 'Reverse Fly — 2 sets × 12 reps', 'Plank — 3 sets × 30 seconds', 'Crunches — 3 sets × 15 reps'] },
+  fri: { title: 'Arms + Chest (Light)', exercises: ['Incline Push-ups — 3 sets × 12 reps', 'Machine Chest Press — 3 sets × 12 reps', 'Barbell Curl — 3 sets × 10 reps', 'Triceps Pushdown — 3 sets × 12 reps', 'Incline Dumbbell Curl — 2 sets × 12 reps', 'Bench Dips — 2 sets × 10 reps'] },
+  sat: { title: 'Full Body + Cardio', exercises: ['Treadmill Walk — 10 minutes', 'Goblet Squat — 3 sets × 12 reps', 'Push-ups — 3 sets × 10 reps', 'Lat Pulldown — 3 sets × 10 reps', 'Dumbbell Deadlift — 3 sets × 10 reps', 'Cycling — 10 minutes'] },
+  sun: { title: 'Rest / Recovery', exercises: ['Easy Walk — 20–30 minutes', 'Full-Body Stretching — 10 minutes', 'Neck & Shoulder Stretch — 2 minutes', 'Hip & Hamstring Stretch — 2 minutes', 'Deep Breathing — 5 minutes'] }
+};
+const WORKOUT_DAYS = Object.keys(DEFAULT_WORKOUT);
+function workoutPlan(s) {
+  const plan = {};
+  for (const d of WORKOUT_DAYS) {
+    const saved = s.workout && s.workout[d];
+    plan[d] = saved && saved.title && Array.isArray(saved.exercises) && saved.exercises.length
+      ? { title: saved.title, exercises: saved.exercises }
+      : DEFAULT_WORKOUT[d];
+  }
+  return plan;
+}
+const empty = () => ({ members: [], visits: [], joinRequests: [], notices: [], maintenance: [], equipment: [], complaints: [], workout: {}, photos: [], pendingPhotos: [], settings: { whatsappLink: '' }, sessions: [], loginFails: {}, adminCreds: [], adminSessions: [], webauthnChallenges: [] });
+
+async function load() {
+  // get() returns null only when the state file does not exist yet (first run).
+  // Any other failure (auth, network, corrupt JSON) must throw so the caller
+  // returns an error instead of saving an empty state over the real data.
+  const r = await get(PATH, { access: 'private', useCache: false });
+  if (!r) return empty();
+  if (r.statusCode !== 200) throw new Error('Saved data could not be read. Please try again.');
+  const text = await new Response(r.stream).text();
+  let parsed;
+  try { parsed = JSON.parse(text); } catch { throw new Error('Saved data could not be read. Please try again.'); }
+  const state = { ...empty(), ...parsed };
+  if (prunePhotos(state)) await save(state);
+  return state;
+}
+const PHOTO_TTL_MS = 24 * 60 * 60 * 1000;
+function prunePhotos(s) {
+  // Snapchat-style: pics are never stored beyond 24 hours.
+  const now = Date.now();
+  const before = (s.photos || []).length + (s.pendingPhotos || []).length;
+  s.photos = (s.photos || []).filter(ph => {
+    const exp = ph.expiresAt ? Date.parse(ph.expiresAt) : Date.parse(ph.createdAt) + PHOTO_TTL_MS;
+    return isFinite(exp) && exp > now;
+  });
+  s.pendingPhotos = (s.pendingPhotos || []).filter(ph => {
+    const exp = Date.parse(ph.createdAt) + PHOTO_TTL_MS;
+    return isFinite(exp) && exp > now;
+  });
+  return (s.photos.length + s.pendingPhotos.length) !== before;
+}
+async function save(state) {
+  const body = JSON.stringify(state);
+  try {
+    await put(PATH, body, { access: 'private', allowOverwrite: true, contentType: 'application/json', cacheControlMaxAge: 0 });
+  } catch {
+    // One retry for a transient Blob/network failure before giving up.
+    await put(PATH, body, { access: 'private', allowOverwrite: true, contentType: 'application/json', cacheControlMaxAge: 0 });
+  }
+}
+function distM(a, b, c, d) {
+  const R = 6371000, p = Math.PI / 180;
+  const x = (c - a) * p, y = (d - b) * p;
+  const h = Math.sin(x / 2) ** 2 + Math.cos(a * p) * Math.cos(c * p) * Math.sin(y / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
+const clean = (v, n = 120) => String(v ?? '').trim().slice(0, n);
+const dayIST = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+const prevDay = day => { const d = new Date(day + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
+function streakOf(daySet) {
+  // Consecutive IST visit days ending today, or yesterday if today has no
+  // visit yet (streak stays alive until a full day is missed).
+  const today = dayIST(new Date().toISOString());
+  let cur = daySet.has(today) ? today : prevDay(today);
+  if (!daySet.has(cur)) return 0;
+  let streak = 0;
+  while (daySet.has(cur)) { streak++; cur = prevDay(cur); }
+  return streak;
+}
+function bestStreakOf(daySet) {
+  let best = 0;
+  for (const day of daySet) {
+    if (daySet.has(prevDay(day))) continue; // only count from a run's first day
+    let run = 0, cur = day;
+    while (daySet.has(cur)) { run++; cur = nextDay(cur); }
+    if (run > best) best = run;
+  }
+  return best;
+}
+const nextDay = day => { const d = new Date(day + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
+function weekOf(daySet) {
+  // Current IST week, Monday..Sunday: true where the member visited.
+  const today = dayIST(new Date().toISOString());
+  const dow = (new Date(today + 'T00:00:00Z').getUTCDay() + 6) % 7; // Mon=0
+  let monday = today;
+  for (let i = 0; i < dow; i++) monday = prevDay(monday);
+  const week = [];
+  let cur = monday;
+  for (let i = 0; i < 7; i++) { week.push(daySet.has(cur)); cur = nextDay(cur); }
+  return { week, todayIndex: dow, todayDone: daySet.has(today) };
+}
+function studentStats(s) {
+  const stats = {};
+  for (const m of s.members) stats[m.id] = { days: 0, totalVisits: 0, lastVisit: null, streak: 0, bestStreak: 0, week: [false,false,false,false,false,false,false], todayIndex: 0, todayDone: false, _days: new Set() };
+  for (const v of s.visits) {
+    const st = stats[v.memberId];
+    if (!st) continue;
+    st.totalVisits++;
+    st._days.add(dayIST(v.inAt));
+    if (!st.lastVisit || v.inAt > st.lastVisit) st.lastVisit = v.inAt;
+  }
+  for (const id of Object.keys(stats)) {
+    const st = stats[id];
+    st.days = st._days.size;
+    st.streak = streakOf(st._days);
+    st.bestStreak = bestStreakOf(st._days);
+    const w = weekOf(st._days);
+    st.week = w.week; st.todayIndex = w.todayIndex; st.todayDone = w.todayDone;
+    delete st._days;
+  }
+  return stats;
+}
+function leaderboard(s, stats) {
+  // Regular students this IST calendar month: distinct visit days (IST date),
+  // tie-break by this month's total entries, then name. Top 10, no phone.
+  const month = dayIST(new Date().toISOString()).slice(0, 7);
+  const byMember = {};
+  for (const v of s.visits) {
+    const day = dayIST(v.inAt);
+    if (!day.startsWith(month)) continue;
+    const e = byMember[v.memberId] || (byMember[v.memberId] = { days: new Set(), entries: 0 });
+    e.days.add(day); e.entries++;
+  }
+  return s.members
+    .map(m => ({ memberId: m.id, name: m.name, batch: m.batch || '', shift: m.shift,
+      days: byMember[m.id] ? byMember[m.id].days.size : 0,
+      entries: byMember[m.id] ? byMember[m.id].entries : 0,
+      streak: (stats[m.id] || {}).streak || 0 }))
+    .filter(x => x.days > 0)
+    .sort((a, b) => b.days - a.days || b.entries - a.entries || a.name.localeCompare(b.name))
+    .slice(0, 10);
+}
+function streakChampions(s, stats) {
+  // Top 5 current streaks (consecutive IST visit days), no phone numbers.
+  return s.members
+    .map(m => ({ memberId: m.id, name: m.name, batch: m.batch || '', shift: m.shift,
+      streak: (stats[m.id] || {}).streak || 0, bestStreak: (stats[m.id] || {}).bestStreak || 0, days: (stats[m.id] || {}).days || 0 }))
+    .filter(x => x.streak > 0)
+    .sort((a, b) => b.streak - a.streak || b.days - a.days || a.name.localeCompare(b.name))
+    .slice(0, 5);
+}
+
+// Member login: 4-digit PIN hashed with a random salt (never stored/shown in
+// plain text), session tokens hashed with a 30-day expiry.
+const phone10 = v => String(v || '').replace(/\D/g, '').slice(-10);
+const hashPin = (pin, salt) => crypto.createHash('sha256').update(salt + ':' + pin).digest('hex');
+function pinFields(pin) {
+  const salt = crypto.randomBytes(12).toString('hex');
+  return { pinSalt: salt, pinHash: hashPin(pin, salt) };
+}
+function pinOk(person, pin) {
+  if (!person || !person.pinHash || !person.pinSalt) return false;
+  const a = Buffer.from(hashPin(String(pin || ''), person.pinSalt));
+  const b = Buffer.from(person.pinHash);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+const validPin = pin => /^\d{4}$/.test(String(pin || ''));
+function authMember(s, token) {
+  if (!token) return null;
+  const th = crypto.createHash('sha256').update(String(token)).digest('hex');
+  const now = Date.now();
+  s.sessions = (s.sessions || []).filter(x => Date.parse(x.expiresAt) > now);
+  const sess = s.sessions.find(x => x.tokenHash === th);
+  if (!sess) return null;
+  return s.members.find(m => m.id === sess.memberId) || null;
+}
+// One device, one account: the browser keeps a random device ID; only its
+// hash is stored on the member/session. First login binds the account.
+const deviceHashOf = v => { const d = clean(v, 100); return d ? crypto.createHash('sha256').update('device:' + d).digest('hex') : ''; };
+function authSession(s, token, deviceId) {
+  if (!token) return null;
+  const th = crypto.createHash('sha256').update(String(token)).digest('hex');
+  const now = Date.now();
+  s.sessions = (s.sessions || []).filter(x => Date.parse(x.expiresAt) > now);
+  const sess = s.sessions.find(x => x.tokenHash === th);
+  if (!sess) return null;
+  const member = s.members.find(m => m.id === sess.memberId) || null;
+  if (!member) return null;
+  const dh = deviceHashOf(deviceId);
+  // A session opened on the bound phone does not work from another phone.
+  if (sess.deviceHash && dh && sess.deviceHash !== dh) return null;
+  if (member.deviceHash && dh && member.deviceHash !== dh) return null;
+  return { sess, member };
+}
+// Duplicate mobile: one mobile number = one account (approved or pending).
+function phoneTaken(s, phone, excludeMemberId = '') {
+  const ph = phone10(phone);
+  if (ph.length < 10) return false;
+  if (s.members.some(m => m.id !== excludeMemberId && phone10(m.phone) === ph)) return true;
+  if (s.joinRequests.some(r => r.status === 'pending' && phone10(r.phone) === ph)) return true;
+  return false;
+}
+// Abusive-word check for chat (English + Roman Hindi). Normalises leet
+// spellings (f*ck, f u c k, fuuuck, m@darch0d) but matches whole words /
+// joined letter-runs so ordinary words (class, assignment) are not blocked.
+const ABUSIVE = ['fuck','fucking','fucker','motherfucker','bitch','bastard','asshole','dickhead','pussy','cunt','whore','slut',
+  'madarchod','behenchod','bhenchod','bhosdike','bhosdi','chutiya','chutiye','gaandu','gandu','randi','harami','chodu','laude','lawde','gaand'];
+const squeeze = w => w.replace(/(.)\1+/g, '$1');
+function abusiveHit(text) {
+  const norm = String(text || '').toLowerCase()
+    .replace(/[@4]/g, 'a').replace(/0/g, 'o').replace(/[1!|]/g, 'i').replace(/3/g, 'e')
+    .replace(/5/g, 's').replace(/7/g, 't').replace(/\$/g, 's').replace(/\*/g, '');
+  const tokens = norm.split(/[^a-z]+/).filter(Boolean);
+  const forms = new Set();
+  for (const t of tokens) { forms.add(t); forms.add(squeeze(t)); }
+  // Join runs of short tokens: "f u c k", "m a d a r c h o d", "fu ck"
+  let run = '';
+  for (const t of tokens) {
+    if (t.length <= 2) { run += t; forms.add(run); forms.add(squeeze(run)); }
+    else run = '';
+  }
+  // Distinctive long words also inside a joined string ("madarchodhai")
+  const collapsed = tokens.join('');
+  for (const w of ABUSIVE) {
+    if (forms.has(w) || forms.has(squeeze(w))) return true;
+    if (w.length >= 7 && collapsed.includes(w)) return true;
+  }
+  return false;
+}
+// --- WebAuthn (admin fingerprint / Face ID) ---
+// Only the credential public key is stored. Challenges are single-use and
+// expire in 5 minutes; origin, RP id hash, user-presence flag and the
+// signature are all verified server-side before the panel opens.
+const b64url = buf => Buffer.from(buf).toString('base64url');
+const fromB64url = v => Buffer.from(String(v || ''), 'base64url');
+function cborDecode(buf, off = 0) {
+  const first = buf[off]; const major = first >> 5; let ai = first & 31; off++;
+  let len;
+  if (ai < 24) len = ai;
+  else if (ai === 24) { len = buf[off]; off += 1; }
+  else if (ai === 25) { len = buf.readUInt16BE(off); off += 2; }
+  else if (ai === 26) { len = buf.readUInt32BE(off); off += 4; }
+  else if (ai === 27) { len = Number(buf.readBigUInt64BE(off)); off += 8; }
+  else throw new Error('bad cbor');
+  if (major === 0) return [len, off];
+  if (major === 1) return [-1 - len, off];
+  if (major === 2) return [buf.subarray(off, off + len), off + len];
+  if (major === 3) return [buf.toString('utf8', off, off + len), off + len];
+  if (major === 4) { const a = []; for (let i = 0; i < len; i++) { const [v, o] = cborDecode(buf, off); a.push(v); off = o; } return [a, off]; }
+  if (major === 5) { const m = new Map(); for (let i = 0; i < len; i++) { const [k, o1] = cborDecode(buf, off); const [v, o2] = cborDecode(buf, o1); m.set(k, v); off = o2; } return [m, off]; }
+  if (major === 7) return [ai === 20 ? false : ai === 21 ? true : ai === 22 ? null : len, off];
+  throw new Error('bad cbor');
+}
+function coseToJwk(cose) {
+  const kty = cose.get(1), alg = cose.get(3);
+  if (kty === 2) { // EC2
+    const crv = cose.get(-1), x = cose.get(-2), y = cose.get(-3);
+    if (crv !== 1 || !x || !y) throw new Error('unsupported key');
+    return { alg: alg || -7, jwk: { kty: 'EC', crv: 'P-256', x: b64url(x), y: b64url(y) } };
+  }
+  if (kty === 3) { // RSA
+    const n = cose.get(-1), e = cose.get(-2);
+    if (!n || !e) throw new Error('unsupported key');
+    return { alg: alg || -257, jwk: { kty: 'RSA', n: b64url(n), e: b64url(e) } };
+  }
+  throw new Error('unsupported key');
+}
+function rpIdOf(req) { return String(req.headers.host || '').split(':')[0].toLowerCase(); }
+function checkClientData(cdJson, expectType, challenge, rpId) {
+  let cd;
+  try { cd = JSON.parse(cdJson.toString('utf8')); } catch { return false; }
+  if (cd.type !== expectType) return false;
+  if (cd.challenge !== challenge) return false;
+  let originHost = '';
+  try { originHost = new URL(cd.origin).hostname.toLowerCase(); } catch { return false; }
+  return originHost === rpId;
+}
+function takeChallenge(s, type, challenge) {
+  const now = Date.now();
+  s.webauthnChallenges = (s.webauthnChallenges || []).filter(c => c.expiresAt > now);
+  const i = s.webauthnChallenges.findIndex(c => c.type === type && c.challenge === challenge);
+  if (i < 0) return false;
+  s.webauthnChallenges.splice(i, 1); // single use
+  return true;
+}
+function newChallenge(s, type) {
+  const challenge = b64url(crypto.randomBytes(32));
+  if (!Array.isArray(s.webauthnChallenges)) s.webauthnChallenges = [];
+  s.webauthnChallenges = s.webauthnChallenges.filter(c => c.expiresAt > Date.now()).slice(-20);
+  s.webauthnChallenges.push({ type, challenge, expiresAt: Date.now() + 5 * 60 * 1000 });
+  return challenge;
+}
+function adminTokenOk(s, token) {
+  if (!token) return false;
+  const th = crypto.createHash('sha256').update(String(token)).digest('hex');
+  const now = Date.now();
+  s.adminSessions = (s.adminSessions || []).filter(x => Date.parse(x.expiresAt) > now);
+  return s.adminSessions.some(x => x.tokenHash === th);
+}
+function adminStatePayload(s) {
+  return {
+    ok: true,
+    joinRequests: s.joinRequests.filter(r => r.status === 'pending').map(({ pinHash, pinSalt, ...r }) => r),
+    complaints: (s.complaints || []).filter(c => c.status === 'pending'),
+    members: s.members.map(({ pinHash, pinSalt, deviceHash, ...m }) => ({ ...m, hasPin: !!pinHash, hasDevice: !!deviceHash,
+      chatWarnings: m.chatWarnings || 0, chatBlocked: !!m.chatBlocked })),
+    adminCreds: (s.adminCreds || []).map(c => ({ id: c.id, label: c.label, createdAt: c.createdAt })),
+    maintenance: s.maintenance || [],
+    equipment: s.equipment || [],
+    visits: s.visits,
+    workout: workoutPlan(s),
+    pendingPhotos: s.pendingPhotos || [],
+    photos: (s.photos || []).map(({ image, ...ph }) => ph),
+    studentStats: studentStats(s)
+  };
+}
+function counts(s) {
+  const today = dayIST(new Date().toISOString());
+  const tv = s.visits.filter(v => dayIST(v.inAt) === today);
+  return { totalMembers: s.members.length, inside: s.visits.filter(v => !v.outAt).length,
+    entriesToday: tv.length, exitsToday: tv.filter(v => v.outAt).length };
+}
+function publicState(s, me = null) {
+  const stats = studentStats(s);
+  if (!me) {
+    // Privacy: without a member login NO member data leaves the server —
+    // no names, visits, streaks, gallery pics or chat list. Only public
+    // sections and plain header counts.
+    return {
+      me: null, counts: counts(s),
+      members: [], visits: [],
+      notices: s.notices.map(n => ({ ...n, by: n.by === 'NOIC Gym Cell' ? 'IC Gym Cell' : n.by })),
+      maintenance: (s.maintenance || []).map(({ cost, phone, reportedBy, image, ...m }) => m),
+      equipment: s.equipment || [],
+      studentStats: {}, leaderboard: [], streakChampions: [],
+      workout: workoutPlan(s), photos: [],
+      settings: s.settings, gym: GYM, pendingCount: 0
+    };
+  }
+  return {
+    me: { id: me.id, name: me.name, batch: me.batch || '', shift: me.shift, chatBlocked: !!me.chatBlocked, chatWarnings: me.chatWarnings || 0 },
+    counts: counts(s),
+    members: s.members.map(({ phone, pinHash, pinSalt, deviceHash, chatWarnings, chatBlocked, ...m }) => m),
+    visits: s.visits.slice(-500),
+    notices: s.notices.map(n => ({ ...n, by: n.by === 'NOIC Gym Cell' ? 'IC Gym Cell' : n.by })),
+    maintenance: (s.maintenance || []).map(({ cost, phone, ...m }) => m),
+    equipment: s.equipment || [],
+    studentStats: stats,
+    leaderboard: leaderboard(s, stats),
+    streakChampions: streakChampions(s, stats),
+    workout: workoutPlan(s),
+    photos: (s.photos || []).map(({ image, ...ph }) => ph),
+    settings: s.settings,
+    gym: GYM,
+    pendingCount: s.joinRequests.filter(r => r.status === 'pending').length
+  };
+}
+const MAX_NOTICE_IMAGE_BYTES = 600 * 1024;
+function validNoticeImage(v, label = 'Notice image', maxBytes = MAX_NOTICE_IMAGE_BYTES) {
+  if (v === undefined || v === null || v === '') return { image: '' };
+  if (typeof v !== 'string') return { error: `${label} must be a JPEG, PNG or WebP image.` };
+  const m = v.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/);
+  if (!m) return { error: `${label} must be a JPEG, PNG or WebP image.` };
+  let buf;
+  try { buf = Buffer.from(m[2], 'base64'); } catch { return { error: `${label} could not be read. Please choose the image again.` }; }
+  if (!buf.length) return { error: `${label} could not be read. Please choose the image again.` };
+  if (buf.length > maxBytes)
+    return { error: `${label} is too large. Please use a smaller image (the app compresses photos automatically).` };
+  const type = m[1];
+  const magicOk =
+    (type === 'jpeg' && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) ||
+    (type === 'png' && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) ||
+    (type === 'webp' && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP');
+  if (!magicOk) return { error: `${label} must be a JPEG, PNG or WebP image.` };
+  return { image: v };
+}
+function validPerson(b) {
+  const p = {
+    name: clean(b.name, 80), batch: clean(b.batch, 10), shift: clean(b.shift, 20),
+    designation: clean(b.designation, 60), phone: clean(b.phone, 20)
+  };
+  if (!p.name) return { error: 'Name is required.' };
+  if (p.batch && !/^\d{4}$/.test(p.batch)) return { error: 'Batch must be a year like 2024, or leave it blank.' };
+  if (!['Morning', 'Evening'].includes(p.shift)) return { error: 'Select Morning or Evening shift.' };
+  if (!p.designation) return { error: 'Designation is required.' };
+  if (p.phone.replace(/\D/g, '').length < 10) return { error: 'Enter a valid mobile number.' };
+  return { p };
+}
+
+export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    if (req.method === 'GET') {
+      const s0 = await load();
+      const tok = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+      const sess0 = authSession(s0, tok, req.headers['x-device-id']);
+      return res.status(200).json(publicState(s0, sess0 ? sess0.member : null));
+    }
+    if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+    const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+    const s = await load();
+    const admin = () => (process.env.ADMIN_PIN && String(b.pin || '') === process.env.ADMIN_PIN) || adminTokenOk(s, b.adminToken);
+    const token = b.token || String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+    const deviceId = b.deviceId || req.headers['x-device-id'];
+    const authSess = authSession(s, token, deviceId);
+    const me = authSess ? authSess.member : null;
+    const needMember = () => { if (!me) { res.status(403).json({ error: 'Members only. Please join and login first.' }); return true; } return false; };
+    const needAdmin = () => { if (!admin()) { res.status(403).json({ error: 'Wrong admin PIN.' }); return true; } return false; };
+    let stripEchoImageId = '';
+
+    switch (b.action) {
+      case 'join': {
+        const { p, error } = validPerson(b);
+        if (error) return res.status(400).json({ error });
+        if (phoneTaken(s, p.phone))
+          return res.status(400).json({ error: 'This mobile number is already registered.' });
+        if (!validPin(b.memberPin)) return res.status(400).json({ error: 'Create a 4-digit PIN (numbers only). You will use it with your mobile number to login.' });
+        s.joinRequests.push({ id: uid(), ...p, ...pinFields(String(b.memberPin)), status: 'pending', createdAt: new Date().toISOString() });
+        break;
+      }
+
+      case 'login': {
+        const ph = phone10(b.phone);
+        if (ph.length < 10) return res.status(400).json({ error: 'Enter your 10-digit mobile number.' });
+        if (!validPin(b.memberPin)) return res.status(400).json({ error: 'Enter your 4-digit PIN.' });
+        if (!s.loginFails || typeof s.loginFails !== 'object') s.loginFails = {};
+        const fail = s.loginFails[ph];
+        if (fail && fail.until > Date.now())
+          return res.status(429).json({ error: 'Too many wrong tries. Please wait ' + Math.ceil((fail.until - Date.now()) / 1000) + ' seconds and try again.' });
+        const member = s.members.find(m => phone10(m.phone) === ph);
+        if (!member) return res.status(403).json({ error: 'This mobile number is not an approved member yet. Please send a Join request first.' });
+        if (!member.pinHash) return res.status(403).json({ error: 'You have not set your PIN yet. Use "First time? Set your PIN" below with your mobile number.' });
+        if (!pinOk(member, String(b.memberPin))) {
+          const f = s.loginFails[ph] || { n: 0, until: 0 };
+          f.n = (f.n || 0) + 1;
+          if (f.n >= 5) { f.n = 0; f.until = Date.now() + 60000; }
+          s.loginFails[ph] = f;
+          await save(s);
+          return res.status(403).json({ error: 'Incorrect PIN. Please try again.' });
+        }
+        // One device, one account.
+        const dh = deviceHashOf(deviceId);
+        if (!dh) return res.status(400).json({ error: 'Please reopen the app and try again.' });
+        if (member.deviceHash && member.deviceHash !== dh)
+          return res.status(403).json({ error: 'This account is linked to another phone. If you changed your phone, please contact IC Gym Cell.' });
+        if (s.members.some(m => m.id !== member.id && m.deviceHash === dh))
+          return res.status(403).json({ error: 'This phone is already linked to another account. One phone can be used for only one account. If you changed your phone, please contact IC Gym Cell.' });
+        if (!member.deviceHash) member.deviceHash = dh; // first login binds the phone
+        delete s.loginFails[ph];
+        const raw = crypto.randomBytes(32).toString('hex');
+        if (!Array.isArray(s.sessions)) s.sessions = [];
+        s.sessions = s.sessions.filter(x => Date.parse(x.expiresAt) > Date.now());
+        s.sessions.push({ tokenHash: crypto.createHash('sha256').update(raw).digest('hex'),
+          memberId: member.id, deviceHash: dh, expiresAt: new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString() });
+        await save(s);
+        return res.status(200).json({ ok: true, token: raw, state: publicState(s, member) });
+      }
+      case 'setPin': {
+        // First-time PIN for an already-approved member who has no PIN yet
+        // (verified by their join mobile number). Once a PIN exists this
+        // stops working — admin can reset it from the Admin Panel.
+        const ph = phone10(b.phone);
+        if (ph.length < 10) return res.status(400).json({ error: 'Enter your 10-digit mobile number.' });
+        if (!validPin(b.memberPin)) return res.status(400).json({ error: 'Create a 4-digit PIN (numbers only).' });
+        const member = s.members.find(m => phone10(m.phone) === ph);
+        if (!member) return res.status(403).json({ error: 'This mobile number is not an approved member yet. Please send a Join request first.' });
+        if (member.pinHash) return res.status(400).json({ error: 'Your PIN is already set. Please login with your mobile number and PIN. If you forgot it, ask the IC Gym Cell to reset it.' });
+        Object.assign(member, pinFields(String(b.memberPin)));
+        break;
+      }
+      case 'logout': {
+        if (token) {
+          const th = crypto.createHash('sha256').update(String(token)).digest('hex');
+          s.sessions = (s.sessions || []).filter(x => x.tokenHash !== th);
+        }
+        await save(s);
+        return res.status(200).json({ ok: true, state: publicState(s) });
+      }
+      case 'attendance': {
+        if (needMember()) return;
+        const member = me; // attendance only for yourself
+        if (b.memberId && b.memberId !== me.id)
+          return res.status(403).json({ error: 'You can mark attendance only for yourself.' });
+        const adh = deviceHashOf(deviceId);
+        if (!adh) return res.status(400).json({ error: 'Please reopen the app and try again.' });
+        if (me.deviceHash && me.deviceHash !== adh)
+          return res.status(403).json({ error: 'Attendance can be marked only from your linked phone. If you changed your phone, please contact IC Gym Cell.' });
+        if (!me.deviceHash) { me.deviceHash = adh; if (authSess) authSess.sess.deviceHash = adh; }
+        const lat = Number(b.lat), lng = Number(b.lng);
+        if (!isFinite(lat) || !isFinite(lng)) return res.status(400).json({ error: 'Location is required to mark attendance.' });
+        const d = Math.round(distM(lat, lng, GYM.lat, GYM.lng));
+        if (d > GYM.radius) return res.status(400).json({ error: `You are ${d} m from the gym. Attendance can be marked only within ${GYM.radius} m of the gym location.` });
+        const open = s.visits.find(v => v.memberId === member.id && !v.outAt);
+        const now = new Date().toISOString();
+        if (open) { open.outAt = now; open.outDistance = d; }
+        else s.visits.push({ id: uid(), memberId: member.id, inAt: now, outAt: null, inDistance: d });
+        await save(s);
+        return res.status(200).json({ ok: true, type: open ? 'out' : 'in', member: member.name, distance: d, state: publicState(s, me) });
+      }
+      case 'complaintAdd': {
+        if (!Array.isArray(s.complaints)) s.complaints = [];
+        if (s.complaints.filter(c => c.status === 'pending').length >= 100)
+          return res.status(400).json({ error: 'Too many complaints are already pending. Please tell the IC Gym Cell directly.' });
+        if (String(b.name || '').length > 80 || String(b.machine || '').length > 120 || String(b.detail || '').length > 1000)
+          return res.status(400).json({ error: 'Please keep your name, machine name and problem detail shorter.' });
+        const name = clean(b.name, 80), machine = clean(b.machine, 120), detail = clean(b.detail, 1000);
+        if (!name) return res.status(400).json({ error: 'Your name is required.' });
+        if (!machine) return res.status(400).json({ error: 'Machine / equipment name is required.' });
+        if (!detail) return res.status(400).json({ error: 'Please describe the problem.' });
+        let phone = '';
+        if (clean(b.phone, 20)) {
+          let digits = String(b.phone).replace(/\D/g, '');
+          if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2);
+          else if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
+          if (!/^\d{10}$/.test(digits)) return res.status(400).json({ error: 'Enter a valid 10-digit mobile number, or leave it blank.' });
+          phone = digits;
+        }
+        const { image, error: imageError } = validNoticeImage(b.image, 'Complaint photo');
+        if (imageError) return res.status(400).json({ error: imageError });
+        const complaint = { id: uid(), name, machine, detail, phone, status: 'pending', createdAt: new Date().toISOString() };
+        if (image) complaint.image = image;
+        s.complaints.unshift(complaint);
+        break;
+      }
+      case 'complaintApprove': case 'complaintReject': {
+        if (needAdmin()) return;
+        if (!Array.isArray(s.complaints)) s.complaints = [];
+        const c = s.complaints.find(x => x.id === b.id && x.status === 'pending');
+        if (!c) return res.status(400).json({ error: 'Complaint not found.' });
+        s.complaints = s.complaints.filter(x => x.id !== c.id);
+        if (b.action === 'complaintApprove') {
+          if (!Array.isArray(s.maintenance)) s.maintenance = [];
+          const entry = { id: uid(), title: c.machine, description: c.detail, status: 'Pending', cost: 0,
+            date: dayIST(c.createdAt), createdAt: c.createdAt, reportedBy: c.name };
+          if (c.image) entry.image = c.image;
+          s.maintenance.unshift(entry);
+        }
+        break;
+      }
+      case 'adminState': {
+        if (needAdmin()) return;
+        return res.status(200).json(adminStatePayload(s));
+      }
+      case 'adminAuthOptions': {
+        // Fingerprint / Face ID sign-in options (no secrets in here).
+        if (!Array.isArray(s.adminCreds)) s.adminCreds = [];
+        if (!s.adminCreds.length) return res.status(200).json({ ok: true, hasCreds: false });
+        const challenge = newChallenge(s, 'get');
+        await save(s);
+        return res.status(200).json({ ok: true, hasCreds: true, publicKey: {
+          challenge, rpId: rpIdOf(req), timeout: 60000, userVerification: 'preferred',
+          allowCredentials: s.adminCreds.map(c => ({ type: 'public-key', id: c.id }))
+        } });
+      }
+      case 'adminAuthVerify': {
+        const cred = b.credential || {};
+        const stored = (s.adminCreds || []).find(c => c.id === cred.id);
+        const fail = () => res.status(403).json({ error: 'Fingerprint / Face ID could not be verified. Please use your PIN.' });
+        if (!stored || !cred.response) return fail();
+        const cdJson = fromB64url(cred.response.clientDataJSON);
+        const authData = fromB64url(cred.response.authenticatorData);
+        const signature = fromB64url(cred.response.signature);
+        let cd; try { cd = JSON.parse(cdJson.toString('utf8')); } catch { return fail(); }
+        if (!takeChallenge(s, 'get', cd.challenge)) return fail();
+        await save(s); // challenge is single-use even if verification fails
+        if (!checkClientData(cdJson, 'webauthn.get', cd.challenge, rpIdOf(req))) return fail();
+        if (authData.length < 37) return fail();
+        const rpHash = crypto.createHash('sha256').update(rpIdOf(req)).digest();
+        if (!crypto.timingSafeEqual(authData.subarray(0, 32), rpHash)) return fail();
+        if (!(authData[32] & 0x01)) return fail(); // user presence
+        const signed = Buffer.concat([authData, crypto.createHash('sha256').update(cdJson).digest()]);
+        let verified = false;
+        try {
+          const key = crypto.createPublicKey({ key: stored.jwk, format: 'jwk' });
+          const verifier = crypto.createVerify('SHA256');
+          verifier.update(signed); verifier.end();
+          verified = stored.alg === -257
+            ? verifier.verify({ key, padding: crypto.constants.RSA_PKCS1_PADDING }, signature)
+            : verifier.verify({ key, dsaEncoding: 'der' }, signature);
+        } catch { verified = false; }
+        if (!verified) return fail();
+        const counter = authData.readUInt32BE(33);
+        if (counter > (stored.counter || 0)) stored.counter = counter;
+        const rawAdmin = crypto.randomBytes(32).toString('hex');
+        if (!Array.isArray(s.adminSessions)) s.adminSessions = [];
+        s.adminSessions = s.adminSessions.filter(x => Date.parse(x.expiresAt) > Date.now());
+        s.adminSessions.push({ tokenHash: crypto.createHash('sha256').update(rawAdmin).digest('hex'),
+          expiresAt: new Date(Date.now() + 30 * 60 * 1000).toISOString() });
+        await save(s);
+        return res.status(200).json({ ...adminStatePayload(s), adminToken: rawAdmin });
+      }
+      case 'adminRegOptions': {
+        if (needAdmin()) return;
+        const challenge = newChallenge(s, 'create');
+        await save(s);
+        return res.status(200).json({ ok: true, publicKey: {
+          challenge,
+          rp: { name: 'GYM CELL', id: rpIdOf(req) },
+          user: { id: b64url(crypto.randomBytes(16)), name: 'gymcell-admin', displayName: 'GYM CELL Admin' },
+          pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+          timeout: 60000, attestation: 'none',
+          authenticatorSelection: { residentKey: 'preferred', userVerification: 'preferred' },
+          excludeCredentials: (s.adminCreds || []).map(c => ({ type: 'public-key', id: c.id }))
+        } });
+      }
+      case 'adminRegVerify': {
+        if (needAdmin()) return;
+        const cred = b.credential || {};
+        const fail = () => res.status(400).json({ error: 'Fingerprint / Face ID could not be set up on this device. Please try again.' });
+        if (!cred.response || !cred.id) return fail();
+        if ((s.adminCreds || []).some(c => c.id === cred.id))
+          return res.status(400).json({ error: 'This device is already set up for Fingerprint / Face ID.' });
+        const cdJson = fromB64url(cred.response.clientDataJSON);
+        let cd; try { cd = JSON.parse(cdJson.toString('utf8')); } catch { return fail(); }
+        if (!takeChallenge(s, 'create', cd.challenge)) return fail();
+        await save(s); // challenge is single-use even if verification fails
+        if (!checkClientData(cdJson, 'webauthn.create', cd.challenge, rpIdOf(req))) return fail();
+        let authData;
+        try {
+          const [att] = cborDecode(fromB64url(cred.response.attestationObject));
+          authData = att.get('authData');
+        } catch { return fail(); }
+        if (!authData || authData.length < 55) return fail();
+        const rpHash = crypto.createHash('sha256').update(rpIdOf(req)).digest();
+        if (!crypto.timingSafeEqual(authData.subarray(0, 32), rpHash)) return fail();
+        if (!(authData[32] & 0x01) || !(authData[32] & 0x40)) return fail(); // UP + attested data
+        const credIdLen = authData.readUInt16BE(53);
+        const credId = authData.subarray(55, 55 + credIdLen);
+        if (b64url(credId) !== cred.id) return fail();
+        let keyInfo;
+        try { const [cose] = cborDecode(authData, 55 + credIdLen); keyInfo = coseToJwk(cose); }
+        catch { return fail(); }
+        if (!Array.isArray(s.adminCreds)) s.adminCreds = [];
+        s.adminCreds.push({ id: cred.id, alg: keyInfo.alg, jwk: keyInfo.jwk,
+          label: clean(b.label, 60) || 'Admin device', counter: authData.readUInt32BE(33),
+          createdAt: new Date().toISOString() });
+        break;
+      }
+      case 'adminCredDelete': {
+        if (needAdmin()) return;
+        s.adminCreds = (s.adminCreds || []).filter(c => c.id !== b.id);
+        break;
+      }
+      case 'chatSend': {
+        if (needMember()) return;
+        const text = clean(b.text, 500);
+        if (!text) return res.status(400).json({ error: 'Write a message first.' });
+        if (me.chatBlocked)
+          return res.status(200).json({ ok: true, blocked: true,
+            message: 'Your chat is blocked. Please contact IC Gym Cell.', state: publicState(s, me) });
+        if (abusiveHit(text)) {
+          me.chatWarnings = (me.chatWarnings || 0) + 1;
+          if (me.chatWarnings >= 2) me.chatBlocked = true;
+          await save(s);
+          return res.status(200).json({ ok: true, warned: true, blocked: !!me.chatBlocked,
+            message: me.chatBlocked
+              ? 'Your chat is blocked. Please contact IC Gym Cell.'
+              : '⚠️ Warning: Abusive words are not allowed. Next time your chat will be blocked.',
+            state: publicState(s, me) });
+        }
+        return res.status(200).json({ ok: true, comingSoon: true,
+          message: 'Chat Coming Soon — your message was not sent yet.', state: publicState(s, me) });
+      }
+      case 'chatUnblock': {
+        if (needAdmin()) return;
+        const m = s.members.find(x => x.id === b.id);
+        if (!m) return res.status(400).json({ error: 'Member not found.' });
+        m.chatWarnings = 0; m.chatBlocked = false;
+        break;
+      }
+      case 'memberDeviceReset': {
+        if (needAdmin()) return;
+        const m = s.members.find(x => x.id === b.id);
+        if (!m) return res.status(400).json({ error: 'Member not found.' });
+        delete m.deviceHash;
+        s.sessions = (s.sessions || []).filter(x => x.memberId !== m.id);
+        break;
+      }
+      case 'editMemberPhone': {
+        if (needAdmin()) return;
+        const m = s.members.find(x => x.id === b.id);
+        if (!m) return res.status(400).json({ error: 'Member not found.' });
+        const ph = phone10(b.phone);
+        if (ph.length < 10) return res.status(400).json({ error: 'Enter a valid mobile number.' });
+        if (phoneTaken(s, ph, m.id))
+          return res.status(400).json({ error: 'This mobile number is already registered.' });
+        m.phone = ph;
+        break;
+      }
+      case 'approve': case 'reject': {
+        if (needAdmin()) return;
+        const r = s.joinRequests.find(x => x.id === b.id && x.status === 'pending');
+        if (!r) return res.status(400).json({ error: 'Request not found.' });
+        r.status = b.action === 'approve' ? 'approved' : 'rejected';
+        r.decidedAt = new Date().toISOString();
+        if (b.action === 'approve' && s.members.some(m => phone10(m.phone) === phone10(r.phone)))
+          return res.status(400).json({ error: 'This mobile number is already registered.' });
+        if (b.action === 'approve') s.members.push({ id: uid(), name: r.name, batch: r.batch, shift: r.shift, designation: r.designation, phone: r.phone,
+          ...(r.pinHash ? { pinHash: r.pinHash, pinSalt: r.pinSalt } : {}), createdAt: new Date().toISOString() });
+        break;
+      }
+      case 'addMember': {
+        if (needAdmin()) return;
+        const { p, error } = validPerson(b);
+        if (error) return res.status(400).json({ error });
+        if (phoneTaken(s, p.phone))
+          return res.status(400).json({ error: 'This mobile number is already registered.' });
+        if (b.memberPin && !validPin(b.memberPin)) return res.status(400).json({ error: 'Member PIN must be 4 digits, or leave it blank.' });
+        s.members.push({ id: uid(), ...p, ...(b.memberPin ? pinFields(String(b.memberPin)) : {}), createdAt: new Date().toISOString() });
+        break;
+      }
+      case 'deleteMember': {
+        if (needAdmin()) return;
+        s.members = s.members.filter(m => m.id !== b.id);
+        s.sessions = (s.sessions || []).filter(x => x.memberId !== b.id);
+        break;
+      }
+      case 'memberPinReset': {
+        if (needAdmin()) return;
+        const m = s.members.find(x => x.id === b.id);
+        if (!m) return res.status(400).json({ error: 'Member not found.' });
+        delete m.pinHash; delete m.pinSalt;
+        s.sessions = (s.sessions || []).filter(x => x.memberId !== m.id);
+        break;
+      }
+      case 'noticeAdd': case 'noticeEdit': {
+        if (needAdmin()) return;
+        const title = clean(b.title, 140), message = clean(b.message, 2000), by = clean(b.by, 60);
+        if (!title || !message || !by) return res.status(400).json({ error: 'Title, message and posted-by are required.' });
+        const hasImage = Object.prototype.hasOwnProperty.call(b, 'image');
+        const { image, error: imageError } = validNoticeImage(hasImage ? b.image : undefined);
+        if (imageError) return res.status(400).json({ error: imageError });
+        if (b.action === 'noticeAdd') {
+          // Client sends a stable id so a network retry cannot post the same notice twice.
+          const clientId = clean(b.clientId, 60);
+          if (!clientId || !s.notices.some(n => n.id === clientId)) {
+            const notice = { id: clientId || uid(), title, message, by, createdAt: new Date().toISOString() };
+            if (image) notice.image = image;
+            s.notices.unshift(notice);
+          }
+        } else {
+          const n = s.notices.find(x => x.id === b.id);
+          if (!n) return res.status(400).json({ error: 'Notice not found.' });
+          Object.assign(n, { title, message, by });
+          // image field present = change (new image) or remove (empty); absent = keep existing image
+          if (hasImage) { if (image) n.image = image; else delete n.image; }
+        }
+        // The client already has the image it just uploaded; do not echo it back
+        // in the response (halves the transfer on slow mobile networks).
+        if (image) stripEchoImageId = b.action === 'noticeAdd' ? clean(b.clientId, 60) : b.id;
+        break;
+      }
+      case 'noticeDelete': {
+        if (needAdmin()) return;
+        s.notices = s.notices.filter(n => n.id !== b.id);
+        break;
+      }
+      case 'maintenanceAdd': case 'maintenanceEdit': {
+        if (needAdmin()) return;
+        if (!Array.isArray(s.maintenance)) s.maintenance = [];
+        const title = clean(b.title, 140), description = clean(b.description, 1000);
+        const status = ['Pending', 'Done'].includes(b.status) ? b.status : 'Pending';
+        const cost = Math.max(0, Math.min(10000000, Number(b.cost) || 0));
+        const date = /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') ? b.date : dayIST(new Date().toISOString());
+        if (!title) return res.status(400).json({ error: 'Equipment / problem name is required.' });
+        if (b.action === 'maintenanceAdd') {
+          s.maintenance.unshift({ id: uid(), title, description, status, cost, date, createdAt: new Date().toISOString() });
+        } else {
+          const m = s.maintenance.find(x => x.id === b.id);
+          if (!m) return res.status(400).json({ error: 'Maintenance entry not found.' });
+          Object.assign(m, { title, description, status, cost, date });
+        }
+        break;
+      }
+      case 'maintenanceDelete': {
+        if (needAdmin()) return;
+        s.maintenance = (s.maintenance || []).filter(m => m.id !== b.id);
+        break;
+      }
+      case 'equipmentAdd': case 'equipmentEdit': {
+        if (needAdmin()) return;
+        if (!Array.isArray(s.equipment)) s.equipment = [];
+        const name = clean(b.name, 120), note = clean(b.note, 500);
+        const quantity = Math.max(1, Math.min(10000, Math.round(Number(b.quantity) || 1)));
+        const condition = ['Good', 'Needs Repair', 'Out of Order'].includes(b.condition) ? b.condition : 'Good';
+        if (!name) return res.status(400).json({ error: 'Equipment name is required.' });
+        if (b.action === 'equipmentAdd') {
+          s.equipment.push({ id: uid(), name, quantity, condition, note, createdAt: new Date().toISOString() });
+        } else {
+          const e = s.equipment.find(x => x.id === b.id);
+          if (!e) return res.status(400).json({ error: 'Equipment not found.' });
+          Object.assign(e, { name, quantity, condition, note });
+        }
+        break;
+      }
+      case 'equipmentDelete': {
+        if (needAdmin()) return;
+        s.equipment = (s.equipment || []).filter(e => e.id !== b.id);
+        break;
+      }
+      case 'workoutSave': {
+        if (needAdmin()) return;
+        const day = clean(b.day, 10);
+        if (!WORKOUT_DAYS.includes(day)) return res.status(400).json({ error: 'Select a valid day.' });
+        const title = clean(b.title, 80);
+        if (!title) return res.status(400).json({ error: 'Workout title is required.' });
+        const raw = Array.isArray(b.exercises) ? b.exercises : String(b.exercises || '').split('\n');
+        const exercises = raw.map(x => clean(x, 120)).filter(Boolean);
+        if (!exercises.length) return res.status(400).json({ error: 'Write at least one exercise, one per line.' });
+        if (exercises.length > 12) return res.status(400).json({ error: 'Please keep at most 12 exercises for one day.' });
+        if (!s.workout || typeof s.workout !== 'object') s.workout = {};
+        s.workout[day] = { title, exercises };
+        break;
+      }
+      case 'workoutReset': {
+        if (needAdmin()) return;
+        const day = clean(b.day, 10);
+        if (!WORKOUT_DAYS.includes(day)) return res.status(400).json({ error: 'Select a valid day.' });
+        if (s.workout) delete s.workout[day];
+        break;
+      }
+      case 'photoAdd': {
+        if (!Array.isArray(s.pendingPhotos)) s.pendingPhotos = [];
+        if (s.pendingPhotos.length >= 30)
+          return res.status(400).json({ error: 'Too many photos are already waiting for approval. Please try again later.' });
+        if (String(b.name || '').length > 80 || String(b.caption || '').length > 140)
+          return res.status(400).json({ error: 'Please keep your name and caption shorter.' });
+        const caption = clean(b.caption, 140);
+        // Only a logged-in approved member can post a pic, always under
+        // their own name.
+        if (needMember()) return;
+        const member = me;
+        const name = member.name;
+        const { image, error: imageError } = validNoticeImage(b.image, 'Photo', 300 * 1024);
+        if (imageError) return res.status(400).json({ error: imageError });
+        if (!image) return res.status(400).json({ error: 'Please choose a photo first.' });
+        s.pendingPhotos.unshift({ id: uid(), memberId: member.id, name, caption, image, createdAt: new Date().toISOString() });
+        break;
+      }
+      case 'photoApprove': case 'photoReject': {
+        if (needAdmin()) return;
+        if (!Array.isArray(s.pendingPhotos)) s.pendingPhotos = [];
+        if (!Array.isArray(s.photos)) s.photos = [];
+        const ph = s.pendingPhotos.find(x => x.id === b.id);
+        if (!ph) return res.status(400).json({ error: 'Photo not found.' });
+        if (b.action === 'photoApprove' && s.photos.length >= 50)
+          return res.status(400).json({ error: 'Gallery is full (50 photos). Delete an old photo first, then approve.' });
+        s.pendingPhotos = s.pendingPhotos.filter(x => x.id !== ph.id);
+        if (b.action === 'photoApprove') {
+          const approvedAt = new Date();
+          s.photos.unshift({ id: ph.id, name: ph.name, caption: ph.caption, image: ph.image, likes: 0,
+            createdAt: ph.createdAt, approvedAt: approvedAt.toISOString(),
+            expiresAt: new Date(approvedAt.getTime() + PHOTO_TTL_MS).toISOString() });
+        }
+        break;
+      }
+      case 'photoDelete': {
+        if (needAdmin()) return;
+        s.photos = (s.photos || []).filter(x => x.id !== b.id);
+        break;
+      }
+      case 'photoGet': {
+        if (!me && !admin()) return res.status(403).json({ error: 'Members only. Please join and login first.' });
+        const ph = (s.photos || []).find(x => x.id === b.id);
+        if (!ph) return res.status(404).json({ error: 'Photo not found.' });
+        return res.status(200).json({ ok: true, id: ph.id, image: ph.image });
+      }
+      case 'photoLike': {
+        if (needMember()) return;
+        const ph = (s.photos || []).find(x => x.id === b.id);
+        if (!ph) return res.status(400).json({ error: 'Photo not found.' });
+        ph.likes = Math.max(0, Math.min(100000, (Number(ph.likes) || 0) + (Number(b.delta) < 0 ? -1 : 1)));
+        await save(s);
+        return res.status(200).json({ ok: true, id: ph.id, likes: ph.likes });
+      }
+      case 'setWhatsapp': {
+        if (needAdmin()) return;
+        const link = clean(b.link, 300);
+        if (link && !/^https:\/\/(chat\.whatsapp\.com|wa\.me)\//.test(link)) return res.status(400).json({ error: 'Enter a valid WhatsApp group link.' });
+        s.settings.whatsappLink = link;
+        break;
+      }
+      case 'resetData': {
+        if (needAdmin()) return;
+        const fresh = empty(); fresh.settings = s.settings; fresh.adminCreds = s.adminCreds || [];
+        await save(fresh);
+        return res.status(200).json({ ok: true, state: publicState(fresh) });
+      }
+      default: return res.status(400).json({ error: 'Unknown action.' });
+    }
+    await save(s);
+    const out = publicState(s, me);
+    if (stripEchoImageId) out.notices = out.notices.map(n => n.id === stripEchoImageId ? { ...n, image: '' } : n);
+    return res.status(200).json({ ok: true, state: out });
+  } catch (e) {
+    return res.status(500).json({ error: 'Server error: ' + (e.message || 'unknown') });
+  }
+}
