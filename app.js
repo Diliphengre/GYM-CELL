@@ -954,11 +954,7 @@ renderPinDots();
 setInterval(autoRefresh,25000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoRefresh()});
 
-// Forgot PIN: choose an admin and message on WhatsApp (numbers are the
-// same public Contact Us numbers).
-function openForgotPin(){buzzTick();$('forgotOverlay').classList.add('open')}
-function closeForgotPin(){$('forgotOverlay').classList.remove('open')}
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeForgotPin()});
+// Forgot PIN: direct WhatsApp message to Dilip Hengre (link in index.html).
 
 // ---- PWA: installable from the browser's own menu/address-bar icon
 // (PC/Android Chrome, Edge) or Safari "Add to Home Screen" on iPhone.
