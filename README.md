@@ -33,7 +33,7 @@ Both apps open the live GYM CELL web app full-screen, so every update appears au
 ## Members and Joining
 - A new student sends a join request from the Join tab — with name, batch, Morning/Evening shift, designation, and mobile number.
 - The student becomes a member only after the admin approves the request.
-- Every member creates their own PIN, and the account stays linked to their phone, so nobody else can mark their attendance.
+- Every member creates their own PIN. One mobile number can have only one account, and members can log in from any phone with their mobile number and PIN.
 - The total members count is shown at the top, and the Members tab has filters by batch and shift.
 
 ## Attendance
