@@ -1,34 +1,50 @@
-# GYM CELL
+# GYM CELL — Government Medical College, Barmer
 
-**Government Medical College, Barmer**
-
-GYM CELL is the official gym web app for students of Government Medical College, Barmer. It is free for GMC Barmer students.
+This app is built for the gym at GMC Barmer, where students from different batches come to train. Its purpose is to keep attendance, student records, and gym maintenance all in one place, without any paperwork. The gym is completely free — there are no fees.
 
 **Live app:** https://gym-cell-gmc-barmer.vercel.app
 
-## Features
+## Members and Joining
+- A new student sends a join request from the Join tab — with name, batch, Morning/Evening shift, designation, and mobile number.
+- The student becomes a member only after the admin approves the request.
+- Every member creates their own PIN, and the account stays linked to their phone, so nobody else can mark their attendance.
+- The total members count is shown at the top, and the Members tab has filters by batch and shift.
 
-- **Join & approval** — students send a join request with a 4-digit PIN; the IC Gym Cell / Principal approves it. Member login with mobile number + PIN; member data and chat are visible only to logged-in members.
-- **Attendance** — mark In/Out from your own phone, only within 100 metres of the gym.
-- **Today's Workout** — daily workout plan for the whole week.
-- **Student Records & streaks** — visit days, entries, last visit, regular-students leaderboard and Snapchat-style daily streaks with badges.
-- **Maintenance** — report a machine/equipment problem (with photo); complaints show Pending/Done status.
-- **Equipment** — gym equipment list with quantity and condition.
-- **Important Notices** — notices from the Principal / IC Gym Cell, with optional images.
-- **Gallery** — members post gym pics that disappear automatically after 24 hours.
-- **Chat** — 1-to-1 student chat, coming soon.
-- **Admin Panel** — secure PIN / Face ID / fingerprint login for approvals, members, notices, maintenance, equipment and more.
-- **Forgot PIN / Device Reset** — members can message the IC Gym Cell on WhatsApp directly from the login screen.
+## Attendance
+- There is a big highlighted **Mark Attendance** button.
+- Attendance works only within **100 metres of the gym** — the location check happens on the server, so attendance cannot be marked from home.
+- Both In and Out options are there, and the time is recorded automatically.
+- If someone stays In for more than 3 hours, an Out reminder appears.
+- Every member has their own QR code, and there is a big QR poster for the gym — scanning it opens the app directly.
 
-## How it runs
+## Student Records
+- Shows how many students are in each batch, and how many are in Morning vs Evening.
+- For every student: visit days, join date, total entries, and last visit.
+- **Regular Students — This Month** leaderboard — the top 10 students who came the most this month, with gold, silver, and bronze for the top three.
+- Mobile numbers are visible only in the Admin Panel, not to everyone.
 
-GYM CELL is a live web app hosted on Vercel. Open the link above in any browser — PC, Android or iPhone. It can also be installed like an app from the browser menu (Chrome/Edge install icon on PC and Android, or Share → Add to Home Screen on iPhone). Updates go live on the website, so the installed app always shows the latest version.
+## Maintenance and Equipment
+- If a machine is faulty, a student can send a complaint through "Report a Problem", with a photo.
+- After admin approval, the complaint appears in Maintenance as Pending, and becomes Done when the work is finished.
+- Repair expenses and their total are visible only in the Admin Panel, never public.
+- The Equipment list shows every machine's quantity and condition — Good, Needs Repair, or Out of Order.
 
-## Credit
+## Notices, Gallery, and Feedback
+- In the Important Notices tab, the admin can post notices, including with photos.
+- Members can post photos in the Gallery; they disappear automatically after 24 hours, and the admin can remove any photo from the Admin Panel.
+- The Feedback tab has the WhatsApp Group section.
 
-Developed and Maintained by
-**DILIP HENGRE** 🫶
-Nursing Officer / IC Gym Cell, GMC Barmer
+## Contact and Admin
+- Contact Us is always visible at the bottom of the page, with tap-to-call numbers.
+- The Admin Panel is separate from the student menus, opened with a PIN, and it can also open with Face ID / fingerprint.
+- If a member forgets their PIN, a ready-written WhatsApp message goes to the admin, and the Device Reset option is right there beside it.
+
+## Where the app runs
+- Website: https://gym-cell-gmc-barmer.vercel.app — opens on phone, PC, anywhere.
+- An Android APK and an iPhone IPA are also available — both open this same live app.
+- Any update made on the website appears in the app automatically, no reinstall needed.
+
+Developed and Maintained by **DILIP HENGRE** 🫶
 
 ---
 
@@ -46,8 +62,8 @@ Nursing Officer / IC Gym Cell, GMC Barmer
 - Batch made optional 2026-12-29 (Dilip asked): join request and admin add-member accept a blank batch (label simply "Batch", placeholder "e.g. 2024" — label simplified 2026-12-29 at Dilip's request); a filled batch must still be a 4-digit year. Blank-batch members show a "No batch" tag, appear under "No batch" in batch filters and the batch-wise report, and sort last in Student Records. Footer also gained a "Maintained by DILIP HENGRE ♥️" line the same day at his request, changed later the same day to "Developed and maintained by DILIP HENGRE ♥️" at his request, and again the same evening to a three-line footer at his request — "Developed and Maintained by" / "DILIP HENGRE" (bold pink) / "🫶" — matching the print poster's last three lines (poster script `~/workspace/proactivity/make_gym_cell_print_poster.py`, outputs `~/workspace/your_files/gym-cell-poster-print.jpg`/`.pdf`).
 - Join tab moved first/default 2026-12-29 (Dilip asked): nav order is Join, Attendance, Members, Student Records, Maintenance, Equipment, Important Notices, Feedback, Admin (last two tabs split out from Contact & More later the same day), and the Join section is open by default on load. The big Mark Attendance button still opens the Attendance tab.
 - Student complaints + leaderboard added 2026-12-29 (Dilip asked): Maintenance tab has a public "Report a Problem" form (name, machine/equipment with equipment datalist suggestions, problem detail, optional 10-digit mobile, optional photo compressed client-side like notice images; server validates lengths, mobile and JPEG/PNG/WebP magic bytes with 600 KB cap, max 100 pending). Complaints stay pending in `complaints: []` and are NOT in public state; admin approves/rejects them in Admin Panel → Student Complaints (mobile/photo visible only there). Approve creates a Pending maintenance entry (title=machine, description=detail, date=complaint date IST, `reportedBy` name shown publicly, photo shown in the card tap-to-enlarge; mobile and cost never public); reject deletes the complaint. Student Records tab now starts with a "Regular Students — This Month" leaderboard card: top 10 by distinct visit days in the current IST calendar month (computed server-side in `leaderboard` in public state, IST dates via `dayIST`, same as studentStats), tie-break by this month's total entries then name; rank 1/2/3 gold/silver/bronze badges; no mobile numbers.
-- Principal photo added 2026-12-29 (Dilip sent the photo and name): Contact Us & Feedback now starts with a Principal card — circular photo (`principal.jpg`, 480×480, ~37KB, optimized from Dilip's 1179×1179 upload), name "Dr. Anoop Singh Gurjar", post "Principal and Controller, GMC Barmer", phone +91 99290 94165 with the whole card as a tel link; Dilip Hengre's card follows (photo/post updated later the same day, see below).
-- Dilip photo + post updated 2026-12-29 (Dilip sent his round photo and corrected his title): his Contact Us card now matches the Principal card style — circular photo (`dilip.jpg`, 480×480, ~35KB, optimized from his 1179×1179 upload), name "Dilip Hengre", post "Nursing Officer / IC Gym Cell, GMC Barmer", phone +91 80947 51121 as a tel link. "NOIC" was replaced app-wide with "IC Gym Cell" (join form line, join-sent message, admin heading "Admin (IC Gym Cell / Principal only)", notice Posted-by option, complaint-limit error); `publicState` maps a stored notice `by: "NOIC Gym Cell"` to "IC Gym Cell" for display without changing stored data.
+- Principal photo added 2026-12-29 (Dilip sent the photo and name): Contact Us & Feedback now starts with a Principal card — circular photo (`principal.jpg`, 480×480, ~37KB, optimized from Dilip's 1179×1179 upload), name "Dr. Anoop Singh Gurjar", post "Principal and Controller, GMC Barmer", phone (public Contact Us number) with the whole card as a tel link; Dilip Hengre's card follows (photo/post updated later the same day, see below).
+- Dilip photo + post updated 2026-12-29 (Dilip sent his round photo and corrected his title): his Contact Us card now matches the Principal card style — circular photo (`dilip.jpg`, 480×480, ~35KB, optimized from his 1179×1179 upload), name "Dilip Hengre", post "Nursing Officer / IC Gym Cell, GMC Barmer", phone (public Contact Us number) as a tel link. "NOIC" was replaced app-wide with "IC Gym Cell" (join form line, join-sent message, admin heading "Admin (IC Gym Cell / Principal only)", notice Posted-by option, complaint-limit error); `publicState` maps a stored notice `by: "NOIC Gym Cell"` to "IC Gym Cell" for display without changing stored data.
 - Contact cards moved below all tabs 2026-12-29 (Dilip asked): the last tabs are now "Feedback" (section id `more` unchanged; WhatsApp Group + App QR Code only) and a separate "Admin" tab (section id `admin`, heading "Admin Panel", IC Gym Cell / Principal only, PIN + full admin panel), and the Principal + Dilip photo contact cards live in an always-visible "Contact Us" block (`.contact-always`, not a tab section) after all tab sections and before the footer, so they show whichever tab is open. Maintenance/Equipment admin pointers now read "Admin can add or update entries from the Admin tab."
 - Notice "Load failed" fix 2026-12-29 (Dilip reported it posting a notice with an image on the website): live tests showed the server accepts even a ~560 KB image notice (HTTP 200, ~3.6 s) — "Load failed" is Safari's generic fetch/network error, made likelier by the function running in iad1 (US) while the Blob store and users are in India, and by ~760k-char image data URLs being uploaded and echoed back in the response. Fixes: `vercel.json` pins functions to `bom1` (same region as the Blob store); client image compression now targets ~520k chars (~390 KB) at max 1080×1440; `api()` retries once on network failure for read-only/idempotent actions and shows a clear network message instead of "Load failed"; noticeAdd carries a client-generated `clientId` so a retry cannot double-post, and the Post button is guarded while posting; a failed admin-list refresh after a successful action no longer reports the action as failed; noticeAdd/noticeEdit responses no longer echo the just-uploaded image back (the client re-inserts its local copy), halving the transfer. Server `load()` no longer swallows Blob read errors as empty state (only a missing state file returns empty), so a read failure can never overwrite real data with an empty state; `save()` retries once on transient Blob failure. Note: at fix time the live state was already empty (notices/members 0, state file 354 bytes; the earlier Principal notice was already gone before this fix) — nothing was reset by this change.
 - Members count added 2026-12-29 (Dilip asked): header stats now start with a "Total members" card (approved members only, `S.members.length`; pending join requests are not counted), stats grid is 2×2 on mobile and 4-across on wider screens; Members tab heading shows "Members (N)" with a "Showing X of Y members" line under the batch/shift filters. Count updates on state refresh, so it rises as soon as a join request is approved.
@@ -72,10 +88,10 @@ Nursing Officer / IC Gym Cell, GMC Barmer
 - Face ID / Fingerprint fix + enhance 2026-12-29 night (Dilip: "Face id and fingerprint abhi bhi kam nhi kr rhe h", then layout+function enhance): root cause — live `adminAuthOptions` showed hasCreds false, so no credential was ever saved; Enable ran `prompt()` then a server fetch before `navigator.credentials.create()`, and iPhone Safari drops the tap permission (user activation) across that gap, so Face ID setup silently failed/cancelled. Fix: registration and login options (challenge) are prefetched before the tap (panel render / PIN screen open) and the button calls `navigator.credentials.create/get` synchronously from the tap — no prompt, device label auto-made ("iPhone — Safari" / "Android phone — Chrome", editable in the card). Server: `authenticatorAttachment:'platform'`, `userVerification:'required'` for register+login, UV flag verified server-side, stable admin user id, 120s timeout, `hints:['client-device']`. Layout: big Liquid Glass biometric button with face-scan + fingerprint SVG icons and pulse glow ABOVE the PIN pad (shows even before setup; tap explains enable steps), label order follows device (Face ID first on iPhone, Fingerprint first on Android), Admin Panel biometric card with status (Not set up yet / Active + device count), big Enable button, device list with Remove; "Checking Face ID…" busy state, success toast, error shake + clear English reason (cancel/timeout/unsupported/already set up). Function: PIN screen auto-starts Face ID once when a credential exists (cancel does not re-auto-start; button retries); unsupported app/WebView shows a clear "open in Safari/Chrome" note with copy-link button, PIN keeps working. Verified with headless Chrome virtual authenticator (CDP WebAuthn, real register + auto login + second login through the real UI, local mocked Blob, test PIN only); live data/PIN untouched. Screenshots: ~/workspace/your_files/gym-cell-faceid-pin-screen.png, gym-cell-faceid-admin-card.png (local render, sample data). Sir must still enable once: Safari mein link kholkar PIN se panel, Enable dabakar Face ID approve, phir Lock — Face ID apne aap khulega.
 
 ## Forgot PIN → WhatsApp Dilip sir only (updated 2026-12-30, sir: "Pin reset ke liye sirf mera name aaye or bada whatsapp logo nhi dikhna chahiye bas whatsapp par msg aana chahiye")
-- Login ke neeche "🔑 Forgot PIN? Contact Dilip Hengre" button hai. Tap par seedha WhatsApp khulta hai sirf Dilip Hengre (+91 80947 51121) ke number par — koi popup nahi, koi admin choice nahi, bada WhatsApp logo bilkul nahi.
+- Login ke neeche "🔑 Forgot PIN? Contact Dilip Hengre" button hai. Tap par seedha WhatsApp khulta hai sirf Dilip Hengre ((public Contact Us number)) ke number par — koi popup nahi, koi admin choice nahi, bada WhatsApp logo bilkul nahi.
 - Pehle se likha English message: "Hello Sir, I am a GYM CELL member. I forgot my login PIN. Please reset my PIN. My name is ___ and my mobile number is ___."
 - Contact Us ke dono card (Principal sir + Dilip sir) waise hi hain; badlav sirf Forgot PIN hisse mein hai. Screenshot: workspace/your_files/gym-cell-forgot-pin-dilip.png.
-- Device Reset member option added 2026-12-30 (Dilip: "Forgot pin wale option ke sath ya pass me device reset ka option dal do..."): small "📱 Changed your phone? Device Reset" button under the Forgot PIN button; tap opens WhatsApp directly to Dilip Hengre only (+91 80947 51121), no popup, no big WhatsApp logo, English pre-written message "Hello Sir, I am a GYM CELL member. I have changed my phone. Please reset my device so I can login on my new phone. My name is ___ and my mobile number is ___." Admin Panel device reset unchanged.
+- Device Reset member option added 2026-12-30 (Dilip: "Forgot pin wale option ke sath ya pass me device reset ka option dal do..."): small "📱 Changed your phone? Device Reset" button under the Forgot PIN button; tap opens WhatsApp directly to Dilip Hengre only ((public Contact Us number)), no popup, no big WhatsApp logo, English pre-written message "Hello Sir, I am a GYM CELL member. I have changed my phone. Please reset my device so I can login on my new phone. My name is ___ and my mobile number is ___." Admin Panel device reset unchanged.
 
 ## Install App (PWA) — 2026-12-30 (Dilip: "Pc or mobile chrome me web app install ka option add kro sidha web app ki tarah install ho jaye")
 - GYM CELL is now an installable web app (PWA): PC Chrome/Edge and Android Chrome install it in one tap from the highlighted "📲 Install App" button (under the header stats, above Mark Attendance) and the Install App card in Feedback (above WhatsApp Group/App QR). `beforeinstallprompt` is captured; tapping the button opens the browser's own install popup directly. After install the button reads "App Installed ✓" with a floating toast; inside the installed app it reads "You are using the installed app ✓" (standalone detection).
