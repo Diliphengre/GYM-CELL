@@ -156,9 +156,9 @@
 
 <section id="admin"><div class="sec-head"><button class="back-btn" onclick="goBack()" aria-label="Back">←</button><h2>🔐 Admin Panel</h2></div>
 <div id="adminLock" class="pin-screen">
-<div class="pin-lock">🔒</div>
+<div class="pin-lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/><circle cx="12" cy="15.2" r="1.15" fill="currentColor" stroke="none"/><path d="M12 16.1v1.5"/></svg></div>
 <div class="pin-title">Admin Panel</div>
-<p class="muted" style="font-size:14px">IC Gym Cell / Principal only<br>Enter your PIN</p>
+<p class="pin-sub">IC Gym Cell / Principal only</p>
 <div class="pin-dots" id="pinDots"></div>
 <div class="pin-msg" id="pinMsg"></div>
 <div id="webauthnBox"></div>
@@ -166,9 +166,8 @@
 <button class="pin-key" onclick="pinKey('1')">1</button><button class="pin-key" onclick="pinKey('2')">2</button><button class="pin-key" onclick="pinKey('3')">3</button>
 <button class="pin-key" onclick="pinKey('4')">4</button><button class="pin-key" onclick="pinKey('5')">5</button><button class="pin-key" onclick="pinKey('6')">6</button>
 <button class="pin-key" onclick="pinKey('7')">7</button><button class="pin-key" onclick="pinKey('8')">8</button><button class="pin-key" onclick="pinKey('9')">9</button>
-<button class="pin-key fn" onclick="pinBack()" aria-label="Delete last digit">⌫</button><button class="pin-key" onclick="pinKey('0')">0</button><span class="pin-key" style="visibility:hidden" aria-hidden="true"></span>
+<button class="pin-key fn" onclick="pinBack()" aria-label="Delete last digit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.2 5.5h9.3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9.2L3.5 12z"/><path d="m12 9.6 4.8 4.8M16.8 9.6 12 14.4"/></svg></button><button class="pin-key" onclick="pinKey('0')">0</button><span class="pin-key" style="visibility:hidden" aria-hidden="true"></span>
 </div>
-<p class="muted">Enter your 6-digit PIN — the panel opens automatically. It locks again after 5 minutes of inactivity.</p>
 </div>
 <div id="adminPanelWrap" style="display:none">
 <div class="admin-topbar"><div class="at-main">🔓 Admin Panel is open<br><span class="muted" style="font-weight:700">It will lock automatically after 5 minutes of inactivity</span></div>

@@ -414,29 +414,36 @@ border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.07);
 box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 8px 20px rgba(0,0,0,.35);
 transition:transform .25s cubic-bezier(.2,1.6,.4,1)}
 .admin-login-btn:active{transform:scale(.94)}
-.pin-screen{text-align:center;padding:10px 2px 4px}
-.pin-lock{font-size:58px;line-height:1.15;filter:drop-shadow(0 10px 22px rgba(0,0,0,.6))}
-.pin-title{font-size:clamp(24px,6.4vw,32px);font-weight:900;font-style:italic;line-height:1.15;margin:4px 0 2px;
-text-shadow:0 2px 0 rgba(122,16,32,.9),0 0 22px rgba(255,70,85,.55)}
-.pin-dots{display:flex;justify-content:center;gap:14px;margin:22px 0 6px;min-height:18px}
+.pin-screen{text-align:center;padding:26px 2px 10px}
+.pin-lock{width:58px;height:58px;margin:0 auto 16px;display:flex;align-items:center;justify-content:center;color:#e8b45a;
+border-radius:50%;border:1px solid rgba(255,255,255,.28);
+background:linear-gradient(150deg,rgba(255,255,255,.14),rgba(255,255,255,.04) 55%,rgba(122,16,32,.22));
+box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 10px 26px rgba(0,0,0,.38);
+-webkit-backdrop-filter:blur(12px) saturate(150%);backdrop-filter:blur(12px) saturate(150%)}
+.pin-lock svg{width:27px;height:27px;display:block}
+.pin-title{font-size:clamp(25px,6.6vw,31px);font-weight:650;letter-spacing:.1px;line-height:1.2;margin:0;color:#fff}
+.pin-sub{margin:7px 0 0;font-size:14px;font-weight:500;color:rgba(255,255,255,.62)}
+.pin-dots{display:flex;justify-content:center;gap:26px;margin:38px 0 4px;min-height:14px}
 .pin-dots.shake{animation:pinShake .45s ease}
 @keyframes pinShake{0%,100%{transform:translateX(0)}18%{transform:translateX(-11px)}38%{transform:translateX(10px)}
 58%{transform:translateX(-7px)}78%{transform:translateX(5px)}}
-.pin-dot{width:17px;height:17px;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:transparent;
+.pin-dot{width:11px;height:11px;border-radius:50%;border:1.5px solid rgba(255,255,255,.72);background:transparent;
 transition:background .15s ease,transform .15s ease}
-.pin-dot.full{background:#fff;transform:scale(1.12);box-shadow:0 0 14px rgba(255,255,255,.65)}
-.pin-msg{min-height:22px;font-weight:800;font-size:14px;color:#ffd97a;margin:4px 0 2px}
-.pin-pad{display:grid;grid-template-columns:repeat(3,76px);gap:13px;justify-content:center;margin:16px auto 6px}
-.pin-key{width:76px;height:76px;border-radius:50%;cursor:pointer;color:#fff;font-size:29px;font-weight:800;
-border:1px solid rgba(255,255,255,.30);
-background:linear-gradient(150deg,rgba(255,255,255,.17),rgba(255,255,255,.05) 48%,rgba(255,255,255,.09)),rgba(30,20,30,.45);
-box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 10px 24px rgba(0,0,0,.4);
--webkit-backdrop-filter:blur(12px) saturate(165%);backdrop-filter:blur(12px) saturate(165%);
-transition:transform .18s cubic-bezier(.2,1.7,.4,1),background .18s ease}
-.pin-key:active{transform:scale(.9);background:linear-gradient(150deg,rgba(255,110,120,.85),rgba(193,20,39,.85))}
-.pin-key.fn{font-size:23px}
+.pin-dot.full{background:#fff;transform:scale(1.08)}
+.pin-msg{min-height:20px;font-weight:600;font-size:13.5px;color:#ffd97a;margin:8px 0 0}
+.pin-pad{display:grid;grid-template-columns:repeat(3,78px);gap:16px 34px;justify-content:center;margin:34px auto 8px}
+.pin-key{width:78px;height:78px;border-radius:50%;cursor:pointer;color:#fff;font-size:29px;font-weight:300;
+font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+display:flex;align-items:center;justify-content:center;padding:0;
+border:1px solid rgba(255,255,255,.26);
+background:linear-gradient(155deg,rgba(255,255,255,.15),rgba(255,255,255,.045) 55%,rgba(255,255,255,.07)),rgba(28,20,28,.42);
+box-shadow:inset 0 1px 0 rgba(255,255,255,.34),0 8px 22px rgba(0,0,0,.34);
+-webkit-backdrop-filter:blur(12px) saturate(150%);backdrop-filter:blur(12px) saturate(150%);
+transition:transform .16s ease,background .16s ease,border-color .16s ease}
+.pin-key:active{transform:scale(.94);background:linear-gradient(155deg,rgba(255,255,255,.24),rgba(193,20,39,.5));border-color:rgba(255,255,255,.45)}
+.pin-key.fn svg{width:27px;height:27px;display:block}
 .pin-key:disabled{opacity:.38;cursor:not-allowed}
-@media (max-width:380px){.pin-pad{grid-template-columns:repeat(3,68px);gap:11px}.pin-key{width:68px;height:68px;font-size:26px}}
+@media (max-width:380px){.pin-pad{grid-template-columns:repeat(3,70px);gap:13px 24px}.pin-key{width:70px;height:70px;font-size:26px}.pin-dots{gap:20px}}
 .admin-topbar{display:flex;align-items:center;gap:10px;margin-bottom:8px}
 .admin-topbar .at-main{flex:1;min-width:0;font-weight:900}
 .lock-btn{flex:0 0 auto;padding:10px 17px;border-radius:999px;cursor:pointer;font-weight:900;font-size:14px;color:#fff;
@@ -486,7 +493,20 @@ section.locked>.lock-page{display:block}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
 
 /* Biometric (Face ID / Fingerprint) — big Liquid Glass button + admin card */
-#webauthnBox{margin:16px auto 4px;max-width:340px}
+#webauthnBox{margin:20px auto 0;display:flex;justify-content:center}
+.bio-pill{display:inline-flex;align-items:center;gap:9px;padding:11px 22px;border-radius:999px;cursor:pointer;color:#fff;
+font-size:15.5px;font-weight:550;letter-spacing:.15px;
+font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+border:1px solid rgba(232,180,90,.55);
+background:linear-gradient(155deg,rgba(255,255,255,.13),rgba(255,255,255,.04) 55%,rgba(122,16,32,.2)),rgba(28,20,28,.4);
+box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 8px 22px rgba(0,0,0,.34);
+-webkit-backdrop-filter:blur(12px) saturate(150%);backdrop-filter:blur(12px) saturate(150%);
+transition:transform .16s ease,background .16s ease,border-color .16s ease}
+.bio-pill:active{transform:scale(.96)}
+.bio-pill:disabled{opacity:.7;cursor:wait}
+.bio-pill .bio-ic{display:inline-flex;gap:5px;color:#e8b45a}
+.bio-pill .bio-ic svg{width:19px;height:19px;display:block}
+.bio-pill.busy .bio-ic svg{animation:bioScan 1s ease-in-out infinite}
 .bio-btn{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;
  padding:18px 16px 15px;border-radius:26px;cursor:pointer;color:#fff;text-align:center;
  background:linear-gradient(150deg,rgba(255,255,255,.22),rgba(255,255,255,.06) 45%,rgba(20,200,100,.22));
@@ -521,7 +541,7 @@ section.locked>.lock-page{display:block}
 .bio-note .bio-ic{display:flex;gap:8px;color:rgba(255,255,255,.85)}
 .bio-note .bio-ic svg{width:36px;height:36px}
 .bio-note p{margin:0;font-size:14px;line-height:1.5}
-@media (prefers-reduced-motion:reduce){.bio-btn,.bio-btn.busy .bio-ic svg{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.bio-btn,.bio-btn.busy .bio-ic svg,.bio-pill.busy .bio-ic svg{animation:none!important}}
 
 /* Forgot PIN -> Contact Admin on WhatsApp */
 .forgot-pin-btn{display:block;text-decoration:none;width:100%;margin-top:14px;padding:15px 16px;border-radius:20px;cursor:pointer;

@@ -529,7 +529,8 @@ function bioDeviceLabel(){
 }
 const FACE_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 10h.01M15 10h.01M9.5 15.2c.7.7 1.6 1.1 2.5 1.1s1.8-.4 2.5-1.1M12 10.5v2.2"/></svg>';
 const FINGER_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 11a3 3 0 0 1 3 3c0 2.2-.3 4.3-.9 6.3M9 14c0 2.6-.4 5-1.1 7.2M12 8a6 6 0 0 1 6 6c0 1.7-.1 3.3-.4 4.9M6 14c0 1.9-.2 3.7-.6 5.4M12 5a9 9 0 0 1 9 9M3 14a9 9 0 0 1 2.2-6"/></svg>';
-const bioIcons=()=>'<span class="bio-ic">'+(isAppleDevice()?FACE_ICON+FINGER_ICON:FINGER_ICON+FACE_ICON)+'</span>';
+const bioIcons=()=>'<span class="bio-ic">'+FACE_ICON+FINGER_ICON+'</span>';
+const bioPill=(onclick,id)=>'<button class="bio-pill"'+(id?' id="'+id+'"':'')+' onclick="'+onclick+'">'+bioIcons()+'<span>Biometrics</span></button>';
 let preparedReg=null,preparedAuth=null,bioAutoTried=false,bioBusy=false;
 async function platformAuthAvailable(){
  if(!webauthnSupported())return false;
@@ -555,7 +556,7 @@ function bioUnsupportedHtml(){
 }
 async function refreshWebauthnButton(auto){
  const box=$('webauthnBox');if(!box)return;
- if(!await platformAuthAvailable()){preparedAuth=null;box.innerHTML=bioUnsupportedHtml();return}
+ if(!await platformAuthAvailable()){preparedAuth=null;box.innerHTML=bioPill('bioUnsupportedTap()');return}
  try{
   const d=await api({action:'adminAuthOptions'});
   if(d.hasCreds){
@@ -563,9 +564,7 @@ async function refreshWebauthnButton(auto){
    pk.challenge=b64urlToBuf(pk.challenge);
    pk.allowCredentials=(pk.allowCredentials||[]).map(c=>({type:'public-key',id:b64urlToBuf(c.id),transports:['internal']}));
    preparedAuth={pk,at:Date.now()};
-   box.innerHTML='<button class="bio-btn" id="bioBtn" onclick="adminFingerprint()">'+bioIcons()
-    +'<span class="bio-btn-main">Use '+bioNameFull()+'</span>'
-    +'<span class="bio-btn-sub">Tap to open the Admin Panel</span></button>';
+   box.innerHTML=bioPill('adminFingerprint()','bioBtn');
    // Auto-start Face ID once when the PIN screen opens (only if this
    // refresh came from opening/locking, never after a cancel).
    if(auto&&!bioAutoTried&&!adminUnlocked&&$('admin').classList.contains('on')){
@@ -574,24 +573,22 @@ async function refreshWebauthnButton(auto){
    }
   }else{
    preparedAuth=null;
-   box.innerHTML='<button class="bio-btn bio-btn-off" onclick="bioNotSetUp()">'+bioIcons()
-    +'<span class="bio-btn-main">Use '+bioNameFull()+'</span>'
-    +'<span class="bio-btn-sub">Not set up yet — tap to see how</span></button>';
+   box.innerHTML=bioPill('bioNotSetUp()');
   }
- }catch(e){box.innerHTML='<button class="bio-btn bio-btn-off" onclick="refreshWebauthnButton(true)">'+bioIcons()
-  +'<span class="bio-btn-main">Use '+bioNameFull()+'</span>'
-  +'<span class="bio-btn-sub">Tap to try again</span></button>'}
+ }catch(e){box.innerHTML=bioPill('refreshWebauthnButton(true)')}
 }
 function bioNotSetUp(){
  show('🔐 '+bioName()+' is not set up yet. First open the Admin Panel with your PIN, then tap "Enable '+bioNameFull()+'" inside the panel.',false);
  pinMsg('Enter your PIN once, then enable '+bioName()+' inside the Admin Panel.');
 }
+function bioUnsupportedTap(){
+ const msg=bioNameFull()+' is not available in this app/browser. Please open this website in '+(isAppleDevice()?'Safari':'Chrome')+' on your phone to use '+bioName()+'. Your PIN works here.';
+ show('🔐 '+msg,false);pinMsg(msg);
+}
 function bioSetBusy(busy,label){
  bioBusy=busy;
  const btn=$('bioBtn');
- if(btn){btn.disabled=busy;btn.classList.toggle('busy',busy);
-  const sub=btn.querySelector('.bio-btn-sub');
-  if(sub)sub.textContent=busy?(label||('Checking '+bioName()+'…')):'Tap to open the Admin Panel';}
+ if(btn){btn.disabled=busy;btn.classList.toggle('busy',busy)}
  if(busy)pinMsg('🔐 Checking '+bioName()+'… look at your phone.');
 }
 function adminFingerprint(){
