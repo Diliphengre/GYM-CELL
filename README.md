@@ -1,10 +1,44 @@
-# GYM CELL — Vercel deployment
+# GYM CELL
+
+**Government Medical College, Barmer**
+
+GYM CELL is the official gym web app for students of Government Medical College, Barmer. It is free for GMC Barmer students.
+
+**Live app:** https://gym-cell-gmc-barmer.vercel.app
+
+## Features
+
+- **Join & approval** — students send a join request with a 4-digit PIN; the IC Gym Cell / Principal approves it. Member login with mobile number + PIN; member data and chat are visible only to logged-in members.
+- **Attendance** — mark In/Out from your own phone, only within 100 metres of the gym.
+- **Today's Workout** — daily workout plan for the whole week.
+- **Student Records & streaks** — visit days, entries, last visit, regular-students leaderboard and Snapchat-style daily streaks with badges.
+- **Maintenance** — report a machine/equipment problem (with photo); complaints show Pending/Done status.
+- **Equipment** — gym equipment list with quantity and condition.
+- **Important Notices** — notices from the Principal / IC Gym Cell, with optional images.
+- **Gallery** — members post gym pics that disappear automatically after 24 hours.
+- **Chat** — 1-to-1 student chat, coming soon.
+- **Admin Panel** — secure PIN / Face ID / fingerprint login for approvals, members, notices, maintenance, equipment and more.
+- **Forgot PIN / Device Reset** — members can message the IC Gym Cell on WhatsApp directly from the login screen.
+
+## How it runs
+
+GYM CELL is a live web app hosted on Vercel. Open the link above in any browser — PC, Android or iPhone. It can also be installed like an app from the browser menu (Chrome/Edge install icon on PC and Android, or Share → Add to Home Screen on iPhone). Updates go live on the website, so the installed app always shows the latest version.
+
+## Credit
+
+Developed and Maintained by
+**DILIP HENGRE** 🫶
+Nursing Officer / IC Gym Cell, GMC Barmer
+
+---
+
+# Developer notes — Vercel deployment & feature history
 
 - Live: https://gym-cell-gmc-barmer.vercel.app
 - Vercel project: gym-cell-gmc-barmer (prj_i3o5W6zHlSlU6US5Gb29g8QXNMD6), team diliphengres-projects, Hobby (free) plan
 - Data: private Vercel Blob store `gym-cell-data` (bom1), single JSON at `gym-cell/state.json`, read/written by `api/state.js`
 - Gym location (from user's Google Maps link, resolved 2026-12-29): 25.8279574, 71.4003976; attendance radius 100 m, enforced server-side
-- Admin actions (approve/reject join requests, add/remove member, notices, WhatsApp link, reset data) require the ADMIN_PIN env var set on the Vercel project. PIN was reported to Dilip at launch; change it in Vercel project env vars if needed.
+- Admin actions (approve/reject join requests, add/remove member, notices, WhatsApp link, reset data) require the ADMIN_PIN env var set on the Vercel project.
 - Added 2026-12-29 (Dilip approved; gym is free, so NO fees section): Student Records tab (batch-wise report + per-student joined date, days visited, total entries, last visit — stats computed server-side in `studentStats`), Maintenance tab (complaint, Pending/Done status, date; cost stored but shown only in admin panel with total), Equipment tab (name, quantity, condition Good/Needs Repair/Out of Order, note). Maintenance/equipment add/edit/delete are admin-PIN actions (`maintenanceAdd/Edit/Delete`, `equipmentAdd/Edit/Delete`) managed from the admin panel; lists are public without cost/phone. State gained `maintenance: []` and `equipment: []` (defaults merge on load, old data safe).
 - Design refresh 2026-12-29 (Dilip asked for a livelier gym vibe): dark gym hero image (`hero.jpg`, AI-generated, 1440px, ~77KB — sized to fit the connector's deploy argument limit; upload via `upload_file` and reference by SHA1 in `create_deployment`) as animated header background + dark page backdrop, glass/dark cards, maroon-red glow accents, pulsing Mark Attendance button, "TRAIN STRONG • STAY CONSISTENT" tagline. Design-only change; IDs/JS/API unchanged.
 - Notice images added 2026-12-29 (Dilip asked): admin Post-a-notice form has optional image upload (gallery/camera, preview + remove before posting); image is compressed client-side (max 1200px wide, JPEG) and stored as a data URL on the notice in state JSON; server validates JPEG/PNG/WebP (magic bytes) with a 600 KB cap. Public notices show the image full-width, tap to enlarge (overlay); Manage notices shows thumbnail with Change/Add image and Remove image (noticeEdit with `image` field; absent = keep, empty = remove). Old notices without images unchanged.
