@@ -15,14 +15,20 @@ This app is built for the gym at GMC Barmer, where students from different batch
 
 <p align="center"><i>Home &nbsp;•&nbsp; Attendance &nbsp;•&nbsp; Today's Workout &nbsp;•&nbsp; Records &amp; Streak</i></p>
 
-## iPhone App (IPA)
+## Download the App
 
-The iPhone app is available as a stable release — **[GYM CELL v1.0.0](https://github.com/Diliphengre/GYM-CELL/releases/tag/v1.0.0)**. Download `gym-cell.ipa` from the release assets.
+The app is available as a stable release — **[GYM CELL v1.0.0](https://github.com/Diliphengre/GYM-CELL/releases/tag/v1.0.0)**. Download from the release assets:
 
+**Android** — `gym-cell.apk`
+- Works on Android 7.0 and above.
+- While installing, you may need to allow installation from your browser.
+
+**iPhone** — `gym-cell.ipa`
 - The IPA is unsigned, so it is installed by sideloading: sign it with your own Apple ID using **AltStore** or **Sideloadly**, then install it on your iPhone.
 - With a free Apple ID, the signing expires after 7 days and the app needs to be re-signed.
 - Tested on iPhone (iOS 27.3.1).
-- The app opens the live GYM CELL web app full-screen, so every update appears automatically — no reinstall needed.
+
+Both apps open the live GYM CELL web app full-screen, so every update appears automatically — no reinstall needed.
 
 ## Members and Joining
 - A new student sends a join request from the Join tab — with name, batch, Morning/Evening shift, designation, and mobile number.
