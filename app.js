@@ -963,3 +963,9 @@ async function autoRefresh(){
 renderPinDots();
 setInterval(autoRefresh,25000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoRefresh()});
+
+// Forgot PIN: choose an admin and message on WhatsApp (numbers are the
+// same public Contact Us numbers).
+function openForgotPin(){buzzTick();$('forgotOverlay').classList.add('open')}
+function closeForgotPin(){$('forgotOverlay').classList.remove('open')}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeForgotPin()});
