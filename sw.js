@@ -2,10 +2,10 @@
 // PC Chrome/Edge and Android Chrome.
 // Network-first for everything so live updates are always fresh;
 // the cache is only an offline fallback. /api/ is NEVER cached.
-const CACHE = 'gym-cell-v1';
+const CACHE = 'gym-cell-v2';
 const CORE = ['/', '/index.html', '/style.css', '/app.js', '/manifest.json',
   '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png',
-  '/college-logo.jpg', '/hero.jpg', '/logo.jpg'];
+  '/college-logo.jpg', '/hero.jpg', '/logo.jpg', '/principal.jpg', '/dilip.jpg'];
 
 self.addEventListener('install', event => {
   event.waitUntil(
@@ -31,13 +31,19 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin) return;      // CDN etc. untouched
   if (url.pathname.startsWith('/api/')) return;          // live data, never cached
   event.respondWith(
-    fetch(req)
-      .then(res => {
+    // cache:'reload' bypasses the browser HTTP cache so a broken/404
+    // image or old page from an earlier moment can never stick.
+    fetch(req, { cache: 'reload' })
+      .then(async res => {
         if (res && res.ok) {
           const copy = res.clone();
           caches.open(CACHE).then(cache => cache.put(req, copy)).catch(() => {});
+          return res;
         }
-        return res;
+        // Server error/404 (e.g. mid-deploy): serve the last good copy
+        // of images/pages instead of a broken photo.
+        const hit = await caches.match(req, { ignoreSearch: true });
+        return hit || res;
       })
       .catch(() => caches.match(req, { ignoreSearch: true })
         .then(hit => hit || (req.mode === 'navigate' ? caches.match('/index.html') : Response.error())))
