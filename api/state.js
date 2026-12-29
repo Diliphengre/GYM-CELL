@@ -549,7 +549,7 @@ export default async function handler(req, res) {
         const challenge = newChallenge(s, 'get');
         await save(s);
         return res.status(200).json({ ok: true, hasCreds: true, publicKey: {
-          challenge, rpId: rpIdOf(req), timeout: 60000, userVerification: 'preferred',
+          challenge, rpId: rpIdOf(req), timeout: 120000, userVerification: 'required', hints: ['client-device'],
           allowCredentials: s.adminCreds.map(c => ({ type: 'public-key', id: c.id }))
         } });
       }
@@ -568,7 +568,7 @@ export default async function handler(req, res) {
         if (authData.length < 37) return fail();
         const rpHash = crypto.createHash('sha256').update(rpIdOf(req)).digest();
         if (!crypto.timingSafeEqual(authData.subarray(0, 32), rpHash)) return fail();
-        if (!(authData[32] & 0x01)) return fail(); // user presence
+        if (!(authData[32] & 0x01) || !(authData[32] & 0x04)) return fail(); // user presence + verification (Face ID/fingerprint)
         const signed = Buffer.concat([authData, crypto.createHash('sha256').update(cdJson).digest()]);
         let verified = false;
         try {
@@ -597,10 +597,10 @@ export default async function handler(req, res) {
         return res.status(200).json({ ok: true, publicKey: {
           challenge,
           rp: { name: 'GYM CELL', id: rpIdOf(req) },
-          user: { id: b64url(crypto.randomBytes(16)), name: 'gymcell-admin', displayName: 'GYM CELL Admin' },
+          user: { id: b64url(crypto.createHash('sha256').update('gymcell-admin').digest().subarray(0, 16)), name: 'gymcell-admin', displayName: 'GYM CELL Admin' },
           pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-          timeout: 60000, attestation: 'none',
-          authenticatorSelection: { residentKey: 'preferred', userVerification: 'preferred' },
+          timeout: 120000, attestation: 'none', hints: ['client-device'],
+          authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'preferred', requireResidentKey: false, userVerification: 'required' },
           excludeCredentials: (s.adminCreds || []).map(c => ({ type: 'public-key', id: c.id }))
         } });
       }
@@ -624,7 +624,7 @@ export default async function handler(req, res) {
         if (!authData || authData.length < 55) return fail();
         const rpHash = crypto.createHash('sha256').update(rpIdOf(req)).digest();
         if (!crypto.timingSafeEqual(authData.subarray(0, 32), rpHash)) return fail();
-        if (!(authData[32] & 0x01) || !(authData[32] & 0x40)) return fail(); // UP + attested data
+        if (!(authData[32] & 0x01) || !(authData[32] & 0x04) || !(authData[32] & 0x40)) return fail(); // UP + UV + attested data
         const credIdLen = authData.readUInt16BE(53);
         const credId = authData.subarray(55, 55 + credIdLen);
         if (b64url(credId) !== cred.id) return fail();

@@ -495,7 +495,8 @@ function lockAdmin(manual){
  clearTimeout(adminIdleTimer);
  $('adminBox').innerHTML='';
  $('adminPanelWrap').style.display='none';$('adminLock').style.display='';
- renderPinDots();refreshPinPad();
+ bioAutoTried=false;
+ renderPinDots();refreshPinPad();refreshWebauthnButton(true);
  if(manual)show('🔒 Admin Panel locked.');
 }
 function armAdminIdle(){
@@ -514,69 +515,195 @@ document.addEventListener('keydown',e=>{
  else if(e.key==='Enter')submitPin();
 });
 // Fingerprint / Face ID (WebAuthn passkey). PIN always stays as backup.
+// iPhone Safari only opens Face ID straight from a tap, so the options
+// (challenge) are fetched BEFORE the tap and the button calls
+// navigator.credentials directly — no prompt(), no fetch in between.
 const b64urlToBuf=v=>{const b=atob(String(v).replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-String(v).length%4)%4));
  const a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a.buffer};
 const bufToB64url=buf=>{const a=new Uint8Array(buf);let s='';a.forEach(x=>s+=String.fromCharCode(x));
  return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
 const webauthnSupported=()=>!!(window.PublicKeyCredential&&navigator.credentials&&window.isSecureContext);
-async function refreshWebauthnButton(){
- const box=$('webauthnBox');if(!box)return;
- if(!webauthnSupported()){box.innerHTML='<p class="muted" style="font-size:13px">Fingerprint / Face ID is not supported in this browser/app. Please use your PIN, or open the website in Chrome/Safari.</p>';return}
- try{
-  const d=await api({action:'adminAuthOptions'});
-  box.innerHTML=d.hasCreds
-   ?'<button class="btn green" style="width:100%" onclick="adminFingerprint()">🔐 Use Fingerprint / Face ID</button>'
-   :'<p class="muted" style="font-size:13px">Fingerprint / Face ID is not set up yet. Open with your PIN once, then enable it in the Admin Panel.</p>';
- }catch(e){box.innerHTML=''}
+const isAppleDevice=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const bioName=()=>isAppleDevice()?'Face ID':'Fingerprint';
+const bioNameFull=()=>isAppleDevice()?'Face ID / Fingerprint':'Fingerprint / Face ID';
+function bioDeviceLabel(){
+ const ua=navigator.userAgent;
+ const dev=/iPhone/.test(ua)?'iPhone':/iPad/.test(ua)?'iPad':/Android/.test(ua)?'Android phone':'This device';
+ const br=/CriOS|Chrome/.test(ua)?'Chrome':/FxiOS|Firefox/.test(ua)?'Firefox':/Safari/.test(ua)?'Safari':'Browser';
+ return dev+' — '+br;
 }
-async function adminFingerprint(){
- if(!webauthnSupported())return pinMsg('Fingerprint / Face ID is not supported here. Please use your PIN.');
+const FACE_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 10h.01M15 10h.01M9.5 15.2c.7.7 1.6 1.1 2.5 1.1s1.8-.4 2.5-1.1M12 10.5v2.2"/></svg>';
+const FINGER_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 11a3 3 0 0 1 3 3c0 2.2-.3 4.3-.9 6.3M9 14c0 2.6-.4 5-1.1 7.2M12 8a6 6 0 0 1 6 6c0 1.7-.1 3.3-.4 4.9M6 14c0 1.9-.2 3.7-.6 5.4M12 5a9 9 0 0 1 9 9M3 14a9 9 0 0 1 2.2-6"/></svg>';
+const bioIcons=()=>'<span class="bio-ic">'+(isAppleDevice()?FACE_ICON+FINGER_ICON:FINGER_ICON+FACE_ICON)+'</span>';
+let preparedReg=null,preparedAuth=null,bioAutoTried=false,bioBusy=false;
+async function platformAuthAvailable(){
+ if(!webauthnSupported())return false;
+ try{return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()}catch(e){return false}
+}
+function waError(e,setup){
+ const name=e&&e.name;
+ if(name==='NotAllowedError')return bioName()+(setup?' setup was cancelled or timed out. Tap Enable again and approve '+bioName()+' right away.':' was cancelled or timed out. Tap the button and approve '+bioName()+' right away, or use your PIN.');
+ if(name==='InvalidStateError')return 'This device is already set up for '+bioNameFull()+'. Lock the panel and open it with '+bioName()+'.';
+ if(name==='NotSupportedError'||name==='SecurityError')return bioNameFull()+' is not available in this app/browser. Please open this website in '+(isAppleDevice()?'Safari':'Chrome')+' on your phone and '+(setup?'enable it there.':'use it there.')+' Your PIN still works here.';
+ if(name==='AbortError')return bioName()+' was stopped. Please try again or use your PIN.';
+ return (e&&e.message)||(setup?'Setup failed. Please try again.':bioName()+' failed. Please use your PIN.');
+}
+function copySiteLink(){
+ const link=location.origin+'/';
+ const done=()=>show('🔗 Website link copied. Paste it in '+(isAppleDevice()?'Safari':'Chrome')+' and open the Admin Panel there.');
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(link).then(done).catch(()=>show('Open this link in '+(isAppleDevice()?'Safari':'Chrome')+': '+link,false));
+ else show('Open this link in '+(isAppleDevice()?'Safari':'Chrome')+': '+link,false);
+}
+function bioUnsupportedHtml(){
+ return '<div class="bio-note">'+bioIcons()+'<p><b>'+bioNameFull()+' is not available in this app.</b><br>Open this website in '+(isAppleDevice()?'Safari':'Chrome')+' on your phone to use '+bioName()+'. Your PIN works here.</p>'
+  +'<button class="btn small grey" onclick="copySiteLink()">Copy website link</button></div>';
+}
+async function refreshWebauthnButton(auto){
+ const box=$('webauthnBox');if(!box)return;
+ if(!await platformAuthAvailable()){preparedAuth=null;box.innerHTML=bioUnsupportedHtml();return}
  try{
   const d=await api({action:'adminAuthOptions'});
-  if(!d.hasCreds)return pinMsg('Fingerprint / Face ID is not set up yet. Please use your PIN.');
-  const pk=d.publicKey;
-  pk.challenge=b64urlToBuf(pk.challenge);
-  pk.allowCredentials=(pk.allowCredentials||[]).map(c=>({type:'public-key',id:b64urlToBuf(c.id)}));
-  const cred=await navigator.credentials.get({publicKey:pk});
+  if(d.hasCreds){
+   const pk=d.publicKey;
+   pk.challenge=b64urlToBuf(pk.challenge);
+   pk.allowCredentials=(pk.allowCredentials||[]).map(c=>({type:'public-key',id:b64urlToBuf(c.id),transports:['internal']}));
+   preparedAuth={pk,at:Date.now()};
+   box.innerHTML='<button class="bio-btn" id="bioBtn" onclick="adminFingerprint()">'+bioIcons()
+    +'<span class="bio-btn-main">Use '+bioNameFull()+'</span>'
+    +'<span class="bio-btn-sub">Tap to open the Admin Panel</span></button>';
+   // Auto-start Face ID once when the PIN screen opens (only if this
+   // refresh came from opening/locking, never after a cancel).
+   if(auto&&!bioAutoTried&&!adminUnlocked&&$('admin').classList.contains('on')){
+    bioAutoTried=true;
+    setTimeout(()=>{if(!adminUnlocked&&preparedAuth)adminFingerprint()},350);
+   }
+  }else{
+   preparedAuth=null;
+   box.innerHTML='<button class="bio-btn bio-btn-off" onclick="bioNotSetUp()">'+bioIcons()
+    +'<span class="bio-btn-main">Use '+bioNameFull()+'</span>'
+    +'<span class="bio-btn-sub">Not set up yet — tap to see how</span></button>';
+  }
+ }catch(e){box.innerHTML='<button class="bio-btn bio-btn-off" onclick="refreshWebauthnButton(true)">'+bioIcons()
+  +'<span class="bio-btn-main">Use '+bioNameFull()+'</span>'
+  +'<span class="bio-btn-sub">Tap to try again</span></button>'}
+}
+function bioNotSetUp(){
+ show('🔐 '+bioName()+' is not set up yet. First open the Admin Panel with your PIN, then tap "Enable '+bioNameFull()+'" inside the panel.',false);
+ pinMsg('Enter your PIN once, then enable '+bioName()+' inside the Admin Panel.');
+}
+function bioSetBusy(busy,label){
+ bioBusy=busy;
+ const btn=$('bioBtn');
+ if(btn){btn.disabled=busy;btn.classList.toggle('busy',busy);
+  const sub=btn.querySelector('.bio-btn-sub');
+  if(sub)sub.textContent=busy?(label||('Checking '+bioName()+'…')):'Tap to open the Admin Panel';}
+ if(busy)pinMsg('🔐 Checking '+bioName()+'… look at your phone.');
+}
+function adminFingerprint(){
+ // Called straight from the tap: credentials.get must run before any await
+ // or iPhone Safari drops the tap permission and Face ID never opens.
+ if(bioBusy)return;
+ if(!webauthnSupported()){show(waError({name:'NotSupportedError'},false),false);return}
+ if(!preparedAuth||Date.now()-preparedAuth.at>4*60*1000){
+  pinMsg('Preparing '+bioName()+'… tap the button again in a second.');
+  refreshWebauthnButton(false);return;
+ }
+ const pk=preparedAuth.pk;preparedAuth=null;
+ bioSetBusy(true);
+ let credPromise;
+ try{credPromise=navigator.credentials.get({publicKey:pk,mediation:'optional'})}
+ catch(e){credPromise=Promise.reject(e)}
+ credPromise.then(async cred=>{
   const out=await api({action:'adminAuthVerify',credential:{id:cred.id,response:{
    clientDataJSON:bufToB64url(cred.response.clientDataJSON),
    authenticatorData:bufToB64url(cred.response.authenticatorData),
    signature:bufToB64url(cred.response.signature)}}});
   adminData=out;adminToken=out.adminToken;adminPin='';pinEntry='';pinAttempts=0;adminUnlocked=true;
+  bioSetBusy(false);
   $('adminLock').style.display='none';$('adminPanelWrap').style.display='';
   renderPinDots();pinMsg('');renderAdmin();armAdminIdle();
-  show('🔓 Admin panel opened with Fingerprint / Face ID.');
- }catch(e){buzzErr();pinMsg(e&&e.name==='NotAllowedError'?'Fingerprint / Face ID was cancelled. Please try again or use your PIN.':(e.message||'Fingerprint / Face ID failed. Please use your PIN.'))}
+  show('✅ Admin panel opened with '+bioName()+'.');
+ }).catch(e=>{
+  bioSetBusy(false);buzzErr();
+  const msg=waError(e,false);
+  pinMsg('❌ '+msg);show('❌ '+msg,false);
+  const dots=$('pinDots');if(dots){dots.classList.remove('shake');void dots.offsetWidth;dots.classList.add('shake')}
+  refreshWebauthnButton(false);
+ });
 }
-async function enableFingerprint(){
- if(!webauthnSupported())return show('Fingerprint / Face ID is not supported in this browser/app. Please open the website in Chrome/Safari on your phone and try there.',false);
- const label=prompt('Name for this device (for example: My phone)','My phone');
- if(label===null)return;
+async function prepareReg(){
+ if(!adminUnlocked||!await platformAuthAvailable())return;
  try{
   const d=await api({action:'adminRegOptions',pin:pin(),adminToken});
   const pk=d.publicKey;
   pk.challenge=b64urlToBuf(pk.challenge);
   pk.user.id=b64urlToBuf(pk.user.id);
-  pk.excludeCredentials=(pk.excludeCredentials||[]).map(c=>({type:'public-key',id:b64urlToBuf(c.id)}));
-  const cred=await navigator.credentials.create({publicKey:pk});
-  await adminAct({action:'adminRegVerify',label:label||'Admin device',credential:{id:cred.id,response:{
+  pk.excludeCredentials=(pk.excludeCredentials||[]).map(c=>({type:'public-key',id:b64urlToBuf(c.id),transports:['internal']}));
+  preparedReg={pk,at:Date.now()};
+ }catch(e){preparedReg=null}
+}
+async function updateBioPanelCard(){
+ const box=$('bioPanelBox');if(!box)return;
+ if(!await platformAuthAvailable()){box.innerHTML=bioUnsupportedHtml();return}
+ const n=(adminData&&adminData.adminCreds||[]).length;
+ const st=$('bioStatus');
+ if(st)st.innerHTML=n
+  ?'<span class="tag green">● Active</span> <span class="muted">'+n+' device'+(n>1?'s':'')+' set up — open the panel with '+bioName()+'.</span>'
+  :'<span class="tag amber">● Not set up yet</span> <span class="muted">Enable it once on this phone, then no PIN typing.</span>';
+ prepareReg();
+}
+function enableFingerprint(){
+ // Straight from the tap, same Safari rule as login: no prompt, no fetch
+ // before credentials.create — options were prepared when the panel opened.
+ if(bioBusy)return;
+ if(!webauthnSupported()){show(waError({name:'NotSupportedError'},true),false);return}
+ if(!preparedReg||Date.now()-preparedReg.at>4*60*1000){
+  show('Preparing '+bioName()+' setup… tap Enable again in a second.',false);
+  prepareReg();return;
+ }
+ const labelEl=$('adminDeviceLabel');
+ const label=(labelEl&&labelEl.value.trim())||bioDeviceLabel();
+ const pk=preparedReg.pk;preparedReg=null;
+ bioBusy=true;
+ const btn=$('bioEnableBtn');
+ if(btn){btn.disabled=true;btn.classList.add('busy');
+  const sub=btn.querySelector('.bio-btn-sub');if(sub)sub.textContent='Checking '+bioName()+'… approve it on your phone';}
+ let credPromise;
+ try{credPromise=navigator.credentials.create({publicKey:pk})}
+ catch(e){credPromise=Promise.reject(e)}
+ credPromise.then(async cred=>{
+  bioBusy=false;
+  await adminAct({action:'adminRegVerify',label,credential:{id:cred.id,response:{
    clientDataJSON:bufToB64url(cred.response.clientDataJSON),
    attestationObject:bufToB64url(cred.response.attestationObject)}}},
-   '✅ Fingerprint / Face ID enabled on this device. Next time, open the Admin Panel with your fingerprint or face.');
-  refreshWebauthnButton();
- }catch(e){show(e&&e.name==='NotAllowedError'?'Fingerprint / Face ID setup was cancelled.':(e.message||'Setup failed. Please try again.'),false)}
+   '✅ '+bioNameFull()+' enabled on this device. Lock the panel and open it with '+bioName()+'.');
+  refreshWebauthnButton(false);
+ }).catch(e=>{
+  bioBusy=false;buzzErr();
+  show('❌ '+waError(e,true),false);
+  if(btn){btn.disabled=false;btn.classList.remove('busy');
+   const sub=btn.querySelector('.bio-btn-sub');if(sub)sub.textContent='Tap and approve '+bioName()+' on this phone';}
+  prepareReg();
+ });
 }
-const delAdminCred=id=>{if(confirm('Remove Fingerprint / Face ID from that device?'))adminAct({action:'adminCredDelete',id},'Device removed. PIN still works.')};
+const delAdminCred=id=>{if(confirm('Remove '+bioNameFull()+' from that device?'))adminAct({action:'adminCredDelete',id},'Device removed. PIN still works.')};
 function renderAdmin(){
  pendingNoticeImage='';
  const reqs=adminData.joinRequests;
  $('adminBox').innerHTML=`
- <h3>🔐 Fingerprint / Face ID</h3>
- <p class="muted">Enable it once on your phone, then open the Admin Panel with your fingerprint or face. Your PIN always keeps working as backup. It works in the phone browser (Chrome/Safari) on this website; if the installed app does not support it, use the browser.</p>
- <button class="btn green" onclick="enableFingerprint()">Enable Fingerprint / Face ID on this device</button>
- ${(adminData.adminCreds||[]).length?(adminData.adminCreds||[]).map(c=>`<div class="card"><b>📱 ${esc(c.label||'Admin device')}</b><br><span class="muted">Set up ${fmt(c.createdAt)}</span>
+ <div class="bio-card">
+ <div class="bio-card-head">${bioIcons()}<div><h3 style="margin:0">${bioNameFull()}</h3>
+ <p class="muted" style="margin:2px 0 0">Open the Admin Panel with your ${isAppleDevice()?'face or fingerprint':'fingerprint or face'} — no PIN typing. Your PIN always keeps working as backup.</p></div></div>
+ <div id="bioStatus" style="margin:10px 0"><span class="muted">Checking this device…</span></div>
+ <div id="bioPanelBox">
+ <label>Device name</label><input id="adminDeviceLabel" value="${esc(bioDeviceLabel())}">
+ <button class="bio-btn bio-enable" id="bioEnableBtn" onclick="enableFingerprint()">${bioIcons()}<span class="bio-btn-main">Enable ${bioNameFull()} on this device</span><span class="bio-btn-sub">Tap and approve ${bioName()} on this phone</span></button>
+ <p class="muted" style="font-size:13px">Works in the phone browser (${isAppleDevice()?'Safari':'Chrome'}) on this website. If the installed app does not support it, open the website in the browser and enable it there.</p>
+ </div>
+ ${(adminData.adminCreds||[]).length?(adminData.adminCreds||[]).map(c=>`<div class="card bio-device"><b>📱 ${esc(c.label||'Admin device')}</b><br><span class="muted">Set up ${fmt(c.createdAt)}</span>
  <div style="margin-top:8px"><button class="btn small grey" onclick="delAdminCred('${esc(c.id)}')">Remove this device</button></div></div>`).join('')
  :'<p class="muted">No device set up yet.</p>'}
+ </div>
  <h3>Pending join requests (${reqs.length})</h3>
  ${reqs.length?reqs.map(r=>`<div class="card"><b>${esc(r.name)}</b><br>${batchTag(r.batch)}<span class="tag">${esc(r.shift)}</span><span class="tag">${esc(r.designation)}</span><br><span class="muted">${esc(r.phone)} • ${fmt(r.createdAt)}</span>
  <div class="row" style="margin-top:10px"><button class="btn small green" onclick="decide('${r.id}','approve')">Approve</button><button class="btn small" onclick="decide('${r.id}','reject')">Reject</button></div></div>`).join(''):'<p class="muted">No pending requests.</p>'}
@@ -672,6 +799,7 @@ function renderAdmin(){
  <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="editMemberPhone('${m.id}','${esc(m.name)}','${esc(m.phone)}')">Edit mobile</button><button class="btn small" onclick="delMember('${m.id}')">Remove member</button></div></div>`).join('')}`;
  fillAdminWorkout();
  loadPhotoImages();
+ updateBioPanelCard();
 }
 const decidePhoto=(id,a)=>adminAct({action:a,id},a==='photoApprove'?'✅ Photo approved — it will show in the Gallery for 24 hours.':'Photo rejected.');
 const delPhoto=id=>{if(confirm('Delete this gallery photo?')){delete photoImages[id];adminAct({action:'photoDelete',id},'Photo deleted.')}};
@@ -800,7 +928,7 @@ function openTopSection(id){
 }
 function openAdmin(){
  showSection('admin');
- if(!adminUnlocked){renderPinDots();refreshPinPad();refreshWebauthnButton()}
+ if(!adminUnlocked){renderPinDots();refreshPinPad();refreshWebauthnButton(true)}
  $('admin').scrollIntoView({behavior:'smooth',block:'start'});
 }
 function goBack(){showSection(lastMainTab||'join');

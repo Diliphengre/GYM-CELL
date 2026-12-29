@@ -484,3 +484,41 @@ section.locked>.lock-page{display:block}
 .toast #toastClose{flex:none;width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,.45);
  background:rgba(255,255,255,.14);color:#fff;font-weight:900;cursor:pointer;line-height:1}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
+
+/* Biometric (Face ID / Fingerprint) — big Liquid Glass button + admin card */
+#webauthnBox{margin:16px auto 4px;max-width:340px}
+.bio-btn{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;
+ padding:18px 16px 15px;border-radius:26px;cursor:pointer;color:#fff;text-align:center;
+ background:linear-gradient(150deg,rgba(255,255,255,.22),rgba(255,255,255,.06) 45%,rgba(20,200,100,.22));
+ border:1px solid rgba(255,255,255,.45);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.65),inset 0 -1px 0 rgba(0,0,0,.18),0 14px 36px rgba(0,0,0,.45),0 0 0 0 rgba(30,215,96,.45);
+ -webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);
+ animation:bioPulse 2.6s ease-in-out infinite;transition:transform .15s ease}
+.bio-btn:active{transform:scale(.97)}
+.bio-btn:disabled{opacity:.75;cursor:wait}
+.bio-btn .bio-ic{display:flex;gap:10px;color:#ffd97a;filter:drop-shadow(0 4px 14px rgba(255,190,60,.55))}
+.bio-btn .bio-ic svg{width:44px;height:44px}
+.bio-btn-main{font-size:20px;font-weight:900;letter-spacing:.2px;line-height:1.2}
+.bio-btn-sub{font-size:13px;font-weight:700;color:rgba(255,255,255,.82)}
+.bio-btn-off{animation:none;opacity:.92;background:linear-gradient(150deg,rgba(255,255,255,.16),rgba(255,255,255,.05) 50%,rgba(122,16,32,.28))}
+.bio-btn-off .bio-ic{color:rgba(255,255,255,.85);filter:none}
+.bio-btn.busy .bio-ic svg{animation:bioScan 1s ease-in-out infinite}
+.bio-enable{margin-top:12px}
+@keyframes bioPulse{0%,100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.65),inset 0 -1px 0 rgba(0,0,0,.18),0 14px 36px rgba(0,0,0,.45),0 0 0 0 rgba(30,215,96,.45)}
+ 50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.65),inset 0 -1px 0 rgba(0,0,0,.18),0 14px 40px rgba(0,0,0,.5),0 0 0 12px rgba(30,215,96,0)}}
+@keyframes bioScan{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.14);opacity:.75}}
+.bio-card{margin:6px 0 18px;padding:18px;border-radius:26px;
+ background:linear-gradient(150deg,rgba(255,255,255,.16),rgba(255,255,255,.05) 50%,rgba(20,200,100,.14));
+ border:1px solid rgba(255,255,255,.38);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 14px 36px rgba(0,0,0,.4);
+ -webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%)}
+.bio-card-head{display:flex;gap:14px;align-items:center}
+.bio-card-head .bio-ic{display:flex;gap:6px;color:#ffd97a;filter:drop-shadow(0 4px 14px rgba(255,190,60,.5))}
+.bio-card-head .bio-ic svg{width:38px;height:38px}
+.bio-device{margin-top:10px}
+.bio-note{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;
+ padding:16px;border-radius:22px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.3)}
+.bio-note .bio-ic{display:flex;gap:8px;color:rgba(255,255,255,.85)}
+.bio-note .bio-ic svg{width:36px;height:36px}
+.bio-note p{margin:0;font-size:14px;line-height:1.5}
+@media (prefers-reduced-motion:reduce){.bio-btn,.bio-btn.busy .bio-ic svg{animation:none!important}}
