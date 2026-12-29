@@ -176,7 +176,7 @@ function applyLocks(){
  if(lb&&lf){lb.style.display=me()?'':'none';lf.style.display=me()?'none':'';
   if(me())$('loggedInText').textContent='✅ Logged in as '+S.me.name+(S.me.batch?' • Batch '+S.me.batch:'')+' • '+S.me.shift+' shift. Your login stays saved on this device for 30 days.'}
  const pa=$('gPostingAs');
- if(pa)pa.textContent=me()?('Posting as '+S.me.name+'. Your pic goes to the admin for approval first.')
+ if(pa)pa.textContent=me()?('Posting as '+S.me.name+'. Your pic appears in the Gallery right away and disappears after 24 hours.')
   :'Only approved GYM CELL members can post a pic.';
 }
 function render(){
@@ -266,7 +266,7 @@ function renderEquipment(){
   ${e.note?`<br><span class="muted">${esc(e.note)}</span>`:''}</div>`).join('')
   :'<p class="muted">No equipment added yet.</p>';
 }
-// Gallery: approved pics only, each lives 24h from approval (server deletes after)
+// Gallery: member pics go live at once (no approval), each lives 24h from posting
 function photoTimeLeft(ph){
  const exp=ph.expiresAt?Date.parse(ph.expiresAt):Date.parse(ph.createdAt)+24*3600*1000;
  const ms=exp-Date.now();if(!(ms>0))return '⏳ expiring soon';
@@ -280,7 +280,7 @@ function renderGallery(){
  ${photoImages[ph.id]?`<img src="${photoImages[ph.id]}" alt="Gym pic by ${esc(ph.name)}" loading="lazy" onclick="openNoticeImage(this.src)">`:`<div class="photo-ph" id="ph-${esc(ph.id)}">📸 Loading…</div>`}
  <div class="photo-meta"><b>${esc(ph.name)}</b>
  ${ph.caption?`<div class="photo-cap">${esc(ph.caption)}</div>`:''}
- <span class="muted">${fmt(ph.approvedAt||ph.createdAt)}</span>
+ <span class="muted">${fmt(ph.createdAt)}</span>
  <div class="photo-row"><button class="like-btn ${likedPhotos.includes(ph.id)?'liked':''}" onclick="togglePhotoLike('${esc(ph.id)}')">❤️ ${esc(ph.likes||0)}</button>
  <span class="photo-left">${photoTimeLeft(ph)}</span></div>
  </div></div>`).join('')}</div>`
@@ -317,7 +317,7 @@ async function galleryPhotoChosen(input){
   pendingGalleryImage=await fileToNoticeImage(file,800,260000);
   $('gPhotoPreview').innerHTML=`<img src="${pendingGalleryImage}" alt="Selected photo preview">
   <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="clearGalleryPhoto()">Remove photo</button></div>
-  <p class="muted">Photo is ready. When you post it, it will go to the admin for approval.</p>`;
+  <p class="muted">Photo is ready. When you post it, it will appear in the Gallery right away.</p>`;
  }catch(e){pendingGalleryImage='';input.value='';$('gPhotoPreview').innerHTML='';show(e.message,false)}
 }
 function clearGalleryPhoto(){pendingGalleryImage='';['gCamera','gPick'].forEach(id=>{const i=$(id);if(i)i.value=''});const p=$('gPhotoPreview');if(p)p.innerHTML=''}
@@ -326,7 +326,7 @@ async function sendPhoto(){
  if(!pendingGalleryImage){show('Please take a photo or choose one from your gallery first.',false);return}
  try{const d=await api({action:'photoAdd',caption:$('gCaption').value,image:pendingGalleryImage});
   S=d.state;render();$('gCaption').value='';clearGalleryPhoto();
-  show('✅ Photo sent! It will appear in the Gallery once the admin approves it, then disappear automatically after 24 hours.');
+  show('✅ Photo posted! It will disappear after 24 hours.');
  }catch(e){show(e.message,false)}
 }
 
@@ -732,22 +732,13 @@ function renderAdmin(){
  <input id="chgImg-${n.id}" type="file" accept="image/*" style="display:none" onchange="changeNoticeImage('${n.id}',this)">
  <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="editNotice('${n.id}')">Edit</button><button class="btn small" onclick="delNotice('${n.id}')">Delete</button></div>
  <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="document.getElementById('chgImg-${n.id}').click()">${n.image?'Change image':'Add image'}</button>${n.image?`<button class="btn small grey" onclick="removeNoticeImage('${n.id}')">Remove image</button>`:''}</div></div>`).join('')||'<p class="muted">No notices.</p>'}
- <h3>Photo approvals (${(adminData.pendingPhotos||[]).length})</h3>
- <p class="muted">An approved pic shows in the Gallery for 24 hours, then deletes itself. A pending pic that is not approved within 24 hours is also deleted.</p>
- ${(adminData.pendingPhotos||[]).length?(adminData.pendingPhotos||[]).map(ph=>`<div class="card"><b>${esc(ph.name)}</b>
- <span class="photo-left">${photoTimeLeft({createdAt:ph.createdAt})}</span><br>
- <span class="muted">${fmt(ph.createdAt)}</span>
- ${ph.caption?`<p>${esc(ph.caption)}</p>`:''}
- <img class="notice-thumb" src="${esc(ph.image)}" alt="Pending gym pic by ${esc(ph.name)}" loading="lazy" onclick="openNoticeImage(this.src)">
- <div class="row" style="margin-top:8px"><button class="btn small green" onclick="decidePhoto('${ph.id}','photoApprove')">Approve</button>
- <button class="btn small" onclick="decidePhoto('${ph.id}','photoReject')">Reject</button></div></div>`).join('')
- :'<p class="muted">No pending photos.</p>'}
  <h3>Gallery photos (${(adminData.photos||[]).length})</h3>
+ <p class="muted">Member photos appear in the Gallery right away — no approval needed. Every pic disappears automatically 24 hours after posting. Remove any photo from here.</p>
  ${(adminData.photos||[]).length?(adminData.photos||[]).map(ph=>`<div class="card"><b>${esc(ph.name)}</b>
  <span class="photo-left">${photoTimeLeft(ph)}</span><br>
- <span class="muted">${ph.caption?esc(ph.caption)+' • ':''}❤️ ${esc(ph.likes||0)} • ${fmt(ph.approvedAt||ph.createdAt)}</span>
+ <span class="muted">${ph.caption?esc(ph.caption)+' • ':''}❤️ ${esc(ph.likes||0)} • ${fmt(ph.createdAt)}</span>
  <img class="notice-thumb" data-photo-thumb="${esc(ph.id)}" ${photoImages[ph.id]?`src="${photoImages[ph.id]}"`:''} alt="Gallery pic by ${esc(ph.name)}" loading="lazy" onclick="if(this.src)openNoticeImage(this.src)">
- <div style="margin-top:8px"><button class="btn small" onclick="delPhoto('${ph.id}')">Delete photo</button></div></div>`).join('')
+ <div style="margin-top:8px"><button class="btn small" onclick="delPhoto('${ph.id}')">Remove photo</button></div></div>`).join('')
  :'<p class="muted">No photos in gallery.</p>'}
  <h3>Workout plan (Today's Workout)</h3>
  <p class="muted">Pick a day and edit the title and exercises — one exercise per line, for example "Push-ups — 3 sets × 12 reps". The new plan appears in the Workout tab as soon as you save.</p>
@@ -801,8 +792,7 @@ function renderAdmin(){
  loadPhotoImages();
  updateBioPanelCard();
 }
-const decidePhoto=(id,a)=>adminAct({action:a,id},a==='photoApprove'?'✅ Photo approved — it will show in the Gallery for 24 hours.':'Photo rejected.');
-const delPhoto=id=>{if(confirm('Delete this gallery photo?')){delete photoImages[id];adminAct({action:'photoDelete',id},'Photo deleted.')}};
+const delPhoto=id=>{if(confirm('Remove this gallery photo?')){delete photoImages[id];adminAct({action:'photoDelete',id},'Photo removed.')}};
 function fillAdminWorkout(){
  const day=adminWorkoutDay||todayKeyIST();adminWorkoutDay=day;
  const plan=(adminData&&adminData.workout)||S.workout||{};

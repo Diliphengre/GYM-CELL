@@ -44,18 +44,33 @@ async function load() {
 }
 const PHOTO_TTL_MS = 24 * 60 * 60 * 1000;
 function prunePhotos(s) {
-  // Snapchat-style: pics are never stored beyond 24 hours.
+  // Snapchat-style: pics are never stored beyond 24 hours from posting.
+  // No admin approval (Dilip, 2026-12-30): a member's pic goes live at
+  // once; the admin can only view and remove gallery photos. Any old
+  // pending pics from the approval days go live here (still expiring
+  // 24h after they were posted) instead of being lost.
   const now = Date.now();
   const before = (s.photos || []).length + (s.pendingPhotos || []).length;
+  const hadPending = (s.pendingPhotos || []).length > 0;
+  if (hadPending) {
+    for (const ph of s.pendingPhotos) {
+      const created = Date.parse(ph.createdAt);
+      if (isFinite(created) && created + PHOTO_TTL_MS > now &&
+          !(s.photos || []).some(x => x.id === ph.id)) {
+        s.photos = s.photos || [];
+        s.photos.push({ id: ph.id, memberId: ph.memberId, name: ph.name, caption: ph.caption,
+          image: ph.image, likes: 0, createdAt: ph.createdAt,
+          expiresAt: new Date(created + PHOTO_TTL_MS).toISOString() });
+      }
+    }
+    s.pendingPhotos = [];
+    s.photos.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  }
   s.photos = (s.photos || []).filter(ph => {
     const exp = ph.expiresAt ? Date.parse(ph.expiresAt) : Date.parse(ph.createdAt) + PHOTO_TTL_MS;
     return isFinite(exp) && exp > now;
   });
-  s.pendingPhotos = (s.pendingPhotos || []).filter(ph => {
-    const exp = Date.parse(ph.createdAt) + PHOTO_TTL_MS;
-    return isFinite(exp) && exp > now;
-  });
-  return (s.photos.length + s.pendingPhotos.length) !== before;
+  return hadPending || s.photos.length !== before;
 }
 async function save(state) {
   const body = JSON.stringify(state);
@@ -318,7 +333,6 @@ function adminStatePayload(s) {
     equipment: s.equipment || [],
     visits: s.visits,
     workout: workoutPlan(s),
-    pendingPhotos: s.pendingPhotos || [],
     photos: (s.photos || []).map(({ image, ...ph }) => ph),
     studentStats: studentStats(s)
   };
@@ -824,43 +838,33 @@ export default async function handler(req, res) {
         break;
       }
       case 'photoAdd': {
-        if (!Array.isArray(s.pendingPhotos)) s.pendingPhotos = [];
-        if (s.pendingPhotos.length >= 30)
-          return res.status(400).json({ error: 'Too many photos are already waiting for approval. Please try again later.' });
+        if (!Array.isArray(s.photos)) s.photos = [];
         if (String(b.name || '').length > 80 || String(b.caption || '').length > 140)
           return res.status(400).json({ error: 'Please keep your name and caption shorter.' });
         const caption = clean(b.caption, 140);
         // Only a logged-in approved member can post a pic, always under
-        // their own name.
+        // their own name. No admin approval: the pic goes live at once
+        // and disappears 24 hours after posting. The admin can view and
+        // remove gallery photos from the Admin Panel.
         if (needMember()) return;
         const member = me;
         const name = member.name;
+        if (s.photos.length >= 50)
+          return res.status(400).json({ error: 'Gallery is full (50 photos). Please try again after some pics expire.' });
+        if (s.photos.filter(ph => ph.memberId === member.id).length >= 5)
+          return res.status(400).json({ error: 'You already have 5 live photos in the Gallery. Please wait for one to expire (24 hours) before posting more.' });
         const { image, error: imageError } = validNoticeImage(b.image, 'Photo', 300 * 1024);
         if (imageError) return res.status(400).json({ error: imageError });
         if (!image) return res.status(400).json({ error: 'Please choose a photo first.' });
-        s.pendingPhotos.unshift({ id: uid(), memberId: member.id, name, caption, image, createdAt: new Date().toISOString() });
-        break;
-      }
-      case 'photoApprove': case 'photoReject': {
-        if (needAdmin()) return;
-        if (!Array.isArray(s.pendingPhotos)) s.pendingPhotos = [];
-        if (!Array.isArray(s.photos)) s.photos = [];
-        const ph = s.pendingPhotos.find(x => x.id === b.id);
-        if (!ph) return res.status(400).json({ error: 'Photo not found.' });
-        if (b.action === 'photoApprove' && s.photos.length >= 50)
-          return res.status(400).json({ error: 'Gallery is full (50 photos). Delete an old photo first, then approve.' });
-        s.pendingPhotos = s.pendingPhotos.filter(x => x.id !== ph.id);
-        if (b.action === 'photoApprove') {
-          const approvedAt = new Date();
-          s.photos.unshift({ id: ph.id, name: ph.name, caption: ph.caption, image: ph.image, likes: 0,
-            createdAt: ph.createdAt, approvedAt: approvedAt.toISOString(),
-            expiresAt: new Date(approvedAt.getTime() + PHOTO_TTL_MS).toISOString() });
-        }
+        const now = new Date();
+        s.photos.unshift({ id: uid(), memberId: member.id, name, caption, image, likes: 0,
+          createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + PHOTO_TTL_MS).toISOString() });
         break;
       }
       case 'photoDelete': {
         if (needAdmin()) return;
         s.photos = (s.photos || []).filter(x => x.id !== b.id);
+        s.pendingPhotos = (s.pendingPhotos || []).filter(x => x.id !== b.id);
         break;
       }
       case 'photoGet': {
