@@ -7,10 +7,10 @@ This app is built for the gym at GMC Barmer, where students from different batch
 ## Screenshots
 
 <p align="center">
-  <img src="https://gym-cell-gmc-barmer.vercel.app/screenshots/screenshot-home.jpg" width="220" alt="GYM CELL home screen">
-  <img src="https://gym-cell-gmc-barmer.vercel.app/screenshots/screenshot-attendance.jpg" width="220" alt="GYM CELL attendance screen">
-  <img src="https://gym-cell-gmc-barmer.vercel.app/screenshots/screenshot-workout.jpg" width="220" alt="GYM CELL today's workout screen">
-  <img src="https://gym-cell-gmc-barmer.vercel.app/screenshots/screenshot-records.jpg" width="220" alt="GYM CELL student records and streak screen">
+  <img src="screenshots/screenshot-home.jpg" width="220" alt="GYM CELL home screen">
+  <img src="screenshots/screenshot-attendance.jpg" width="220" alt="GYM CELL attendance screen">
+  <img src="screenshots/screenshot-workout.jpg" width="220" alt="GYM CELL today's workout screen">
+  <img src="screenshots/screenshot-records.jpg" width="220" alt="GYM CELL student records and streak screen">
 </p>
 
 <p align="center"><i>Home &nbsp;•&nbsp; Attendance &nbsp;•&nbsp; Today's Workout &nbsp;•&nbsp; Records &amp; Streak</i></p>
