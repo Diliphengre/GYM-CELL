@@ -969,3 +969,105 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoRefres
 function openForgotPin(){buzzTick();$('forgotOverlay').classList.add('open')}
 function closeForgotPin(){$('forgotOverlay').classList.remove('open')}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeForgotPin()});
+
+// ---- Install App (PWA): PC Chrome/Edge + Android Chrome one-tap install,
+// iPhone Safari steps popup, installed state. ----
+let deferredInstallPrompt=null;
+let appInstalledNow=false;
+function isStandaloneApp(){
+ return window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
+}
+function isIOSDevice(){
+ return /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+}
+function renderInstallState(){
+ const btn=$('installBtn'),cardBtn=$('installCardBtn');
+ if(!btn)return;
+ const installed=isStandaloneApp()||appInstalledNow;
+ btn.classList.toggle('installed',installed);
+ if(installed){
+  $('installBtnTitle').textContent=isStandaloneApp()?'You are using the installed app ✓':'App Installed ✓';
+  $('installBtnSub').textContent='GYM CELL is on your home screen / desktop';
+  if(cardBtn){cardBtn.textContent='✓ App Installed';cardBtn.disabled=true;cardBtn.style.opacity='.75'}
+  const sub=$('installCardSub');if(sub)sub.textContent='GYM CELL is installed on this device and opens full-screen with its own icon.';
+ }else{
+  $('installBtnTitle').textContent='Install App';
+  $('installBtnSub').textContent=isIOSDevice()?'Add GYM CELL to your iPhone home screen':'Add GYM CELL to your home screen / desktop';
+  if(cardBtn){cardBtn.textContent='📲 Install App';cardBtn.disabled=false;cardBtn.style.opacity=''}
+ }
+}
+window.addEventListener('beforeinstallprompt',e=>{
+ e.preventDefault();
+ deferredInstallPrompt=e;
+ renderInstallState();
+});
+window.addEventListener('appinstalled',()=>{
+ appInstalledNow=true;
+ deferredInstallPrompt=null;
+ renderInstallState();
+ show('GYM CELL installed ✓ Open it from your home screen / desktop.',true);
+});
+async function installApp(){
+ buzzTick();
+ if(isStandaloneApp()||appInstalledNow){
+  show('GYM CELL is already installed on this device ✓',true);
+  return;
+ }
+ if(deferredInstallPrompt){
+  const promptEvent=deferredInstallPrompt;
+  deferredInstallPrompt=null;
+  promptEvent.prompt();
+  try{
+   const choice=await promptEvent.userChoice;
+   if(choice&&choice.outcome==='accepted'){
+    appInstalledNow=true;
+    renderInstallState();
+    show('GYM CELL installed ✓ Open it from your home screen / desktop.',true);
+   }else{
+    show('Install cancelled. Tap Install App anytime to try again.',false);
+   }
+  }catch(e){openInstallHelp()}
+  return;
+ }
+ openInstallHelp();
+}
+function openInstallHelp(){
+ let steps;
+ if(isIOSDevice()){
+  steps='<p class="muted">On iPhone, Safari installs the app in three taps:</p>'+
+   '<ol class="install-steps">'+
+   '<li>Tap the <b>Share</b> button at the bottom of Safari (square with an arrow pointing up).</li>'+
+   '<li>Scroll down and tap <b>"Add to Home Screen"</b>.</li>'+
+   '<li>Tap <b>Add</b> at the top right.</li></ol>'+
+   '<p class="muted">The GYM CELL icon will appear on your home screen and open full-screen, just like a real app.</p>';
+ }else if(/Android/i.test(navigator.userAgent)){
+  steps='<p class="muted">Install GYM CELL from Chrome:</p>'+
+   '<ol class="install-steps">'+
+   '<li>Tap the <b>⋮ menu</b> at the top right of Chrome.</li>'+
+   '<li>Tap <b>"Install app"</b> (or "Add to Home screen").</li>'+
+   '<li>Tap <b>Install</b> to confirm.</li></ol>'+
+   '<p class="muted">The GYM CELL icon will appear on your home screen and open full-screen, just like a real app.</p>';
+ }else{
+  steps='<p class="muted">Install GYM CELL from Chrome or Edge on your PC:</p>'+
+   '<ol class="install-steps">'+
+   '<li>Click the <b>install icon</b> at the right end of the address bar (a monitor with a down arrow), or open the <b>⋮ menu</b>.</li>'+
+   '<li>Click <b>"Install GYM CELL"</b>.</li>'+
+   '<li>Click <b>Install</b> to confirm.</li></ol>'+
+   '<p class="muted">GYM CELL will get its own icon on your desktop / taskbar and open in its own full window, just like a real app.</p>';
+ }
+ $('installSteps').innerHTML=steps;
+ $('installOverlay').classList.add('open');
+}
+function closeInstallHelp(){$('installOverlay').classList.remove('open')}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeInstallHelp()});
+renderInstallState();
+if('serviceWorker' in navigator){
+ window.addEventListener('load',()=>{
+  navigator.serviceWorker.register('/sw.js').catch(()=>{});
+ });
+}
+// Home-screen shortcut links (/#attendance, /#join) open that section.
+if(location.hash){
+ const target=location.hash.slice(1);
+ if(document.getElementById(target)&&document.querySelector('section#'+CSS.escape(target)))showSection(target);
+}

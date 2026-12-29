@@ -3,7 +3,7 @@
 <title>GYM CELL — Government Medical College, Barmer</title>
 <meta name="theme-color" content="#0b090c">
 <link rel="icon" type="image/jpeg" href="logo.jpg?v=2">
-<link rel="apple-touch-icon" href="logo.jpg?v=2">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -46,6 +46,7 @@
 <div class="stat"><b id="insideCount">–</b><span>Inside now</span></div>
 <div class="stat"><b id="inToday">–</b><span>Entries today</span></div>
 <div class="stat"><b id="outToday">–</b><span>Exits today</span></div></div>
+<button id="installBtn" class="install-btn" onclick="installApp()"><span class="install-ic">📲</span><span class="install-main"><b id="installBtnTitle">Install App</b><span id="installBtnSub">Add GYM CELL to your home screen / desktop</span></span><span class="install-go">›</span></button>
 <button id="markBtn">✅ MARK ATTENDANCE</button>
 <p class="hint" id="markHint">Select your name below, then tap Mark Attendance. Attendance works only within 100 m of the gym.</p>
 <div class="banner" id="reminder"></div>
@@ -149,6 +150,12 @@
 <section id="notices"><h2>Important Notices</h2><div id="noticeList"></div></section>
 
 <section id="more"><h2>Feedback</h2>
+<h2 style="margin-top:22px">Install App</h2>
+<div class="install-card">
+<img src="icon-192.png" alt="GYM CELL app icon">
+<div class="install-card-main"><b>GYM CELL</b><span id="installCardSub">Install this web app on your phone or PC. It opens full-screen with its own icon, just like a real app.</span>
+<button class="btn" id="installCardBtn" onclick="installApp()">📲 Install App</button></div>
+</div>
 <h2 style="margin-top:22px">WhatsApp Group</h2><div id="waBox"></div>
 <h2 style="margin-top:22px">App QR Code</h2><p class="muted">Print or share this QR. Scanning it opens this app.</p>
 <div class="qr" id="appQr"></div>
@@ -189,6 +196,14 @@
 </nav>
 <footer><button class="admin-login-btn" onclick="openAdmin()">🔒 Admin Login</button><br>GYM CELL • Government Medical College, Barmer<br><span style="display:inline-block;margin-top:6px;font-size:13px;line-height:1.55">Developed and Maintained by<br><b style="color:#ffb3ba;letter-spacing:.5px">DILIP HENGRE</b><br><span style="font-size:18px">🫶</span></span></footer>
 <div id="imgOverlay" onclick="closeNoticeImage()" role="dialog" aria-label="Notice image, tap to close"><img id="imgOverlayImg" alt="Notice image"></div>
+<div id="installOverlay" onclick="if(event.target===this)closeInstallHelp()" role="dialog" aria-modal="true" aria-label="How to install the GYM CELL app">
+<div class="install-sheet">
+<button class="forgot-close" onclick="closeInstallHelp()" aria-label="Close">✕</button>
+<img class="install-sheet-icon" src="icon-192.png" alt="GYM CELL app icon">
+<h3>Install GYM CELL</h3>
+<div id="installSteps"></div>
+<button class="btn" onclick="closeInstallHelp()">Got it</button>
+</div></div>
 <div id="forgotOverlay" onclick="if(event.target===this)closeForgotPin()" role="dialog" aria-modal="true" aria-label="Forgot PIN, contact admin on WhatsApp">
 <div class="forgot-sheet">
 <button class="forgot-close" onclick="closeForgotPin()" aria-label="Close">✕</button>
