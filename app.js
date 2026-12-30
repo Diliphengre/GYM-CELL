@@ -269,6 +269,23 @@ function openProfile(){
  showSection('profile');
  $('profile').scrollIntoView({behavior:'smooth',block:'start'});
 }
+function togglePicMenu(ev){
+ if(ev)ev.stopPropagation();
+ const menu=$('picMenu');if(!menu)return;
+ const open=menu.hidden;menu.hidden=!open;
+ const pen=document.querySelector('.profile-pen');
+ if(pen)pen.setAttribute('aria-expanded',open?'true':'false');
+}
+function closePicMenu(){
+ const menu=$('picMenu');if(menu)menu.hidden=true;
+ const pen=document.querySelector('.profile-pen');
+ if(pen)pen.setAttribute('aria-expanded','false');
+}
+document.addEventListener('click',e=>{
+ const menu=$('picMenu');
+ if(menu&&!menu.hidden&&!e.target.closest('.profile-pic-wrap'))closePicMenu();
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closePicMenu()});
 function renderProfile(){
  const box=$('profileBox');if(!box)return;
  if(!me()){box.innerHTML='<div class="card profile-hero"><div class="profile-avatar"><img src="logo.jpg" alt="GYM CELL logo"></div><div class="profile-name">Welcome to GYM CELL</div><p class="muted" style="margin:6px 0 0">Already a member? Login below. New here? Send a join request below — after approval your profile, streak and attendance will show here.</p></div>';return}
@@ -288,11 +305,14 @@ function renderProfile(){
  }
  box.innerHTML=`
  <div class="card profile-hero">
-  <div class="profile-avatar">${m.hasPic?`<img data-pic-id="${esc(m.id)}" data-pic-v="${esc(m.picUpdatedAt||'')}" alt="Profile photo">`:esc(initialOf(m.name))}</div>
-  <div class="row" style="justify-content:center;margin:4px 0 10px">
-   <button class="btn small green" onclick="document.getElementById('picCamera').click()">📷 ${m.hasPic?'Change photo':'Add profile pic'}</button>
-   <button class="btn small grey" onclick="document.getElementById('picGallery').click()">🖼️ Gallery</button>
-   ${m.hasPic?'<button class="btn small" onclick="removeProfilePic()">Remove photo</button>':''}
+  <div class="profile-pic-wrap">
+   <div class="profile-avatar">${m.hasPic?`<img data-pic-id="${esc(m.id)}" data-pic-v="${esc(m.picUpdatedAt||'')}" alt="Profile photo">`:esc(initialOf(m.name))}</div>
+   <button type="button" class="profile-pen" onclick="togglePicMenu(event)" aria-label="${m.hasPic?'Change or delete profile photo':'Add profile photo'}" aria-haspopup="menu" aria-expanded="false" title="Edit photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg></button>
+   <div id="picMenu" class="pic-menu" role="menu" hidden>
+    <button type="button" role="menuitem" onclick="closePicMenu();document.getElementById('picCamera').click()">📷 ${m.hasPic?'Change photo':'Add photo'}</button>
+    <button type="button" role="menuitem" onclick="closePicMenu();document.getElementById('picGallery').click()">🖼️ Choose from Gallery</button>
+    ${m.hasPic?'<button type="button" class="pic-menu-delete" role="menuitem" onclick="closePicMenu();removeProfilePic()">🗑️ Delete photo</button>':''}
+   </div>
   </div>
   <input id="picCamera" type="file" accept="image/*" capture="environment" style="display:none" onchange="profilePicChosen(this)">
   <input id="picGallery" type="file" accept="image/*" style="display:none" onchange="profilePicChosen(this)">
