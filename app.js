@@ -227,7 +227,7 @@ async function doLogin(){
 }
 async function doLogout(){
  try{const d=await api({action:'logout'});if(d.state)S=d.state}catch(e){}
- authToken='';selected=null;profileFormDirty=false;try{localStorage.removeItem('gymcell-token')}catch(e){}
+ authToken='';selected=null;profileFormDirty=false;closeChatThread();try{localStorage.removeItem('gymcell-token')}catch(e){}
  if($('profile'))showSection('profile');
  render();show('Logged out. Member data is now hidden on this device.');
 }
@@ -354,7 +354,7 @@ function render(){
  $('membersHeading').textContent=`Members (${S.members.length})`;
  $('membersShowing').textContent=`Showing ${fm.length} of ${S.members.length} members`;
  $('allMembers').innerHTML=fm.length?fm.map(m=>memberCard(m,false)).join(''):(S.members.length?'<p class="muted">No members match this filter.</p>':'<p class="muted">No members yet.</p>');
- $('noticeList').innerHTML=S.notices.length?S.notices.map(n=>`<div class="card"><b>${esc(n.title)}</b><p>${esc(n.message)}</p>${n.image?`<img class="notice-img" src="${esc(n.image)}" alt="${esc(n.title)}" loading="lazy" onclick="openNoticeImage(this.src)">`:''}${n.pdf?pdfCardHtml(n):''}<span class="muted">Posted by ${esc(n.postedBy||n.by)} • ${fmt(n.createdAt)}${n.image?' • Tap image to enlarge':''}</span></div>`).join(''):'<p class="muted">No notices yet.</p>';
+ $('noticeList').innerHTML=S.notices.length?S.notices.map(n=>`<div class="card${n.pinned?' pinned-notice':''}">${n.pinned?'<span class="pin-badge">📌 Pinned</span>':''}<b>${esc(n.title)}</b><p>${esc(n.message)}</p>${n.image?`<img class="notice-img" src="${esc(n.image)}" alt="${esc(n.title)}" loading="lazy" onclick="openNoticeImage(this.src)">`:''}${n.pdf?pdfCardHtml(n):''}<span class="muted">Posted by ${esc(n.postedBy||n.by)} • ${fmt(n.createdAt)}${n.image?' • Tap image to enlarge':''}</span></div>`).join(''):'<p class="muted">No notices yet.</p>';
  $('waBox').innerHTML=S.settings.whatsappLink?`<a class="btn green" style="display:block;text-align:center;text-decoration:none" href="${esc(S.settings.whatsappLink)}" target="_blank" rel="noopener">Join WhatsApp Group</a>`:'<p class="muted">WhatsApp group link coming soon.</p>';
  drawFancyAppQr();
  renderMyAttendance();updateMarkBtn();syncAutoExit();
@@ -498,68 +498,7 @@ async function sendPhoto(){
  }catch(e){show(e.message,false)}
 }
 
-// Chat (Coming Soon) — 1-to-1 style: student list, tap a student for the
-// personal chat preview. No group chat, no mobile numbers.
-const chatInitial=name=>{const t=String(name||'?').trim();return esc((t[0]||'?').toUpperCase())};
-const chatSub=m=>(m.batch?'Batch '+esc(m.batch):'No batch')+' • '+esc(m.shift)+' shift';
-function renderChatList(){
- const box=$('chatList');if(!box||!S)return;
- const q=($('chatSearch').value||'').trim().toLowerCase();
- const list=S.members.filter(m=>(!me()||m.id!==S.me.id)&&(!q||m.name.toLowerCase().includes(q)))
-  .sort((a,b)=>a.name.localeCompare(b.name));
- box.innerHTML=list.length?list.map(m=>`<button class="chat-row" onclick="openChatThread('${esc(m.id)}')">
- ${avatarHtml(m,'chat-ava')}
- <span class="chat-row-main"><b>${esc(m.name)}</b><span>${chatSub(m)}${streakOfMember(m.id)?' • '+streakOfMember(m.id)+' 🔥':''}</span></span>
- <span class="chev">›</span></button>`).join('')
- :(S.members.length?'<p class="muted">No other student found with this name.</p>'
-  :'<p class="muted">No students have joined yet. The student list will appear here once members join.</p>');
- if(chatThreadId&&!S.members.some(m=>m.id===chatThreadId))closeChatThread();
-}
-function openChatThread(id){
- const m=S.members.find(x=>x.id===id);if(!m)return;
- chatThreadId=id;
- $('chatListWrap').style.display='none';
- const t=$('chatThread');t.style.display='';
- t.innerHTML=`<div class="thread-head">
- <button class="back-btn" onclick="closeChatThread()" aria-label="Back to student list">←</button>
- <span class="chat-ava small">${chatInitial(m.name)}</span>
- <div class="th-main"><b>${esc(m.name)}</b><span>${chatSub(m)}</span></div></div>
- <div class="chat-soon">
- <div class="chat-bubbles">
- <div class="bubble left">Bhai, aaj leg day hai 🦵</div>
- <div class="bubble right">Main 6 baje aa raha hoon 💪</div>
- <div class="bubble typing">● ● ●</div>
- </div>
- <div class="chat-title">Chat Coming Soon</div>
- <p class="muted" style="font-size:15px;line-height:1.6">Jald hi aap <b>${esc(m.name)}</b> se seedha yahin chat kar sakenge aur workout ideas share kar sakenge ❤️</p>
- <div id="chatWarn"></div>
- </div>
- <div class="chat-input-row" style="opacity:1"><input id="chatMsgInput" placeholder="Message... (jald aa raha hai)" maxlength="500"
-  ${me()&&S.me.chatBlocked?'disabled':''} onkeydown="if(event.key==='Enter')sendChatPreview()">
- <button class="chat-send" aria-label="Send" ${me()&&S.me.chatBlocked?'disabled':''} onclick="sendChatPreview()">➤</button></div>
- ${me()&&S.me.chatBlocked?'<p class="muted" style="color:#ffb3ba;font-weight:800">Your chat is blocked. Please contact IC Gym Cell.</p>':''}`;
-}
-async function sendChatPreview(){
- const input=$('chatMsgInput');if(!input)return;
- const text=input.value.trim();if(!text)return;
- try{
-  const d=await api({action:'chatSend',text});
-  if(d.state)S=d.state;
-  input.value='';
-  const warn=$('chatWarn');
-  if(d.warned||d.blocked){
-   if(warn)warn.innerHTML='<div class="card" style="border-color:rgba(255,90,90,.7);font-weight:800">'+esc(d.message)+'</div>';
-   show(d.message,false);
-   if(d.blocked&&chatThreadId){const id=chatThreadId;openChatThread(id);
-    const w2=$('chatWarn');if(w2)w2.innerHTML='<div class="card" style="border-color:rgba(255,90,90,.7);font-weight:800">'+esc(d.message)+'</div>'}
-  }else{
-   if(warn)warn.innerHTML='<div class="card" style="font-weight:800">💬 '+esc(d.message)+'</div>';
-   show('💬 '+d.message);
-  }
- }catch(e){show(e.message,false)}
-}
-function closeChatThread(){chatThreadId=null;$('chatThread').style.display='none';
- $('chatThread').innerHTML='';$('chatListWrap').style.display=''}
+// Chat code lives in chat.js (loaded after app.js).
 function selectMember(id){selected=id;render();window.scrollTo({top:0,behavior:'smooth'})}
 function checkReminder(){
  const long=S.visits.filter(v=>!v.outAt&&Date.now()-new Date(v.inAt)>3*3600*1000);
@@ -1130,15 +1069,16 @@ function renderAdmin(){
  <div class="img-preview" id="nImagePreview"></div>
  <label>Notice PDF (optional, max 4 MB)</label><input id="nPdf" type="file" accept="application/pdf,.pdf" onchange="noticePdfChosen(this)">
  <p class="muted">You can add an image, a PDF, or both with this notice.</p>
+ <label style="display:flex;align-items:center;gap:9px;font-weight:800"><input id="nPinned" type="checkbox" style="width:20px;height:20px;flex:0 0 auto"> 📌 Pin this notice on top</label>
  <div id="nPdfPreview"></div>
  <button class="btn" onclick="addNotice()">Post Notice</button>
  <h3>Manage notices</h3>
- ${S.notices.map(n=>`<div class="card"><b>${esc(n.title)}</b><br><span class="muted">Posted by ${esc(n.postedBy||n.by)} • ${fmt(n.createdAt)}${n.updatedBy?' • Updated by '+esc(n.updatedBy)+' • '+fmt(n.updatedAt):''}</span>
+ ${S.notices.map(n=>`<div class="card">${n.pinned?'<span class="pin-badge">📌 Pinned</span>':''}<b>${esc(n.title)}</b><br><span class="muted">Posted by ${esc(n.postedBy||n.by)} • ${fmt(n.createdAt)}${n.updatedBy?' • Updated by '+esc(n.updatedBy)+' • '+fmt(n.updatedAt):''}</span>
  ${n.image?`<img class="notice-thumb" src="${esc(n.image)}" alt="${esc(n.title)}" loading="lazy" onclick="openNoticeImage(this.src)">`:''}
  <input id="chgImg-${n.id}" type="file" accept="image/*" style="display:none" onchange="changeNoticeImage('${n.id}',this)">
  <input id="chgPdf-${n.id}" type="file" accept="application/pdf,.pdf" style="display:none" onchange="changeNoticePdf('${n.id}',this)">
  ${n.pdf?pdfCardHtml(n):''}
- <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="editNotice('${n.id}')">Edit</button><button class="btn small" onclick="delNotice('${n.id}')">Delete</button></div>
+ <div class="row" style="margin-top:8px"><button class="btn small ${n.pinned?'green':'grey'}" onclick="pinNotice('${n.id}',${n.pinned?'false':'true'})">${n.pinned?'📌 Unpin':'📌 Pin on top'}</button><button class="btn small grey" onclick="editNotice('${n.id}')">Edit</button><button class="btn small" onclick="delNotice('${n.id}')">Delete</button></div>
  <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="document.getElementById('chgImg-${n.id}').click()">${n.image?'Change image':'Add image'}</button>${n.image?`<button class="btn small grey" onclick="removeNoticeImage('${n.id}')">Remove image</button>`:''}</div>
  <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="document.getElementById('chgPdf-${n.id}').click()">${n.pdf?'Change PDF':'Add PDF'}</button>${n.pdf?`<button class="btn small grey" onclick="removeNoticePdf('${n.id}')">Remove PDF</button>`:''}</div></div>`).join('')||'<p class="muted">No notices.</p>'}
  <h3>Gallery photos (${(adminData.photos||[]).length})</h3>
@@ -1188,6 +1128,9 @@ function renderAdmin(){
  <button class="btn small" onclick="delEquipment('${e.id}')">Delete</button></div></div>`).join('')||'<p class="muted">No equipment added.</p>'}
  <h3>Change Admin PIN</h3>
  <p class="muted">Enter the old PIN, get a 6-digit code on email (heydiliphengre@gmail.com), then set a new 6-digit PIN. Face ID will keep working.</p>
+ ${adminData.emailSetup&&adminData.emailSetup.configured
+  ?'<p class="muted" style="color:#8dffb0;font-weight:800">✅ Email code is set up — the code will come to your email.</p>'
+  :'<p class="muted" style="color:#ffd97a;font-weight:800">⚠️ Email code setup is pending: add the email service key (RESEND_API_KEY) in Vercel settings. Until then the code email cannot be sent and your PIN will not change.</p>'}
  <label>Old Admin PIN</label><input id="pinOld" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password">
  <button class="btn small green" onclick="requestPinChangeCode()">Send code to my email</button>
  <label>Email code (6 digits)</label><input id="pinCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code">

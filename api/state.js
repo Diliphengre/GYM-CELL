@@ -1,5 +1,6 @@
 import { get, put, del } from '@vercel/blob';
 import crypto from 'node:crypto';
+import tls from 'node:tls';
 
 const PATH = 'gym-cell/state.json';
 const GYM = { lat: 25.8279574, lng: 71.4003976, radius: 50 };
@@ -26,7 +27,7 @@ function workoutPlan(s) {
   }
   return plan;
 }
-const empty = () => ({ adminPinHash: '', adminPinSalt: '', pinChange: null, members: [], visits: [], joinRequests: [], notices: [], maintenance: [], equipment: [], complaints: [], workout: {}, photos: [], pendingPhotos: [], settings: { whatsappLink: '' }, sessions: [], loginFails: {}, adminCreds: [], adminSessions: [], webauthnChallenges: [], notifications: [], pushSubs: [], profileRequests: [], adminLog: [] });
+const empty = () => ({ adminPinHash: '', adminPinSalt: '', pinChange: null, members: [], visits: [], joinRequests: [], notices: [], maintenance: [], equipment: [], complaints: [], workout: {}, photos: [], pendingPhotos: [], settings: { whatsappLink: '' }, sessions: [], loginFails: {}, adminCreds: [], adminSessions: [], webauthnChallenges: [], notifications: [], pushSubs: [], profileRequests: [], adminLog: [], chats: [] });
 
 async function load() {
   // get() returns null only when the state file does not exist yet (first run).
@@ -415,7 +416,8 @@ function adminStatePayload(s) {
     adminLog: (s.adminLog || []).slice(0, 50),
     notifUnread: unreadCount(s),
     push: { vapidPublicKey: process.env.VAPID_PUBLIC_KEY || '', devices: (s.pushSubs || []).length },
-    studentStats: studentStats(s)
+    studentStats: studentStats(s),
+    emailSetup: { configured: !!emailProvider(), provider: emailProvider(), to: PIN_CODE_TO }
   };
 }
 function counts(s) {
@@ -424,6 +426,117 @@ function counts(s) {
   return { totalMembers: s.members.length, inside: s.visits.filter(v => !v.outAt).length,
     entriesToday: tv.length, exitsToday: tv.filter(v => v.outAt).length };
 }
+
+// --- 1-to-1 chat (live, Dilip 2026-12-30) ---
+// Private between two members: admin never sees messages (only the
+// blocked/warned list). Each pair keeps its last 200 messages.
+const chatPair = (a, b) => [a, b].sort().join('|');
+function chatSummary(s, me) {
+  const peers = {}; let unread = 0;
+  for (const m of (s.chats || [])) {
+    if (m.from !== me.id && m.to !== me.id) continue;
+    const peer = m.from === me.id ? m.to : m.from;
+    const e = peers[peer] || (peers[peer] = { unread: 0, lastText: '', lastAt: '', lastFrom: '' });
+    if (!e.lastAt || m.at > e.lastAt) { e.lastText = m.text; e.lastAt = m.at; e.lastFrom = m.from; }
+    if (m.to === me.id && !m.readAt) { e.unread++; unread++; }
+  }
+  return { unread, peers };
+}
+function chatThreadMsgs(s, meId, peerId) {
+  return (s.chats || []).filter(m => chatPair(m.from, m.to) === chatPair(meId, peerId))
+    .sort((a, b) => a.at < b.at ? -1 : 1).slice(-200)
+    .map(m => ({ id: m.id, from: m.from, to: m.to, text: m.text, at: m.at, readAt: m.readAt || null }));
+}
+function pruneChats(s) {
+  // Keep last 200 per pair, and a hard overall cap so state stays light.
+  if (!Array.isArray(s.chats)) { s.chats = []; return; }
+  const byPair = {};
+  for (const m of s.chats) (byPair[chatPair(m.from, m.to)] ||= []).push(m);
+  let kept = [];
+  for (const k of Object.keys(byPair)) kept = kept.concat(byPair[k].sort((a, b) => a.at < b.at ? -1 : 1).slice(-200));
+  s.chats = kept.sort((a, b) => a.at < b.at ? -1 : 1).slice(-5000);
+}
+// Notices: pinned first (newest pinned on top), then the rest by date.
+function sortedNotices(s) {
+  return [...(s.notices || [])].sort((a, b) =>
+    (!!b.pinned - !!a.pinned) ||
+    String(b.pinnedAt || b.createdAt || '').localeCompare(String(a.pinnedAt || a.createdAt || '')) ||
+    String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+    .map(n => ({ ...n, by: n.by === 'NOIC Gym Cell' ? 'IC Gym Cell' : n.by, pinned: !!n.pinned }));
+}
+// --- Email code sending (Admin PIN change) ---
+// Whichever key sir adds in Vercel settings works, no code change:
+// RESEND_API_KEY (Resend), BREVO_API_KEY (Brevo), or Gmail SMTP with
+// GMAIL_USER + GMAIL_APP_PASSWORD. No key = honest error, never a fake
+// "mail sent".
+const PIN_CODE_TO = 'heydiliphengre@gmail.com';
+function emailProvider() {
+  if (process.env.RESEND_API_KEY) return 'resend';
+  if (process.env.BREVO_API_KEY) return 'brevo';
+  if (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) return 'gmail';
+  return '';
+}
+function sendGmailSmtp(subject, text) {
+  return new Promise(resolve => {
+    const user = process.env.GMAIL_USER, pass = String(process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, '');
+    const sock = tls.connect(465, 'smtp.gmail.com', { servername: 'smtp.gmail.com' });
+    let buf = '', step = 0, done = false;
+    const finish = ok => { if (!done) { done = true; try { sock.end(); } catch {} resolve(ok); } };
+    sock.setTimeout(15000, () => finish(false));
+    sock.on('error', () => finish(false));
+    const lines = [
+      'EHLO gym-cell-gmc-barmer.vercel.app',
+      'AUTH LOGIN',
+      Buffer.from(user).toString('base64'),
+      Buffer.from(pass).toString('base64'),
+      'MAIL FROM:<' + user + '>',
+      'RCPT TO:<' + PIN_CODE_TO + '>',
+      'DATA',
+      'From: GYM CELL <' + user + '>\r\nTo: <' + PIN_CODE_TO + '>\r\nSubject: ' + subject +
+        '\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n' + text + '\r\n.',
+      'QUIT'
+    ];
+    const expect = [220, 250, 334, 334, 235, 250, 250, 354, 250, 221];
+    sock.on('data', d => {
+      buf += d.toString();
+      let idx;
+      while ((idx = buf.indexOf('\r\n')) >= 0) {
+        const line = buf.slice(0, idx); buf = buf.slice(idx + 2);
+        if (/^\d{3}-/.test(line)) continue; // multiline reply
+        const code = parseInt(line.slice(0, 3), 10);
+        if (code !== expect[step]) return finish(false);
+        if (step >= lines.length) return finish(true);
+        sock.write(lines[step++] + '\r\n');
+      }
+    });
+  });
+}
+async function sendPinCodeEmail(code) {
+  const subject = 'GYM CELL Admin PIN change code';
+  const text = 'Your GYM CELL Admin PIN change code is ' + code + '. It is valid for 10 minutes. If you did not ask for this, ignore this email.';
+  const provider = emailProvider();
+  try {
+    if (provider === 'resend') {
+      const r = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + process.env.RESEND_API_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from: process.env.EMAIL_FROM || 'GYM CELL <onboarding@resend.dev>', to: [PIN_CODE_TO], subject, text })
+      });
+      return r.ok;
+    }
+    if (provider === 'brevo') {
+      const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sender: { name: 'GYM CELL', email: process.env.EMAIL_FROM || PIN_CODE_TO }, to: [{ email: PIN_CODE_TO }], subject, textContent: text })
+      });
+      return r.ok;
+    }
+    if (provider === 'gmail') return await sendGmailSmtp(subject, text);
+  } catch { return false; }
+  return false;
+}
+
 function publicState(s, me = null) {
   const stats = studentStats(s);
   if (!me) {
@@ -433,7 +546,7 @@ function publicState(s, me = null) {
     return {
       me: null, counts: counts(s),
       members: [], visits: [],
-      notices: s.notices.map(n => ({ ...n, by: n.by === 'NOIC Gym Cell' ? 'IC Gym Cell' : n.by })),
+      notices: sortedNotices(s), chat: { unread: 0, peers: {} },
       maintenance: (s.maintenance || []).map(({ cost, phone, reportedBy, image, ...m }) => m),
       equipment: s.equipment || [],
       studentStats: {}, leaderboard: [], streakChampions: [],
@@ -453,7 +566,7 @@ function publicState(s, me = null) {
     // so an IN member always sees their EXIT button.
     visits: (() => { const recent = s.visits.slice(-500); const ids = new Set(recent.map(v => v.id));
       return [...s.visits.filter(v => !v.outAt && !ids.has(v.id)), ...recent]; })(),
-    notices: s.notices.map(n => ({ ...n, by: n.by === 'NOIC Gym Cell' ? 'IC Gym Cell' : n.by })),
+    notices: sortedNotices(s), chat: chatSummary(s, me),
     maintenance: (s.maintenance || []).map(({ cost, phone, ...m }) => m),
     equipment: s.equipment || [],
     studentStats: stats,
@@ -828,6 +941,9 @@ export default async function handler(req, res) {
         if (needMember()) return;
         const text = clean(b.text, 500);
         if (!text) return res.status(400).json({ error: 'Write a message first.' });
+        const peer = s.members.find(m => m.id === clean(b.to, 60));
+        if (!peer || peer.id === me.id)
+          return res.status(400).json({ error: 'Please choose a student to chat with.' });
         if (me.chatBlocked)
           return res.status(200).json({ ok: true, blocked: true,
             message: 'Your chat is blocked. Please contact IC Gym Cell.', state: publicState(s, me) });
@@ -843,8 +959,26 @@ export default async function handler(req, res) {
               : '⚠️ Warning: Abusive words are not allowed. Next time your chat will be blocked.',
             state: publicState(s, me) });
         }
-        return res.status(200).json({ ok: true, comingSoon: true,
-          message: 'Chat Coming Soon — your message was not sent yet.', state: publicState(s, me) });
+        if (!Array.isArray(s.chats)) s.chats = [];
+        const msg = { id: uid(), from: me.id, to: peer.id, text, at: new Date().toISOString(), readAt: null };
+        s.chats.push(msg);
+        pruneChats(s);
+        await save(s);
+        return res.status(200).json({ ok: true, message: { ...msg },
+          messages: chatThreadMsgs(s, me.id, peer.id), state: publicState(s, me) });
+      }
+      case 'chatThread': {
+        if (needMember()) return;
+        const peer = s.members.find(m => m.id === clean(b.with, 60));
+        if (!peer || peer.id === me.id)
+          return res.status(400).json({ error: 'Please choose a student to chat with.' });
+        let changed = false;
+        const nowIso = new Date().toISOString();
+        for (const m of (s.chats || []))
+          if (m.from === peer.id && m.to === me.id && !m.readAt) { m.readAt = nowIso; changed = true; }
+        if (changed) await save(s);
+        return res.status(200).json({ ok: true, messages: chatThreadMsgs(s, me.id, peer.id),
+          chat: chatSummary(s, me) });
       }
       case 'profileUpdateRequest': {
         // Member asks to change profile data. Nothing changes yet: the
@@ -952,6 +1086,7 @@ export default async function handler(req, res) {
         if (goneMember) logAdmin('Member removed: ' + goneMember.name);
         s.profileRequests = (s.profileRequests || []).filter(r => r.memberId !== b.id);
         s.sessions = (s.sessions || []).filter(x => x.memberId !== b.id);
+        s.chats = (s.chats || []).filter(m => m.from !== b.id && m.to !== b.id);
         break;
       }
       case 'memberPinReset': {
@@ -1001,6 +1136,7 @@ export default async function handler(req, res) {
           const clientId = clean(b.clientId, 60);
           if (!clientId || !s.notices.some(n => n.id === clientId)) {
             const notice = { id: clientId || uid(), title, message, by, postedBy: by,
+              pinned: !!b.pinned, pinnedAt: b.pinned ? new Date().toISOString() : null,
               createdAt: logAdmin('Notice posted: ' + title) };
             if (image) notice.image = image;
             if (pdfDecoded) notice.pdf = await storeNoticePdf(notice.id, pdfDecoded);
@@ -1021,6 +1157,15 @@ export default async function handler(req, res) {
         // The client already has the image it just uploaded; do not echo it back
         // in the response (halves the transfer on slow mobile networks).
         if (image) stripEchoImageId = b.action === 'noticeAdd' ? clean(b.clientId, 60) : b.id;
+        break;
+      }
+      case 'noticePin': {
+        if (needAdmin()) return;
+        const n = s.notices.find(x => x.id === b.id);
+        if (!n) return res.status(400).json({ error: 'Notice not found.' });
+        n.pinned = !!b.pinned;
+        n.pinnedAt = n.pinned ? new Date().toISOString() : null;
+        logAdmin((n.pinned ? 'Notice pinned: ' : 'Notice unpinned: ') + n.title);
         break;
       }
       case 'noticeDelete': {
@@ -1208,8 +1353,8 @@ export default async function handler(req, res) {
         if (needAdmin()) return;
         if (!adminPinOk(s, b.oldPin))
           return res.status(403).json({ error: 'Old Admin PIN is incorrect.' });
-        if (!process.env.RESEND_API_KEY)
-          return res.status(503).json({ error: 'Email code is not set up yet. Please add the email service key (RESEND_API_KEY) in Vercel settings, then try again. Your PIN has not changed.' });
+        if (!emailProvider())
+          return res.status(503).json({ error: 'Email code is not set up yet. Please add the email service key in Vercel settings, then try again. Your PIN has not changed.' });
         const nowMs = Date.now();
         const prev = s.pinChange || {};
         if (prev.lastSentAt && nowMs - prev.lastSentAt < 60 * 1000)
@@ -1221,17 +1366,8 @@ export default async function handler(req, res) {
         s.pinChange = { codeHash: hashPin(code, salt), salt, expiresAt: nowMs + 10 * 60 * 1000,
           attempts: 0, lastSentAt: nowMs, day: new Date().toISOString().slice(0, 10),
           count: prev.day === new Date().toISOString().slice(0, 10) ? (prev.count || 0) + 1 : 1 };
-        const mailRes = await fetch('https://api.resend.com/emails', {
-          method: 'POST',
-          headers: { Authorization: 'Bearer ' + process.env.RESEND_API_KEY, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            from: process.env.EMAIL_FROM || 'GYM CELL <onboarding@resend.dev>',
-            to: ['heydiliphengre@gmail.com'],
-            subject: 'GYM CELL Admin PIN change code',
-            text: 'Your GYM CELL Admin PIN change code is ' + code + '. It is valid for 10 minutes. If you did not ask for this, ignore this email.'
-          })
-        }).catch(() => null);
-        if (!mailRes || !mailRes.ok) {
+        const mailOk = await sendPinCodeEmail(code);
+        if (!mailOk) {
           s.pinChange = { ...prev, lastSentAt: nowMs };
           await save(s);
           return res.status(502).json({ error: 'The code email could not be sent. Please check the email service setup and try again. Your PIN has not changed.' });

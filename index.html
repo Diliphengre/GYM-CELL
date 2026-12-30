@@ -38,7 +38,7 @@
 <script>(function(){var sp=document.getElementById('splash');if(!sp)return;var done=false;function hide(){if(done)return;done=true;sp.classList.add('gone');setTimeout(function(){if(sp.parentNode)sp.parentNode.removeChild(sp)},420)}sp.addEventListener('click',hide);setTimeout(hide,2050)})();</script>
 <header>
 <button class="top-action left" id="topGallery" onclick="openTopSection('gallery')" aria-label="Open Gallery"><span class="ta-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="3.5"/><circle cx="12" cy="13.5" r="3.6"/><path d="M8.6 7l1.3-2.6h4.2L15.4 7"/></svg></span><span>Gallery</span><span class="ta-badge" id="galleryBadge" style="display:none"></span></button>
-<button class="top-action right" id="topChat" onclick="openTopSection('chat')" aria-label="Open Chat"><span>Chat</span><span class="ta-badge">SOON</span><span class="ta-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.8a8.2 8.2 0 0 1-8.2 8.2c-1.5 0-3-.4-4.2-1.1L3.5 20l1.2-4.4A8.2 8.2 0 1 1 21 11.8z"/><path d="M8.2 11.8h.01M12 11.8h.01M15.8 11.8h.01" stroke-width="2.8"/></svg></span></button>
+<button class="top-action right" id="topChat" onclick="openTopSection('chat')" aria-label="Open Chat"><span>Chat</span><span class="ta-badge" id="chatBadge" style="display:none"></span><span class="ta-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.8a8.2 8.2 0 0 1-8.2 8.2c-1.5 0-3-.4-4.2-1.1L3.5 20l1.2-4.4A8.2 8.2 0 1 1 21 11.8z"/><path d="M8.2 11.8h.01M12 11.8h.01M15.8 11.8h.01" stroke-width="2.8"/></svg></span></button>
 <img src="college-logo.jpg" alt="Government Medical College Barmer logo">
 <h1 aria-label="GYM CELL"><span class="hl" aria-hidden="true">G</span><span class="hl" aria-hidden="true">Y</span><span class="hl" aria-hidden="true">M</span><span class="hl" aria-hidden="true">&nbsp;</span><span class="hl" aria-hidden="true">C</span><span class="hl" aria-hidden="true">E</span><span class="hl" aria-hidden="true">L</span><span class="lift-letter" aria-hidden="true"><svg viewBox="0 0 320 124" aria-hidden="true"><rect x="14" y="57" width="292" height="12" rx="6" fill="#c9d1d9"/><rect x="34" y="14" width="22" height="96" rx="8" fill="#e11d2e"/><rect x="60" y="28" width="17" height="68" rx="7" fill="#e0a52e"/><rect x="264" y="14" width="22" height="96" rx="8" fill="#e11d2e"/><rect x="243" y="28" width="17" height="68" rx="7" fill="#e0a52e"/></svg>L</span></h1><p>GOVERNMENT MEDICAL COLLEGE, BARMER</p><p class="tagline">TRAIN STRONG &bull; STAY CONSISTENT</p></header>
 <main>
@@ -78,9 +78,9 @@
 <h3 style="margin-top:24px">Gym pics</h3>
 <div id="galleryFeed"></div></section>
 
-<section id="chat"><div class="lock-page"><div class="lock-ic">🔒</div><h3>Members Only</h3><p>Members only. Please join and login to chat.</p><button class="btn" onclick="goJoinLogin()">Join / Login</button></div><div class="sec-head"><button class="back-btn" onclick="goBack()" aria-label="Back">←</button><h2>💬 Chat</h2><span class="ta-badge" style="font-size:10px;font-weight:900;letter-spacing:.8px;padding:3px 9px;border-radius:999px;background:linear-gradient(150deg,#ffd97a,#e0a52e);color:#4a3200">COMING SOON</span></div>
+<section id="chat"><div class="lock-page"><div class="lock-ic">🔒</div><h3>Members Only</h3><p>Members only. Please join and login to chat.</p><button class="btn" onclick="goJoinLogin()">Join / Login</button></div><div class="sec-head"><button class="back-btn" onclick="goBack()" aria-label="Back">←</button><h2>💬 Chat</h2></div>
 <div id="chatListWrap">
-<p class="muted">Pick a student — soon you will be able to chat with them directly (1-to-1) and share workout ideas ❤️</p>
+<p class="muted">Pick a student and chat with them directly (1-to-1). Share workout ideas ❤️</p>
 <input id="chatSearch" class="chat-search" placeholder="🔍 Search student name…" oninput="renderChatList()">
 <div id="chatList"></div>
 </div>
@@ -208,4 +208,4 @@
 <button class="who-opt" onclick="chooseAdminWho('Dr. Yog Prakash Bairwa')"><img src="yog.jpg" alt="Dr. Yog Prakash Bairwa"><span><span class="wo-name">Dr. Yog Prakash Bairwa</span><div class="wo-role">Assistant Professor &amp; Sports Incharge, GMC, Barmer</div></span></button>
 </div></div>
 <div id="imgOverlay" onclick="closeNoticeImage()" role="dialog" aria-label="Notice image, tap to close"><img id="imgOverlayImg" alt="Notice image"></div>
-<script src="admin.js"></script><script src="app.js"></script></body></html>
+<script src="admin.js"></script><script src="app.js"></script><script src="chat.js"></script></body></html>

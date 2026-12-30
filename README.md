@@ -57,8 +57,12 @@ Both apps open the live GYM CELL web app full-screen, so every update appears au
 - Repair expenses and their total are visible only in the Admin Panel, never public.
 - The Equipment list shows every machine's quantity and condition — Good, Needs Repair, or Out of Order.
 
+## Chat
+- Approved members can chat **1-to-1** with each other from the Chat button at the top — share workout ideas, with unread badges and read ticks.
+- Chat is private between the two members. Abusive words bring a warning first, then a chat block.
+
 ## Notices, Gallery, and Feedback
-- In the Important Notices tab, the admin can post notices, including with photos.
+- In the Important Notices tab, the admin can post notices with photos and PDFs, and **pin** an important notice on top.
 - Members can post photos in the Gallery; they disappear automatically after 24 hours, and the admin can remove any photo from the Admin Panel.
 - The Feedback tab has the WhatsApp Group section.
 

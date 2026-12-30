@@ -231,7 +231,7 @@ async function addNotice(){
  postingNotice=true;show('Posting notice… please wait.');
  try{
   const clientId='n'+Date.now().toString(36)+Math.random().toString(36).slice(2,10);
-  await adminAct({action:'noticeAdd',clientId,title,message,by:$('nBy').value,image:pendingNoticeImage,...(pendingNoticePdf?{pdf:{name:pendingNoticePdf.name,data:pendingNoticePdf.data}}:{})},'✅ Notice posted.');pendingNoticePdf=null;
+  await adminAct({action:'noticeAdd',clientId,title,message,by:$('nBy').value,pinned:!!($('nPinned')&&$('nPinned').checked),image:pendingNoticeImage,...(pendingNoticePdf?{pdf:{name:pendingNoticePdf.name,data:pendingNoticePdf.data}}:{})},'✅ Notice posted.');pendingNoticePdf=null;
  }finally{postingNotice=false}
 }
 async function changeNoticeImage(id,input){
@@ -244,6 +244,7 @@ async function changeNoticeImage(id,input){
 }
 function removeNoticeImage(id){const n=S.notices.find(x=>x.id===id);if(!n)return;
  if(confirm('Remove the image from this notice?'))adminAct({action:'noticeEdit',id,title:n.title,message:n.message,by:n.by,image:''},'Notice image removed.')}
+const pinNotice=(id,pinned)=>adminAct({action:'noticePin',id,pinned},pinned?'📌 Notice pinned on top.':'Notice unpinned.');
 const delNotice=id=>{if(confirm('Delete this notice?'))adminAct({action:'noticeDelete',id},'Notice deleted.')};
 function editNotice(id){const n=S.notices.find(x=>x.id===id);const title=prompt('Notice title',n.title);if(title===null)return;const message=prompt('Notice message',n.message);if(message===null)return;adminAct({action:'noticeEdit',id,title,message,by:n.by},'✅ Notice updated.')}
 
