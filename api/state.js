@@ -2,7 +2,7 @@ import { get, put } from '@vercel/blob';
 import crypto from 'node:crypto';
 
 const PATH = 'gym-cell/state.json';
-const GYM = { lat: 25.8279574, lng: 71.4003976, radius: 100 };
+const GYM = { lat: 25.8279574, lng: 71.4003976, radius: 50 };
 
 // Default weekly workout plan (admin can edit each day from the Admin tab;
 // edits are stored in state.workout and merged over these defaults).

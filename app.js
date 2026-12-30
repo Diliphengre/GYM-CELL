@@ -265,8 +265,8 @@ function render(){
  $('waBox').innerHTML=S.settings.whatsappLink?`<a class="btn green" style="display:block;text-align:center;text-decoration:none" href="${esc(S.settings.whatsappLink)}" target="_blank" rel="noopener">Join WhatsApp Group</a>`:'<p class="muted">WhatsApp group link coming soon.</p>';
  drawFancyAppQr();
  const sel=S.members.find(m=>m.id===selected);
- if(sel){const o=openVisit(sel.id);$('markHint').textContent=(o?'You are IN. Tap the button to mark OUT, ':'Tap the button to mark IN, ')+sel.name+'. Location must be within 100 m of the gym.'}
- else $('markHint').textContent='Members only — join and login first, then mark your attendance at the gym (within 100 m).';
+ if(sel){const o=openVisit(sel.id);$('markHint').textContent=(o?'You are IN. Tap the button to mark OUT, ':'Tap the button to mark IN, ')+sel.name+'. Location must be within 50 m of the gym.'}
+ else $('markHint').textContent='Members only — join and login first, then mark your attendance at the gym (within 50 m).';
  renderWorkout();renderGallery();renderChatList();renderRecords();renderMaintenance();renderEquipment();
  checkReminder();
 }

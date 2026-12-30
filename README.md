@@ -38,7 +38,7 @@ Both apps open the live GYM CELL web app full-screen, so every update appears au
 
 ## Attendance
 - There is a big highlighted **Mark Attendance** button.
-- Attendance works only within **100 metres of the gym** — the location check happens on the server, so attendance cannot be marked from home.
+- Attendance works only within **50 metres of the gym** — the location check happens on the server, so attendance cannot be marked from home.
 - Both In and Out options are there, and the time is recorded automatically.
 - If someone stays In for more than 3 hours, an Out reminder appears.
 - Every member has their own QR code, and there is a big QR poster for the gym — scanning it opens the app directly.
