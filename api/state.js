@@ -442,7 +442,7 @@ function adminStatePayload(s) {
       .map(({ image, ...c }) => ({ ...c, hasImage: !!image })),
     profileRequests: (s.profileRequests || []).filter(r => r.status === 'pending'),
     feedbacks: [...(s.feedbacks || [])].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 100),
-    members: s.members.map(({ pinHash, pinSalt, deviceHash, profilePic, email, ...m }) => ({ ...m, hasPin: !!pinHash, hasPic: !!profilePic,
+    members: s.members.map(({ pinHash, pinSalt, deviceHash, profilePic, email, chatPrePrivWrapped, chatPrePub, ...m }) => ({ ...m, hasPin: !!pinHash, hasPic: !!profilePic,
       chatWarnings: m.chatWarnings || 0, chatBlocked: !!m.chatBlocked })),
     adminCreds: (s.adminCreds || []).map(c => ({ id: c.id, label: c.label, createdAt: c.createdAt })),
     maintenance: (s.maintenance || []).map(({ image, ...m }) => ({ ...m, hasImage: !!image })),
@@ -477,6 +477,36 @@ function counts(s) {
 // Private between two members: admin never sees messages (only the
 // blocked/warned list). Each pair keeps its last 200 messages.
 const chatPair = (a, b) => [a, b].sort().join('|');
+// Sealed pre-key (Dilip, 2026-12-30: "Jo kabhi chat me gya hi nhi to
+// ise kese msg kr skte hai?") — jis member ki chat key abhi bani hi
+// nahi, uske liye server ek pre-key banata hai. Message usi public
+// key se band hokar server par rehta hai; private key server par
+// env secret se band (wrapped) rehti hai, Admin Panel mein kabhi
+// nahi dikhti. Member app kholte hi private key uske phone ko mil
+// jati hai aur server se delete ho jati hai — uske baad pure E2E.
+function chatWrapKey() {
+  const secret = process.env.VAPID_PRIVATE_KEY || process.env.ADMIN_PIN || '';
+  if (!secret) return null;
+  return crypto.createHash('sha256').update('gymcell-chat-prekey:' + secret).digest();
+}
+function wrapChatPriv(privJwk) {
+  const key = chatWrapKey(); if (!key) return null;
+  const iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const data = Buffer.concat([c.update(JSON.stringify(privJwk), 'utf8'), c.final()]);
+  return { iv: iv.toString('base64url'), tag: c.getAuthTag().toString('base64url'), data: data.toString('base64url') };
+}
+function unwrapChatPriv(w) {
+  const key = chatWrapKey(); if (!key || !w) return null;
+  try {
+    const d = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(w.iv, 'base64url'));
+    d.setAuthTag(Buffer.from(w.tag, 'base64url'));
+    return JSON.parse(Buffer.concat([d.update(Buffer.from(w.data, 'base64url')), d.final()]).toString('utf8'));
+  } catch { return null; }
+}
+const validPubJwk = k => k && k.kty === 'EC' && k.crv === 'P-256' &&
+  /^[A-Za-z0-9_-]{20,80}$/.test(String(k.x || '')) && /^[A-Za-z0-9_-]{20,80}$/.test(String(k.y || ''));
+
 function chatSummary(s, me) {
   const peers = {}; let unread = 0;
   const reqs = s.chatRequests || [];
@@ -490,7 +520,7 @@ function chatSummary(s, me) {
     if (m.from !== me.id && m.to !== me.id) continue;
     const peer = m.from === me.id ? m.to : m.from;
     const e = peers[peer] || (peers[peer] = { unread: 0, lastText: '', lastAt: '', lastFrom: '', lastDeliveredAt: null, lastReadAt: null, lastKind: '', lastEnc: '', lastIv: '' });
-    if (!e.lastAt || m.at > e.lastAt) { e.lastText = m.text || ''; e.lastAt = m.at; e.lastFrom = m.from; e.lastDeliveredAt = m.deliveredAt || null; e.lastReadAt = m.readAt || null; e.lastKind = m.kind || 'text'; e.lastEnc = m.kind === 'photo' ? '' : (m.enc || ''); e.lastIv = m.kind === 'photo' ? '' : (m.iv || ''); }
+    if (!e.lastAt || m.at > e.lastAt) { e.lastText = m.text || ''; e.lastAt = m.at; e.lastFrom = m.from; e.lastDeliveredAt = m.deliveredAt || null; e.lastReadAt = m.readAt || null; e.lastKind = m.kind || 'text'; e.lastEnc = m.kind === 'photo' ? '' : (m.enc || ''); e.lastIv = m.kind === 'photo' ? '' : (m.iv || ''); e.lastEph = m.eph || null; e.lastWk = m.wk || ''; e.lastWkIv = m.wkIv || ''; e.lastWkSelf = m.wkSelf || ''; e.lastWkSelfIv = m.wkSelfIv || ''; }
     if (m.to === me.id && !m.readAt && !pendingIn.has(m.from)) { e.unread++; unread++; }
   }
   return { unread, peers, requests, sentRequests, accepted };
@@ -498,7 +528,7 @@ function chatSummary(s, me) {
 function chatThreadMsgs(s, meId, peerId) {
   return (s.chats || []).filter(m => chatPair(m.from, m.to) === chatPair(meId, peerId))
     .sort((a, b) => a.at < b.at ? -1 : 1).slice(-200)
-    .map(m => ({ id: m.id, from: m.from, to: m.to, kind: m.kind || 'text', text: m.text || '', enc: m.enc || '', iv: m.iv || '', at: m.at, deliveredAt: m.deliveredAt || m.readAt || null, readAt: m.readAt || null }));
+    .map(m => ({ id: m.id, from: m.from, to: m.to, kind: m.kind || 'text', text: m.text || '', enc: m.enc || '', iv: m.iv || '', eph: m.eph || null, wk: m.wk || '', wkIv: m.wkIv || '', wkSelf: m.wkSelf || '', wkSelfIv: m.wkSelfIv || '', at: m.at, deliveredAt: m.deliveredAt || m.readAt || null, readAt: m.readAt || null }));
 }
 // Delivered (Dilip, 2026-12-30: single tick Sent, double tick
 // Delivered, green double tick Seen): a message counts as delivered
@@ -1126,6 +1156,41 @@ export default async function handler(req, res) {
         logAdmin('Biometric device removed');
         break;
       }
+
+      case 'chatPreKey': {
+        // Dusre member ki key na ho to sealed pre-key do, taaki
+        // message band hokar server par rakha ja sake aur error na aaye.
+        if (needMember()) return;
+        const peer = s.members.find(m => m.id === clean(b.to, 60));
+        if (!peer || peer.id === me.id)
+          return res.status(400).json({ error: 'Please choose a member to chat with.' });
+        if (peer.chatPubKey) return res.status(200).json({ ok: true, pubKey: peer.chatPubKey, sealed: false });
+        if (peer.chatPrePub && peer.chatPrePrivWrapped)
+          return res.status(200).json({ ok: true, pubKey: peer.chatPrePub, sealed: true });
+        const pair = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
+        const pub = pair.publicKey.export({ format: 'jwk' });
+        const priv = pair.privateKey.export({ format: 'jwk' });
+        const wrapped = wrapChatPriv({ kty: 'EC', crv: 'P-256', x: priv.x, y: priv.y, d: priv.d });
+        if (!wrapped) return res.status(503).json({ error: 'Chat is getting ready. Please try again in a moment.' });
+        peer.chatPrePub = { kty: 'EC', crv: 'P-256', x: pub.x, y: pub.y };
+        peer.chatPrePrivWrapped = wrapped;
+        await save(s);
+        return res.status(200).json({ ok: true, pubKey: peer.chatPrePub, sealed: true });
+      }
+      case 'chatKeyClaim': {
+        // Member app khole to sealed pre-key ki private key uske
+        // phone ko de do aur server se delete kar do.
+        if (needMember()) return;
+        if (!me.chatPrePrivWrapped || !me.chatPrePub)
+          return res.status(200).json({ ok: true, none: true });
+        const priv = unwrapChatPriv(me.chatPrePrivWrapped);
+        const pub = me.chatPrePub;
+        delete me.chatPrePrivWrapped; delete me.chatPrePub;
+        if (!me.chatPubKey && priv) { me.chatPubKey = pub; me.chatKeyAt = new Date().toISOString(); }
+        await save(s);
+        if (!priv) return res.status(200).json({ ok: true, none: true });
+        return res.status(200).json({ ok: true, priv, pub });
+      }
       case 'chatKeySet': {
         if (needMember()) return;
         const k = b.pubKey || {};
@@ -1269,6 +1334,12 @@ export default async function handler(req, res) {
         }
         if (!Array.isArray(s.chats)) s.chats = [];
         const msg = { id: uid(), from: me.id, to: peer.id, kind, enc, iv, at: new Date().toISOString(), deliveredAt: null, readAt: null };
+        if (b.eph && validPubJwk(b.eph) && /^[A-Za-z0-9+/=]+$/.test(String(b.wk || '')) && String(b.wk).length < 300) {
+          msg.eph = { kty: 'EC', crv: 'P-256', x: String(b.eph.x), y: String(b.eph.y) };
+          msg.wk = String(b.wk); msg.wkIv = clean(b.wkIv, 40);
+          msg.wkSelf = /^[A-Za-z0-9+/=]+$/.test(String(b.wkSelf || '')) ? String(b.wkSelf).slice(0, 300) : '';
+          msg.wkSelfIv = clean(b.wkSelfIv, 40);
+        }
         s.chats.push(msg);
         pruneChats(s);
         await save(s);

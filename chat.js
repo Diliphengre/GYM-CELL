@@ -142,7 +142,7 @@ async function sendChatMsg(){
  chatSending=true;
  try{
   const enc=await encryptForPeer(chatThreadId,{text});
-  const d=await api({action:'chatSend',to:chatThreadId,kind:'text',enc:enc.enc,iv:enc.iv});
+  const d=await api({action:'chatSend',to:chatThreadId,kind:'text',enc:enc.enc,iv:enc.iv,eph:enc.eph,wk:enc.wk,wkIv:enc.wkIv,wkSelf:enc.wkSelf,wkSelfIv:enc.wkSelfIv});
   if(d.state)S=d.state;
   if(d.blocked){show(d.message,false);openChatThread(chatThreadId)}
   else{
@@ -186,7 +186,7 @@ async function sendChatPhoto(){
  chatSending=true;
  try{
   const enc=await encryptForPeer(chatThreadId,{text:caption.trim(),image:chatPendingPhoto});
-  const d=await api({action:'chatSend',to:chatThreadId,kind:'photo',enc:enc.enc,iv:enc.iv});
+  const d=await api({action:'chatSend',to:chatThreadId,kind:'photo',enc:enc.enc,iv:enc.iv,eph:enc.eph,wk:enc.wk,wkIv:enc.wkIv,wkSelf:enc.wkSelf,wkSelfIv:enc.wkSelfIv});
   if(d.state)S=d.state;
   cancelChatPhoto();
   if(d.messages){chatMsgs=d.messages;await decryptChatMsgs(chatThreadId,chatMsgs)}
@@ -254,6 +254,24 @@ async function ensureChatKey(){
   const storeKey='gymcell-chat-key-'+S.me.id;
   let saved=null;
   try{saved=JSON.parse(localStorage.getItem(storeKey)||'null')}catch(e){}
+  // Sealed pre-key claim (Dilip, 2026-12-30): kisi ne key banne se
+  // pehle message bheja ho to uski private key server se le lo,
+  // server se delete ho jati hai. App khulte/login par hi ho jata
+  // hai, chat mein jaana zaroori nahi.
+  try{
+   const claim=await api({action:'chatKeyClaim'});
+   if(claim&&claim.priv&&claim.pub){
+    if(saved&&saved.priv&&saved.pub&&(saved.pub.x!==claim.pub.x||saved.pub.y!==claim.pub.y)){
+     const exKey='gymcell-chat-extra-'+S.me.id;let extras=[];
+     try{extras=JSON.parse(localStorage.getItem(exKey)||'[]')}catch(e){}
+     if(!extras.some(x=>x.pub&&x.pub.x===claim.pub.x))extras.push({priv:claim.priv,pub:claim.pub});
+     try{localStorage.setItem(exKey,JSON.stringify(extras.slice(-5)))}catch(e){}
+    }else if(!saved){
+     saved={priv:claim.priv,pub:claim.pub};
+     try{localStorage.setItem(storeKey,JSON.stringify(saved))}catch(e){}
+    }
+   }
+  }catch(e){}
   if(saved&&saved.priv&&saved.pub){
    chatKeyPair={priv:await crypto.subtle.importKey('jwk',saved.priv,{name:'ECDH',namedCurve:'P-256'},true,['deriveKey']),
     pubJwk:saved.pub};
@@ -276,7 +294,7 @@ async function ensureChatKey(){
 }
 async function chatSharedKey(peerId){
  const peer=S.members.find(m=>m.id===peerId);
- if(!peer||!peer.chatPubKey)throw new Error('This member has not opened the updated app yet, so encrypted chat is not ready. Please ask them to open GYM CELL once.');
+ if(!peer||!peer.chatPubKey)throw new Error('Chat is getting ready. Please try again in a moment.');
  const fp=peerId+':'+peer.chatPubKey.x;
  if(chatSharedCache[fp])return chatSharedCache[fp];
  const mine=await ensureChatKey();
@@ -287,17 +305,71 @@ async function chatSharedKey(peerId){
  chatSharedCache[fp]=key;
  return key;
 }
+async function deriveAes(priv,pubJwk){
+ const pub=await crypto.subtle.importKey('jwk',pubJwk,{name:'ECDH',namedCurve:'P-256'},false,[]);
+ return crypto.subtle.deriveKey({name:'ECDH',public:pub},priv,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
 async function encryptForPeer(peerId,payload){
- const key=await chatSharedKey(peerId);
+ const peer=S.members.find(m=>m.id===peerId);
+ if(peer&&peer.chatPubKey){
+  const key=await chatSharedKey(peerId);
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(payload)));
+  return {enc:b64FromBuf(ct),iv:b64FromBuf(iv.buffer)};
+ }
+ // Dusre member ki key abhi bani hi nahi (kabhi chat/app nahi khola):
+ // server se sealed pre-key lo, message band karke server par rakho.
+ // Wo app kholega to key uske phone ko mil jayegi aur message khul
+ // jayega. Bhejne wale ko Sent dikhega, error nahi (Dilip, 2026-12-30).
+ const mine=await ensureChatKey();
+ if(!mine)throw new Error('Encrypted chat is not supported in this browser. Please open GYM CELL in Safari or Chrome.');
+ const pre=await api({action:'chatPreKey',to:peerId});
+ if(!pre||!pre.pubKey)throw new Error('Chat is getting ready. Please try again in a moment.');
+ if(!pre.sealed&&peer){peer.chatPubKey=pre.pubKey;return encryptForPeer(peerId,payload)}
+ const rawKey=crypto.getRandomValues(new Uint8Array(32));
+ const aes=await crypto.subtle.importKey('raw',rawKey,{name:'AES-GCM'},false,['encrypt']);
  const iv=crypto.getRandomValues(new Uint8Array(12));
- const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(payload)));
- return {enc:b64FromBuf(ct),iv:b64FromBuf(iv.buffer)};
+ const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},aes,new TextEncoder().encode(JSON.stringify(payload)));
+ const ephPair=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveKey']);
+ const ephPub=await crypto.subtle.exportKey('jwk',ephPair.publicKey);
+ const wrapWith=async aesKey=>{
+  const wiv=crypto.getRandomValues(new Uint8Array(12));
+  const wk=await crypto.subtle.encrypt({name:'AES-GCM',iv:wiv},aesKey,rawKey);
+  return {wk:b64FromBuf(wk),wkIv:b64FromBuf(wiv.buffer)};
+ };
+ const forPeer=await wrapWith(await deriveAes(ephPair.privateKey,pre.pubKey));
+ const forSelf=await wrapWith(await deriveAes(mine.priv,mine.pubJwk));
+ return {enc:b64FromBuf(ct),iv:b64FromBuf(iv.buffer),
+  eph:{kty:'EC',crv:'P-256',x:ephPub.x,y:ephPub.y},
+  wk:forPeer.wk,wkIv:forPeer.wkIv,wkSelf:forSelf.wk,wkSelfIv:forSelf.wkIv};
+}
+async function decryptSealed(m){
+ const mine=await ensureChatKey();if(!mine)return null;
+ const privs=[mine];
+ try{
+  const extras=JSON.parse(localStorage.getItem('gymcell-chat-extra-'+S.me.id)||'[]');
+  for(const x of extras)privs.push({priv:await crypto.subtle.importKey('jwk',x.priv,{name:'ECDH',namedCurve:'P-256'},true,['deriveKey']),pubJwk:x.pub});
+ }catch(e){}
+ const tries=[];
+ for(const p of privs)if(m.eph&&m.wk)tries.push([p.priv,m.eph,m.wk,m.wkIv]);
+ if(m.wkSelf)tries.push([mine.priv,mine.pubJwk,m.wkSelf,m.wkSelfIv]);
+ for(const [priv,pub,wk,wkIv] of tries){
+  try{
+   const wrapKey=await deriveAes(priv,pub);
+   const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(bufFromB64(wkIv))},wrapKey,bufFromB64(wk));
+   const aes=await crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},false,['decrypt']);
+   const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(bufFromB64(m.iv))},aes,bufFromB64(m.enc));
+   return JSON.parse(new TextDecoder().decode(pt));
+  }catch(e){}
+ }
+ return null;
 }
 async function decryptChatMsgs(peerId,msgs){
  for(const m of msgs){
   if(chatDecCache[m.id])continue;
   if(!m.enc){chatDecCache[m.id]={text:m.text||''};continue}
   try{
+   if(m.eph){const d=await decryptSealed(m);if(d){chatDecCache[m.id]=d;continue}}
    const key=await chatSharedKey(peerId);
    const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(bufFromB64(m.iv))},key,bufFromB64(m.enc));
    chatDecCache[m.id]=JSON.parse(new TextDecoder().decode(pt));
@@ -309,7 +381,7 @@ function chatPreviewText(peerId,info){
  if(!info.lastEnc)return '';
  const ck=peerId+':'+info.lastAt;
  if(chatPreviewCache[ck])return chatPreviewCache[ck];
- decryptChatMsgs(peerId,[{id:'preview-'+ck,enc:info.lastEnc,iv:info.lastIv}]).then(()=>{
+ decryptChatMsgs(peerId,[{id:'preview-'+ck,enc:info.lastEnc,iv:info.lastIv,eph:info.lastEph,wk:info.lastWk,wkIv:info.lastWkIv,wkSelf:info.lastWkSelf,wkSelfIv:info.lastWkSelfIv}]).then(()=>{
   const d=chatDecCache['preview-'+ck];
   if(d&&d.text){chatPreviewCache[ck]=d.text;renderChatList()}
  }).catch(()=>{});

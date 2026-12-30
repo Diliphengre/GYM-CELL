@@ -719,7 +719,7 @@ async function autoRefresh(){
  if(editMaintId||editEquipId)return;
  const ov=$('imgOverlay');if(ov&&ov.classList.contains('open'))return;
  refreshing=true;
- try{const fresh=await api();if(fresh&&fresh.members){S=fresh;render()}}catch(e){}
+ try{const fresh=await api();if(fresh&&fresh.members){S=fresh;render();if(window.ensureChatKey)ensureChatKey()}}catch(e){}
  refreshing=false;
 }
 renderPinDots();

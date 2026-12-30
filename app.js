@@ -233,7 +233,7 @@ async function doLogin(){
  busyLogin=true;
  try{const d=await api({action:'login',phone,memberPin});
   authToken=d.token;try{localStorage.setItem('gymcell-token',authToken)}catch(e){}
-  S=d.state;selected=S.me?S.me.id:null;$('lPin').value='';render();
+  S=d.state;selected=S.me?S.me.id:null;$('lPin').value='';render();if(window.ensureChatKey)ensureChatKey();
   show('✅ Welcome, '+(S.me?S.me.name:'member')+'! You are logged in.');
  }catch(e){show(e.message,false)}
  busyLogin=false;
