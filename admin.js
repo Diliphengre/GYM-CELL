@@ -292,7 +292,7 @@ function removeNoticeImage(id){const n=S.notices.find(x=>x.id===id);if(!n)return
  if(confirm('Remove the image from this notice?'))adminAct({action:'noticeEdit',id,title:n.title,message:n.message,by:n.by,image:''},'Notice image removed.')}
 const pinNotice=(id,pinned)=>adminAct({action:'noticePin',id,pinned},pinned?'📌 Notice pinned on top.':'Notice unpinned.');
 const delNotice=id=>{if(confirm('Delete this notice?'))adminAct({action:'noticeDelete',id},'Notice deleted.')};
-function editNotice(id){const n=S.notices.find(x=>x.id===id);const title=prompt('Notice title',n.title);if(title===null)return;const message=prompt('Notice message',n.message);if(message===null)return;adminAct({action:'noticeEdit',id,title,message,by:n.by},'✅ Notice updated.')}
+function editNotice(id){const n=S.notices.find(x=>x.id===id);if(!n)return show('Notice not found.',false);const title=prompt('Notice title',n.title);if(title===null)return;if(!title.trim())return show('Notice title cannot be empty.',false);const message=prompt('Notice message',n.message);if(message===null)return;if(!message.trim())return show('Notice message cannot be empty.',false);adminAct({action:'noticeEdit',id,title:title.trim(),message:message.trim(),by:n.by},'✅ Notice updated.')}
 
 // Profile pic: 1:1 crop (drag + pinch/slider zoom, round preview),
 // saved 512x512 (Dilip, 2026-12-30)
@@ -496,7 +496,8 @@ function monthlyData(monthId){
 function downloadMonthlyExcel(){
  if(!adminData)return show('Admin Panel data is not loaded yet.',false);
  const {ym,members,visits,summary}=monthlyData();
- const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const q=v=>{let t=String(v??'');if(/^[=+\-@\t\r]/.test(t))t="'"+t;
+  return '"'+t.replace(/"/g,'""')+'"'};
  const rows=[['GYM CELL - Government Medical College, Barmer'],
   ['Monthly Attendance Record - '+monthLabel(ym)],[],
   ['Summary'],['Name','Batch','Shift','Mobile','Visit days','Entries','Exits']];
@@ -632,8 +633,12 @@ async function downloadApplicationPdf(id){
  pdfWrap(c.detail,86).forEach(l=>{
   if(y<260)newPage();
   ops.push(pdfText(l,48,y,12));y-=18});
- if(c.image){
-  const jpg=await jpegForPdf(c.image);
+ let complaintImage=c.image||'';
+ if(!complaintImage&&c.hasImage){
+  try{const d=await api({action:'complaintImage',id:c.id,pin:pin(),adminToken});complaintImage=d.image||''}catch(e){}
+ }
+ if(complaintImage){
+  const jpg=await jpegForPdf(complaintImage);
   if(jpg){
    const dw=Math.min(300,jpg.w),dh=dw*jpg.h/jpg.w;
    if(y-dh<240)newPage();
@@ -663,6 +668,14 @@ async function downloadApplicationPdf(id){
 // ---------- Monthly Certificate (Dilip, 2026-12-30) ----------
 // Mahine ke sabse regular student (sabse zyada visit days) ka premium
 // A4 landscape PDF certificate; top 3 mein se kisi ka bhi download ho.
+function monthStreak(daysSet){
+ // Longest run of consecutive visit days inside that month (review fix:
+ // certificate must not show today's streak for an old month).
+ const days=[...daysSet].sort();let best=0,run=0,prev='';
+ for(const d of days){const y=new Date(d+'T00:00:00Z');y.setUTCDate(y.getUTCDate()-1);
+  run=(prev&&y.toISOString().slice(0,10)===prev)?run+1:1;best=Math.max(best,run);prev=d}
+ return best;
+}
 function certTopStudents(){
  const {ym,summary}=monthlyData('certMonth');
  return {ym,top:summary.slice(0,3)};
@@ -673,7 +686,7 @@ function renderCertTop(){
  if(!top.length){box.innerHTML='<p class="muted">No attendance in '+esc(monthLabel(ym))+' yet — the top students will appear here.</p>';return}
  const medals=['🥇','🥈','🥉'];
  box.innerHTML=top.map((p,i)=>{
-  const st=((adminData.studentStats||{})[p.m.id]||{}).streak||0;
+  const st=monthStreak(p.days);
   return `<div class="card"><b>${medals[i]} ${esc(p.m.name||'Member')}</b>
   <span class="tag">${p.days.size} visit ${p.days.size===1?'day':'days'}</span>${st?`<span class="tag streak">${st} 🔥</span>`:''}<br>
   ${batchTag(p.m.batch)}<span class="tag">${esc(p.m.shift||'')} shift</span>
@@ -740,7 +753,7 @@ async function downloadCertificate(index){
  const {ym,top}=certTopStudents();
  const p=top[index];
  if(!p)return show('No student found for this certificate.',false);
- const st=((adminData.studentStats||{})[p.m.id]||{}).streak||0;
+ const st=monthStreak(p.days);
  const blob=await makeCertificateBlob({name:p.m.name,batch:p.m.batch,shift:p.m.shift,
   designation:p.m.designation,ym,days:p.days.size,entries:p.entries,streak:st,rank:index+1});
  const safe=pdfClean(p.m.name).replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'')||'student';
@@ -761,9 +774,15 @@ async function complaintPhotoChosen(input){
  }catch(e){pendingComplaintImage='';input.value='';$('cPhotoPreview').innerHTML='';show(e.message,false)}
 }
 function clearComplaintPhoto(){pendingComplaintImage='';const input=$('cPhoto');if(input)input.value='';const p=$('cPhotoPreview');if(p)p.innerHTML=''}
+let busyComplaint=false;
 async function sendComplaint(){
+ if(busyComplaint)return;
  const type=$('cType')?$('cType').value:'complaint';
- const pe=phoneError($('cPhone').value,true);if(pe&&!me())return show(pe,false);
+ if(!me()&&!$('cName').value.trim())return show('Please enter your name.',false);
+ if(!$('cMachine').value.trim())return show(type==='demand'?'Please write what you are demanding.':'Please write the machine / equipment name.',false);
+ if(!$('cDetail').value.trim())return show(type==='demand'?'Please describe your demand.':'Please describe the problem.',false);
+ const pe=phoneError($('cPhone').value,true);if(pe)return show(pe,false);
+ busyComplaint=true;
  try{const d=await api({action:'complaintAdd',type,name:$('cName').value,batch:$('cBatch')?$('cBatch').value:'',
    shift:$('cShift')?$('cShift').value:'',machine:$('cMachine').value,
    detail:$('cDetail').value,phone:phoneDigits($('cPhone').value),image:pendingComplaintImage});
@@ -772,6 +791,7 @@ async function sendComplaint(){
   if(!me()){$('cName').value='';if($('cBatch'))$('cBatch').value='';if($('cShift'))$('cShift').value='';$('cPhone').value=''}
   show(type==='demand'?'✅ Demand sent. It will appear in the list below after the admin approves it.':'✅ Complaint sent. It will appear in the Maintenance list after the admin approves it.');
  }catch(e){show(e.message,false)}
+ busyComplaint=false;
 }
 // Logged-in member ke naam/batch/shift/mobile Complaint & Demand form
 // mein apne aap bhar jate hain (khali field hi bharta hai, typing nahi mit-ti).

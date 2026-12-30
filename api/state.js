@@ -1,6 +1,6 @@
 import { get, put, del } from '@vercel/blob';
 import crypto from 'node:crypto';
-import tls from 'node:tls';
+import { PIN_CODE_TO, emailProvider, sendPinCodeEmail, sendPinForgotEmail, sendTestEmail } from './_email.js';
 
 const PATH = 'gym-cell/state.json';
 const GYM = { lat: 25.8279574, lng: 71.4003976, radius: 50 };
@@ -75,6 +75,13 @@ function prunePhotos(s) {
 }
 async function save(state) {
   const body = JSON.stringify(state);
+  // Daily backup snapshot (review fix 2026-12-30): first write of each
+  // IST day also keeps a copy, so a bad overwrite/reset is recoverable.
+  try {
+    const bk = 'gym-cell/backup-' + dayIST(new Date().toISOString()) + '.json';
+    const existing = await get(bk, { access: 'private', useCache: false }).catch(() => null);
+    if (!existing) await put(bk, body, { access: 'private', allowOverwrite: false, contentType: 'application/json' });
+  } catch { /* backup is best-effort, never block the real save */ }
   try {
     await put(PATH, body, { access: 'private', allowOverwrite: true, contentType: 'application/json', cacheControlMaxAge: 0 });
   } catch {
@@ -402,16 +409,17 @@ function adminStatePayload(s) {
   return {
     ok: true,
     joinRequests: s.joinRequests.filter(r => r.status === 'pending').map(({ pinHash, pinSalt, email, ...r }) => r),
-    complaints: [...(s.complaints || [])].sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) || Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 100),
+    complaints: [...(s.complaints || [])].sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) || Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 100)
+      .map(({ image, ...c }) => ({ ...c, hasImage: !!image })),
     profileRequests: (s.profileRequests || []).filter(r => r.status === 'pending'),
     members: s.members.map(({ pinHash, pinSalt, deviceHash, profilePic, email, ...m }) => ({ ...m, hasPin: !!pinHash, hasPic: !!profilePic,
       chatWarnings: m.chatWarnings || 0, chatBlocked: !!m.chatBlocked })),
     adminCreds: (s.adminCreds || []).map(c => ({ id: c.id, label: c.label, createdAt: c.createdAt })),
-    maintenance: s.maintenance || [],
+    maintenance: (s.maintenance || []).map(({ image, ...m }) => ({ ...m, hasImage: !!image })),
     equipment: s.equipment || [],
     visits: s.visits,
     workout: workoutPlan(s),
-    photos: (s.photos || []).map(({ image, ...ph }) => ph),
+    photos: (s.photos || []).map(({ image, likedBy, ...ph }) => ({ ...ph, likes: (likedBy || []).length || ph.likes || 0 })),
     notifications: (s.notifications || []).slice(0, 50),
     adminLog: (s.adminLog || []).slice(0, 50),
     notifUnread: unreadCount(s),
@@ -423,8 +431,10 @@ function adminStatePayload(s) {
 function counts(s) {
   const today = dayIST(new Date().toISOString());
   const tv = s.visits.filter(v => dayIST(v.inAt) === today);
-  return { totalMembers: s.members.length, inside: s.visits.filter(v => !v.outAt).length,
-    entriesToday: tv.length, exitsToday: tv.filter(v => v.outAt).length };
+  return { totalMembers: s.members.length,
+    inside: s.visits.filter(v => !v.outAt && dayIST(v.inAt) === today).length,
+    entriesToday: tv.length,
+    exitsToday: s.visits.filter(v => v.outAt && dayIST(v.outAt) === today).length };
 }
 
 // --- 1-to-1 chat (live, Dilip 2026-12-30) ---
@@ -462,125 +472,10 @@ function sortedNotices(s) {
     (!!b.pinned - !!a.pinned) ||
     String(b.pinnedAt || b.createdAt || '').localeCompare(String(a.pinnedAt || a.createdAt || '')) ||
     String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
-    .map(n => ({ ...n, by: n.by === 'NOIC Gym Cell' ? 'IC Gym Cell' : n.by, pinned: !!n.pinned }));
+    .map(n => { const { image, pdf, ...rest } = n;
+      return { ...rest, by: n.by === 'NOIC Gym Cell' ? 'IC Gym Cell' : n.by, pinned: !!n.pinned,
+        hasImage: !!image, pdf: pdf ? { name: pdf.name, size: pdf.size } : null }; });
 }
-// --- Email code sending (Admin PIN change) ---
-// Whichever key sir adds in Vercel settings works, no code change:
-// RESEND_API_KEY (Resend), BREVO_API_KEY (Brevo), or Gmail SMTP with
-// GMAIL_USER + GMAIL_APP_PASSWORD. No key = honest error, never a fake
-// "mail sent".
-const PIN_CODE_TO = 'heydiliphengre@gmail.com';
-const resendKey = () => process.env.RESEND_API_KEY || process.env.RESEND_API_KEYS || '';
-function emailProvider() {
-  if (resendKey()) return 'resend';
-  if (process.env.BREVO_API_KEY) return 'brevo';
-  if (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) return 'gmail';
-  return '';
-}
-function sendGmailSmtp(subject, text, to = PIN_CODE_TO) {
-  return new Promise(resolve => {
-    const user = process.env.GMAIL_USER, pass = String(process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, '');
-    const sock = tls.connect(465, 'smtp.gmail.com', { servername: 'smtp.gmail.com' });
-    let buf = '', step = 0, done = false;
-    const finish = ok => { if (!done) { done = true; try { sock.end(); } catch {} resolve(ok); } };
-    sock.setTimeout(15000, () => finish(false));
-    sock.on('error', () => finish(false));
-    const lines = [
-      'EHLO gym-cell-gmc-barmer.vercel.app',
-      'AUTH LOGIN',
-      Buffer.from(user).toString('base64'),
-      Buffer.from(pass).toString('base64'),
-      'MAIL FROM:<' + user + '>',
-      'RCPT TO:<' + to + '>',
-      'DATA',
-      'From: GYM CELL <' + user + '>\r\nTo: <' + to + '>\r\nSubject: ' + subject +
-        '\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n' + text + '\r\n.',
-      'QUIT'
-    ];
-    const expect = [220, 250, 334, 334, 235, 250, 250, 354, 250, 221];
-    sock.on('data', d => {
-      buf += d.toString();
-      let idx;
-      while ((idx = buf.indexOf('\r\n')) >= 0) {
-        const line = buf.slice(0, idx); buf = buf.slice(idx + 2);
-        if (/^\d{3}-/.test(line)) continue; // multiline reply
-        const code = parseInt(line.slice(0, 3), 10);
-        if (code !== expect[step]) return finish(false);
-        if (step >= lines.length) return finish(true);
-        sock.write(lines[step++] + '\r\n');
-      }
-    });
-  });
-}
-// Mail look (Dilip, 2026-12-30): sender name "GYM CELL", app icon big
-// at the top inside the mail. The inbox profile photo/avatar next to
-// the sender name is NOT set by mail code — Gmail shows it from the
-// sender domain (BIMI with own domain + DMARC + verified mark
-// certificate) or the sender account profile; onboarding@resend.dev
-// is Resend's domain, so its avatar cannot be changed from here.
-const EMAIL_ICON = 'https://gym-cell-gmc-barmer.vercel.app/icon-512.png';
-function emailHtml(heading, bodyHtml) {
-  return '<div style="font-family:Arial,Helvetica,sans-serif;background:#14090d;padding:28px 16px">'
-    + '<div style="max-width:480px;margin:0 auto;background:#211016;border:1px solid #7a1020;border-radius:20px;padding:28px 24px;text-align:center;color:#ffffff">'
-    + '<img src="' + EMAIL_ICON + '" width="110" height="110" alt="GYM CELL" style="border-radius:50%;display:block;margin:0 auto 14px">'
-    + '<div style="font-size:26px;font-weight:900;letter-spacing:1px">GYM CELL</div>'
-    + '<div style="font-size:13px;color:#ffd97a;margin:4px 0 18px">Government Medical College, Barmer</div>'
-    + '<div style="font-size:17px;font-weight:700;margin-bottom:12px">' + heading + '</div>'
-    + bodyHtml
-    + '<div style="font-size:12px;color:#c9a7ad;margin-top:22px">TRAIN STRONG \u2022 STAY CONSISTENT</div>'
-    + '</div></div>';
-}
-async function sendEmail(subject, text, html, to = PIN_CODE_TO) {
-  const provider = emailProvider();
-  try {
-    if (provider === 'resend') {
-      const r = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: { Authorization: 'Bearer ' + resendKey(), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from: process.env.EMAIL_FROM || 'GYM CELL <onboarding@resend.dev>', to: [to], subject, text, html })
-      });
-      if (!r.ok) { const t = await r.text().catch(() => ''); console.error('Resend email failed', r.status, t.slice(0, 300)); return { ok: false, status: r.status, detail: t.slice(0, 300) }; }
-      return { ok: true };
-    }
-    if (provider === 'brevo') {
-      const r = await fetch('https://api.brevo.com/v3/smtp/email', {
-        method: 'POST',
-        headers: { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sender: { name: 'GYM CELL', email: process.env.EMAIL_FROM || PIN_CODE_TO }, to: [{ email: to }], subject, textContent: text, htmlContent: html })
-      });
-      if (!r.ok) { const t = await r.text().catch(() => ''); console.error('Brevo email failed', r.status, t.slice(0, 300)); return { ok: false, status: r.status, detail: t.slice(0, 300) }; }
-      return { ok: true };
-    }
-    if (provider === 'gmail') return { ok: await sendGmailSmtp(subject, text, to) };
-  } catch (e) { console.error('Email send error', e && e.message); return { ok: false, detail: String(e && e.message || '') }; }
-  return { ok: false };
-}
-async function sendPinCodeEmail(code) {
-  const subject = 'GYM CELL Admin PIN change code';
-  const text = 'Your GYM CELL Admin PIN change code is ' + code + '. It is valid for 10 minutes. If you did not ask for this, ignore this email.';
-  const html = emailHtml('Admin PIN change code',
-    '<div style="font-size:15px;color:#f3d9dd">Your code is</div>'
-    + '<div style="font-size:38px;font-weight:900;letter-spacing:8px;color:#ffd97a;margin:10px 0">' + code + '</div>'
-    + '<div style="font-size:14px;color:#f3d9dd">Valid for 10 minutes. If you did not ask for this, ignore this email.</div>');
-  return sendEmail(subject, text, html);
-}
-async function sendPinForgotEmail(code) {
-  const subject = 'GYM CELL Admin PIN reset code';
-  const text = 'You asked to reset your GYM CELL Admin PIN because the PIN was forgotten. Your reset code is ' + code + '. It is valid for 10 minutes and can be used only once. If you did not ask for this, ignore this email — your PIN will not change.';
-  const html = emailHtml('Admin PIN reset code',
-    '<div style="font-size:15px;color:#f3d9dd">You asked to reset your Admin PIN.<br>Your code is</div>'
-    + '<div style="font-size:38px;font-weight:900;letter-spacing:8px;color:#ffd97a;margin:10px 0">' + code + '</div>'
-    + '<div style="font-size:14px;color:#f3d9dd">Valid for 10 minutes, one use only.<br>If you did not ask for this, ignore this email — your PIN will not change.</div>');
-  return sendEmail(subject, text, html);
-}
-async function sendTestEmail() {
-  const subject = 'GYM CELL email test';
-  const text = 'This is a test email from the GYM CELL app. Email code for Admin PIN change is working. Your PIN has not changed.';
-  const html = emailHtml('Email is working \u2705',
-    '<div style="font-size:15px;color:#f3d9dd">This is a test email from the GYM CELL app.<br>Email code for Admin PIN change is working.<br>Your PIN has not changed.</div>');
-  return sendEmail(subject, text, html);
-}
-
 const escHtml = v => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 function publicState(s, me = null) {
   const stats = studentStats(s);
@@ -592,7 +487,7 @@ function publicState(s, me = null) {
       me: null, counts: counts(s),
       members: [], visits: [],
       notices: sortedNotices(s), chat: { unread: 0, peers: {} },
-      maintenance: (s.maintenance || []).map(({ cost, phone, reportedBy, image, ...m }) => m),
+      maintenance: (s.maintenance || []).map(({ cost, phone, reportedBy, image, ...m }) => ({ ...m, hasImage: false })),
       equipment: s.equipment || [],
       studentStats: {}, leaderboard: [], streakChampions: [],
       workout: workoutPlan(s), photos: [],
@@ -606,19 +501,22 @@ function publicState(s, me = null) {
       profileRequest: (() => { const mine = (s.profileRequests || []).filter(r => r.memberId === me.id);
         return mine.length ? mine[mine.length - 1] : null; })() },
     counts: counts(s),
-    members: s.members.map(({ phone, email, pinHash, pinSalt, deviceHash, chatWarnings, chatBlocked, profilePic, ...m }) => ({ ...m, hasPic: !!profilePic, picUpdatedAt: profilePic ? profilePic.updatedAt : null })),
+    members: s.members.map(m => ({ id: m.id, name: m.name, batch: m.batch || '', shift: m.shift,
+      designation: m.designation || '', createdAt: m.createdAt || null,
+      hasPic: !!m.profilePic, picUpdatedAt: m.profilePic ? m.profilePic.updatedAt : null })),
     // Always include still-open visits, even if older than the last 500,
     // so an IN member always sees their EXIT button.
     visits: (() => { const recent = s.visits.slice(-500); const ids = new Set(recent.map(v => v.id));
       return [...s.visits.filter(v => !v.outAt && !ids.has(v.id)), ...recent]; })(),
     notices: sortedNotices(s), chat: chatSummary(s, me),
-    maintenance: (s.maintenance || []).map(({ cost, phone, ...m }) => m),
+    maintenance: (s.maintenance || []).map(({ cost, phone, image, ...m }) => ({ ...m, hasImage: !!image })),
     equipment: s.equipment || [],
     studentStats: stats,
     leaderboard: leaderboard(s, stats),
     streakChampions: streakChampions(s, stats),
     workout: workoutPlan(s),
-    photos: (s.photos || []).map(({ image, ...ph }) => ph),
+    photos: (s.photos || []).map(({ image, likedBy, ...ph }) => ({ ...ph,
+      likes: (likedBy || []).length || ph.likes || 0, likedByMe: (likedBy || []).includes(me.id) })),
     settings: s.settings,
     gym: GYM,
     pendingCount: s.joinRequests.filter(r => r.status === 'pending').length,
@@ -645,8 +543,9 @@ function validNoticeImage(v, label = 'Notice image', maxBytes = MAX_NOTICE_IMAGE
   return { image: v };
 }
 // Notice PDF (Dilip, 2026-12-30): stored as its own private Blob file,
-// never inside the state JSON, so notices stay light. Max 4 MB.
-const PDF_MAX = 4 * 1024 * 1024;
+// never inside the state JSON, so notices stay light. Max 3 MB
+// (base64 in the request must stay under the platform limit).
+const PDF_MAX = 3 * 1024 * 1024;
 function decodeNoticePdf(pdf) {
   if (!pdf || typeof pdf !== 'object') return { error: 'Please choose a PDF file.' };
   const name = clean(pdf.name, 120) || 'notice.pdf';
@@ -656,7 +555,7 @@ function decodeNoticePdf(pdf) {
   if (!buf.length || buf.toString('ascii', 0, 4) !== '%PDF')
     return { error: 'This file is not a valid PDF.' };
   if (buf.length > PDF_MAX)
-    return { error: 'PDF is too large. Please choose a PDF smaller than 4 MB.' };
+    return { error: 'PDF is too large. Please choose a PDF smaller than 3 MB.' };
   return { name: name.toLowerCase().endsWith('.pdf') ? name : name + '.pdf', buf };
 }
 async function storeNoticePdf(noticeId, pdf) {
@@ -696,9 +595,34 @@ export default async function handler(req, res) {
         if (!r || r.statusCode !== 200) return res.status(404).json({ error: 'Photo not found.' });
         const buf = Buffer.from(await new Response(r.stream).arrayBuffer());
         res.setHeader('Content-Type', member.profilePic.type || 'image/jpeg');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
         // no-store: photo badalte hi nayi photo dikhe, purani cached nahi.
         res.setHeader('Cache-Control', 'private, no-store');
         return res.status(200).send(buf);
+      }
+      // Notice / maintenance images are served one by one, never inside
+      // the state JSON (review fix: state was 267 KB every 25 s refresh).
+      const sendDataImage = (dataUrl) => {
+        const m = String(dataUrl || '').match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
+        if (!m) return res.status(404).json({ error: 'Photo not found.' });
+        res.setHeader('Content-Type', m[1]);
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Cache-Control', 'private, max-age=86400');
+        return res.status(200).send(Buffer.from(m[2], 'base64'));
+      };
+      const noticeImgId = req.query && req.query.noticeImg;
+      if (noticeImgId) {
+        const notice = (s0.notices || []).find(n => n.id === String(noticeImgId));
+        if (!notice || !notice.image) return res.status(404).json({ error: 'Photo not found.' });
+        return sendDataImage(notice.image);
+      }
+      const maintImgId = req.query && req.query.maintImg;
+      if (maintImgId) {
+        const tokM = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+        if (!authSession(s0, tokM)) return res.status(403).json({ error: 'Members only.' });
+        const entry = (s0.maintenance || []).find(m => m.id === String(maintImgId));
+        if (!entry || !entry.image) return res.status(404).json({ error: 'Photo not found.' });
+        return sendDataImage(entry.image);
       }
       const pdfId = req.query && req.query.pdf;
       if (pdfId) {
@@ -709,6 +633,7 @@ export default async function handler(req, res) {
         if (!r || r.statusCode !== 200) return res.status(404).json({ error: 'PDF not found.' });
         const buf = Buffer.from(await new Response(r.stream).arrayBuffer());
         res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
         res.setHeader('Content-Disposition', 'inline; filename="' + String(notice.pdf.name || 'notice.pdf').replace(/"/g, '') + '"');
         return res.status(200).send(buf);
       }
@@ -720,6 +645,12 @@ export default async function handler(req, res) {
     const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
     const s = await load();
     const admin = () => adminPinOk(s, b.pin) || adminTokenOk(s, b.adminToken);
+    // Admin PIN rate limit on the server (review fix): the PIN pad lock
+    // is only on the phone, direct API guesses must also stop.
+    const clientIp = String(req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || 'unknown').split(',')[0].trim().slice(0, 60);
+    if (!s.adminFails || typeof s.adminFails !== 'object') s.adminFails = {};
+    const adminLockLeft = () => { const f = s.adminFails[clientIp];
+      return f && f.until > Date.now() ? Math.ceil((f.until - Date.now()) / 1000) : 0; };
     const token = b.token || String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
     const authSess = authSession(s, token);
     const me = authSess ? authSess.member : null;
@@ -743,14 +674,44 @@ export default async function handler(req, res) {
       return at;
     };
 
+    // Count wrong Admin PIN guesses before the action runs (awaited, so
+    // parallel guesses cannot slip past the counter as easily).
+    const ADMIN_ACTIONS = new Set(['complaintApprove','complaintReject','complaintImage','adminState',
+      'adminRegOptions','adminRegVerify','adminCredDelete','profileUpdateDecide','chatUnblock',
+      'editMemberPhone','approve','reject','addMember','deleteMember','memberPinReset','noticeAdd',
+      'noticeEdit','noticePin','noticeDelete','maintenanceAdd','maintenanceEdit','maintenanceDelete',
+      'equipmentAdd','equipmentEdit','equipmentDelete','workoutSave','workoutReset','photoDelete',
+      'setWhatsapp','notifMarkRead','pushSubscribe','pushUnsubscribe','pushTest','adminEmailTest',
+      'adminPinChangeRequest','adminPinChangeConfirm','resetData','photoGet']);
+    if (ADMIN_ACTIONS.has(b.action) && b.pin && !adminTokenOk(s, b.adminToken)) {
+      const left = adminLockLeft();
+      if (left) return res.status(429).json({ error: 'Too many wrong PIN tries. Please wait ' + left + ' seconds and try again.' });
+      if (!adminPinOk(s, b.pin)) {
+        const f = s.adminFails[clientIp] || { n: 0, until: 0, level: 0 };
+        f.n = (f.n || 0) + 1;
+        if (f.n >= 5) { f.level = (f.level || 0) + 1; f.n = 0;
+          f.until = Date.now() + Math.min(30, 5 * f.level) * 60 * 1000; }
+        f.at = Date.now(); s.adminFails[clientIp] = f;
+        const keys = Object.keys(s.adminFails);
+        if (keys.length > 200) for (const k of keys.slice(0, keys.length - 200)) delete s.adminFails[k];
+        await save(s);
+        return res.status(403).json({ error: 'Wrong admin PIN.' });
+      }
+      if (s.adminFails[clientIp]) delete s.adminFails[clientIp];
+    }
     switch (b.action) {
       case 'join': {
+        if (s.joinRequests.filter(r => r.status === 'pending').length >= 100)
+          return res.status(400).json({ error: 'Too many join requests are already pending. Please tell the IC Gym Cell directly.' });
         const { p, error } = validPerson(b);
         if (error) return res.status(400).json({ error });
         if (phoneTaken(s, p.phone))
           return res.status(400).json({ error: 'This mobile number is already registered.' });
         if (!validPin(b.memberPin)) return res.status(400).json({ error: 'Create a 4-digit PIN (numbers only). You will use it with your mobile number to login.' });
         s.joinRequests.push({ id: uid(), ...p, ...pinFields(String(b.memberPin)), status: 'pending', createdAt: new Date().toISOString() });
+        const decidedReq = s.joinRequests.filter(r => r.status !== 'pending');
+        if (decidedReq.length > 100) { const drop = new Set(decidedReq.slice(0, decidedReq.length - 100));
+          s.joinRequests = s.joinRequests.filter(r => !drop.has(r)); }
         notify('join', 'New join request', p.name + ' has sent a join request. Open the Admin Panel to approve.');
         break;
       }
@@ -767,9 +728,10 @@ export default async function handler(req, res) {
         if (!member) return res.status(403).json({ error: 'This mobile number is not an approved member yet. Please send a Join request first.' });
         if (!member.pinHash) return res.status(403).json({ error: 'Your PIN is not set yet. Please contact IC Gym Cell to set your PIN.' });
         if (!pinOk(member, String(b.memberPin))) {
-          const f = s.loginFails[ph] || { n: 0, until: 0 };
+          const f = s.loginFails[ph] || { n: 0, until: 0, level: 0 };
           f.n = (f.n || 0) + 1;
-          if (f.n >= 5) { f.n = 0; f.until = Date.now() + 60000; }
+          if (f.n >= 5) { f.level = (f.level || 0) + 1; f.n = 0;
+            f.until = Date.now() + Math.min(30, 5 * f.level) * 60 * 1000; }
           s.loginFails[ph] = f;
           await save(s);
           return res.status(403).json({ error: 'Incorrect PIN. Please try again.' });
@@ -781,6 +743,9 @@ export default async function handler(req, res) {
         s.sessions = s.sessions.filter(x => Date.parse(x.expiresAt) > Date.now());
         s.sessions.push({ tokenHash: crypto.createHash('sha256').update(raw).digest('hex'),
           memberId: member.id, expiresAt: new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString() });
+        const mineSess = s.sessions.filter(x => x.memberId === member.id);
+        if (mineSess.length > 10) { const drop = new Set(mineSess.slice(0, mineSess.length - 10));
+          s.sessions = s.sessions.filter(x => !drop.has(x)); }
         await save(s);
         return res.status(200).json({ ok: true, token: raw, state: publicState(s, member) });
       }
@@ -802,8 +767,16 @@ export default async function handler(req, res) {
         const member = me; // attendance only for yourself
         if (b.memberId && b.memberId !== me.id)
           return res.status(403).json({ error: 'You can mark attendance only for yourself.' });
-        const open = s.visits.find(v => v.memberId === member.id && !v.outAt);
+        let open = s.visits.find(v => v.memberId === member.id && !v.outAt);
         const now = new Date().toISOString();
+        // Forgot OUT yesterday: close that old visit at the end of its
+        // IST day so today's IN is a fresh entry (review fix).
+        if (open && !b.out && dayIST(open.inAt) !== dayIST(now)) {
+          const d0 = new Date(dayIST(open.inAt) + 'T18:29:00.000Z'); // 23:59 IST
+          open.outAt = d0.toISOString(); open.autoOut = true; open = null;
+        }
+        if (b.out && !open)
+          return res.status(400).json({ error: 'You are not IN right now, so EXIT cannot be marked. Mark IN at the gym first.' });
         const lat = Number(b.lat), lng = Number(b.lng);
         const hasLoc = isFinite(lat) && isFinite(lng);
         const d = hasLoc ? Math.round(distM(lat, lng, GYM.lat, GYM.lng)) : null;
@@ -848,7 +821,7 @@ export default async function handler(req, res) {
         if (!name) return res.status(400).json({ error: 'Your name is required.' });
         if (!machine) return res.status(400).json({ error: type === 'demand' ? 'Please write what you are demanding.' : 'Machine / equipment name is required.' });
         if (!detail) return res.status(400).json({ error: type === 'demand' ? 'Please describe your demand.' : 'Please describe the problem.' });
-        const { image, error: imageError } = validNoticeImage(b.image, 'Complaint photo');
+        const { image, error: imageError } = validNoticeImage(b.image, 'Complaint photo', 300 * 1024);
         if (imageError) return res.status(400).json({ error: imageError });
         const complaint = { id: uid(), type, name, batch, shift, designation, memberId: me ? me.id : '', machine, detail, phone, status: 'pending', createdAt: new Date().toISOString() };
         if (image) complaint.image = image;
@@ -857,6 +830,12 @@ export default async function handler(req, res) {
         notify('complaint', type === 'demand' ? 'New demand received' : 'New complaint received',
           'A student ' + type + ' about ' + machine + ' is waiting in the Admin Panel.');
         break;
+      }
+      case 'complaintImage': {
+        if (needAdmin()) return;
+        const c = (s.complaints || []).find(x => x.id === b.id);
+        if (!c || !c.image) return res.status(404).json({ error: 'Photo not found.' });
+        return res.status(200).json({ ok: true, image: c.image });
       }
       case 'complaintApprove': case 'complaintReject': {
         if (needAdmin()) return;
@@ -989,11 +968,16 @@ export default async function handler(req, res) {
         const peer = s.members.find(m => m.id === clean(b.to, 60));
         if (!peer || peer.id === me.id)
           return res.status(400).json({ error: 'Please choose a student to chat with.' });
+        const recentMine = (s.chats || []).filter(m => m.from === me.id && Date.now() - Date.parse(m.at) < 60000).length;
+        if (recentMine >= 30)
+          return res.status(429).json({ error: 'Too many messages in one minute. Please wait a little and try again.' });
+        if (me.chatWarnings && me.chatWarnAt && Date.now() - Date.parse(me.chatWarnAt) > 30 * 24 * 3600 * 1000 && !me.chatBlocked)
+          me.chatWarnings = 0;
         if (me.chatBlocked)
           return res.status(200).json({ ok: true, blocked: true,
             message: 'Your chat is blocked. Please contact IC Gym Cell.', state: publicState(s, me) });
         if (abusiveHit(text)) {
-          me.chatWarnings = (me.chatWarnings || 0) + 1;
+          me.chatWarnings = (me.chatWarnings || 0) + 1; me.chatWarnAt = new Date().toISOString();
           if (me.chatWarnings >= 2) me.chatBlocked = true;
           if (me.chatBlocked) notify('chat', 'Chat blocked', me.name + ' used abusive words again and their chat is now blocked.');
           await save(s);
@@ -1095,6 +1079,7 @@ export default async function handler(req, res) {
         if (phoneTaken(s, ph, m.id))
           return res.status(400).json({ error: 'This mobile number is already registered.' });
         m.phone = ph;
+        s.sessions = (s.sessions || []).filter(x => x.memberId !== m.id);
         m.phoneEditedBy = adminName(); m.phoneEditedAt = logAdmin('Mobile number updated: ' + m.name);
         break;
       }
@@ -1132,6 +1117,10 @@ export default async function handler(req, res) {
         s.profileRequests = (s.profileRequests || []).filter(r => r.memberId !== b.id);
         s.sessions = (s.sessions || []).filter(x => x.memberId !== b.id);
         s.chats = (s.chats || []).filter(m => m.from !== b.id && m.to !== b.id);
+        s.visits = (s.visits || []).filter(v => v.memberId !== b.id);
+        s.photos = (s.photos || []).filter(ph => ph.memberId !== b.id);
+        if (goneMember && goneMember.profilePic && goneMember.profilePic.path)
+          { try { await del(goneMember.profilePic.path); } catch {} }
         break;
       }
       case 'memberPinReset': {
@@ -1187,9 +1176,7 @@ export default async function handler(req, res) {
             if (pdfDecoded) notice.pdf = await storeNoticePdf(notice.id, pdfDecoded);
             s.notices.unshift(notice);
             await save(s);
-            const out = publicState(s, me);
-            if (image) out.notices = out.notices.map(n => n.id === notice.id ? { ...n, image: '' } : n);
-            return res.status(200).json({ ok: true, state: out });
+            return res.status(200).json({ ok: true, state: publicState(s, me) });
           }
           return res.status(200).json({ ok: true, state: publicState(s, me), duplicate: true });
         } else {
@@ -1232,7 +1219,9 @@ export default async function handler(req, res) {
         const title = clean(b.title, 140), description = clean(b.description, 1000);
         const status = ['Pending', 'Done'].includes(b.status) ? b.status : 'Pending';
         const cost = Math.max(0, Math.min(10000000, Number(b.cost) || 0));
-        const date = /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') ? b.date : dayIST(new Date().toISOString());
+        const date = /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') && !isNaN(Date.parse(b.date + 'T00:00:00Z'))
+          && new Date(b.date + 'T00:00:00Z').toISOString().slice(0, 10) === b.date
+          ? b.date : dayIST(new Date().toISOString());
         if (!title) return res.status(400).json({ error: 'Equipment / problem name is required.' });
         if (b.action === 'maintenanceAdd') {
           s.maintenance.unshift({ id: uid(), title, description, status, cost, date, createdAt: new Date().toISOString(),
@@ -1343,9 +1332,13 @@ export default async function handler(req, res) {
         if (needMember()) return;
         const ph = (s.photos || []).find(x => x.id === b.id);
         if (!ph) return res.status(400).json({ error: 'Photo not found.' });
-        ph.likes = Math.max(0, Math.min(100000, (Number(ph.likes) || 0) + (Number(b.delta) < 0 ? -1 : 1)));
+        if (!Array.isArray(ph.likedBy)) ph.likedBy = [];
+        const liked = ph.likedBy.includes(me.id);
+        if (Number(b.delta) < 0) ph.likedBy = ph.likedBy.filter(x => x !== me.id);
+        else if (!liked) ph.likedBy.push(me.id);
+        ph.likes = ph.likedBy.length;
         await save(s);
-        return res.status(200).json({ ok: true, id: ph.id, likes: ph.likes });
+        return res.status(200).json({ ok: true, id: ph.id, likes: ph.likes, liked: ph.likedBy.includes(me.id) });
       }
       case 'setWhatsapp': {
         if (needAdmin()) return;
@@ -1524,6 +1517,9 @@ export default async function handler(req, res) {
         // 2026-12-30) — a Face ID admin session alone is not enough.
         if (!adminPinOk(s, b.confirmPin))
           return res.status(403).json({ error: 'Incorrect Admin PIN. Danger Zone action cancelled — nothing was deleted.' });
+        for (const m of (s.members || []))
+          if (m.profilePic && m.profilePic.path) { try { await del(m.profilePic.path); } catch {} }
+        for (const n of (s.notices || [])) await deleteNoticePdf(n);
         const fresh = empty(); fresh.adminPinHash = s.adminPinHash || ''; fresh.adminPinSalt = s.adminPinSalt || ''; fresh.settings = s.settings; fresh.adminCreds = s.adminCreds || []; fresh.pushSubs = s.pushSubs || [];
         fresh.adminLog = [{ id: uid(), text: 'All data deleted', by: adminName(), at: new Date().toISOString() }, ...(s.adminLog || [])].slice(0, 50);
         await save(fresh);
@@ -1537,6 +1533,7 @@ export default async function handler(req, res) {
     if (stripEchoImageId) out.notices = out.notices.map(n => n.id === stripEchoImageId ? { ...n, image: '' } : n);
     return res.status(200).json({ ok: true, state: out });
   } catch (e) {
-    return res.status(500).json({ error: 'Server error: ' + (e.message || 'unknown') });
+    console.error('GYM CELL server error', e && e.message);
+    return res.status(500).json({ error: 'Something went wrong on the server. Please try again.' });
   }
 }
