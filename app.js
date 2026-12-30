@@ -318,6 +318,7 @@ function renderProfile(){
   <button class="btn grey" onclick="toggleProfileForm()">Close</button>
  </div>
  <button class="btn grey" onclick="doLogout()">Logout</button>`;
+ if(window.loadProfilePics)loadProfilePics();
 }
 async function sendProfileUpdate(){
  const body={action:'profileUpdateRequest',name:$('pName').value.trim(),phone:$('pPhone').value.trim(),
@@ -357,8 +358,12 @@ function render(){
  $('waBox').innerHTML=S.settings.whatsappLink?`<a class="btn green" style="display:block;text-align:center;text-decoration:none" href="${esc(S.settings.whatsappLink)}" target="_blank" rel="noopener">Join WhatsApp Group</a>`:'<p class="muted">WhatsApp group link coming soon.</p>';
  drawFancyAppQr();
  renderMyAttendance();updateMarkBtn();syncAutoExit();
- renderWorkout();renderGallery();renderChatList();if(window.loadProfilePics)loadProfilePics();renderRecords();renderMaintenance();renderEquipment();updateAdminBadge();
+ renderWorkout();renderGallery();renderChatList();renderRecords();renderMaintenance();renderEquipment();updateAdminBadge();
+ // Profile pehle render karo, phir photo load karo — ulta karne par
+ // profile ki nayi <img> bina src ke reh jati thi aur photo live nahi
+ // dikhti thi (Dilip, 2026-12-30: "Photo add krne par live show nhi ho rha h").
  if($('profile')&&$('profile').classList.contains('on')&&!profileFormDirty)renderProfile();
+ if(window.loadProfilePics)loadProfilePics();
  checkReminder();
 }
 const fmtDate=t=>t?new Date(t).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}):'—';
@@ -445,12 +450,16 @@ async function loadPhotoImages(){
  for(const ph of [...(S.photos||[]),...((adminUnlocked&&adminData&&adminData.photos)||[])]){
   if(photoImages[ph.id]||photoLoading[ph.id])continue;
   photoLoading[ph.id]=1;
-  try{const d=await api({action:'photoGet',id:ph.id,...(adminUnlocked?{pin:pin()}:{})});photoImages[ph.id]=d.image;
+  try{
+   let d;
+   try{d=await api({action:'photoGet',id:ph.id,...(adminUnlocked?{pin:pin()}:{})})}
+   catch(e1){await new Promise(r=>setTimeout(r,800));d=await api({action:'photoGet',id:ph.id,...(adminUnlocked?{pin:pin()}:{})})}
+   photoImages[ph.id]=d.image;
    const el=$('ph-'+ph.id);
    if(el){const img=document.createElement('img');img.src=d.image;img.alt='Gym pic by '+ph.name;
     img.loading='lazy';img.onclick=()=>openNoticeImage(d.image);el.replaceWith(img)}
    document.querySelectorAll('[data-photo-thumb="'+ph.id+'"]').forEach(t=>{t.src=d.image});
-  }catch(e){const el=$('ph-'+ph.id);if(el)el.textContent='📸 Pic has expired'}
+  }catch(e){const el=$('ph-'+ph.id);if(el)el.textContent='📸 Loading…'}
   delete photoLoading[ph.id];
  }
 }
@@ -477,9 +486,15 @@ function clearGalleryPhoto(){pendingGalleryImage='';['gCamera','gPick'].forEach(
 async function sendPhoto(){
  if(!me()){show('Members only. Please join and login to post a pic.',false);goJoinLogin();return}
  if(!pendingGalleryImage){show('Please take a photo or choose one from your gallery first.',false);return}
- try{const d=await api({action:'photoAdd',caption:$('gCaption').value,image:pendingGalleryImage});
-  S=d.state;render();$('gCaption').value='';clearGalleryPhoto();
-  show('✅ Photo posted! It will disappear after 24 hours.');
+ const postedImage=pendingGalleryImage;
+ try{const d=await api({action:'photoAdd',caption:$('gCaption').value,image:postedImage});
+  S=d.state;
+  // Nayi photo turant feed mein dikhe: apni bheji hui image hi cache
+  // mein rakh do, server se dobara load hone ka intezaar na ho.
+  const mine=(S.photos||[]).find(ph=>me()&&ph.memberId===S.me.id);
+  if(mine)photoImages[mine.id]=postedImage;
+  render();$('gCaption').value='';clearGalleryPhoto();
+  show('✅ Photo updated — live in the Gallery! It will disappear after 24 hours.');
  }catch(e){show(e.message,false)}
 }
 

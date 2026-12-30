@@ -538,7 +538,8 @@ export default async function handler(req, res) {
         if (!r || r.statusCode !== 200) return res.status(404).json({ error: 'Photo not found.' });
         const buf = Buffer.from(await new Response(r.stream).arrayBuffer());
         res.setHeader('Content-Type', member.profilePic.type || 'image/jpeg');
-        res.setHeader('Cache-Control', 'private, max-age=300');
+        // no-store: photo badalte hi nayi photo dikhe, purani cached nahi.
+        res.setHeader('Cache-Control', 'private, no-store');
         return res.status(200).send(buf);
       }
       const pdfId = req.query && req.query.pdf;
