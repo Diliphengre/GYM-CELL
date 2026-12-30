@@ -42,7 +42,7 @@ function show(t,ok=true){
  if(ok)buzzOk();else buzzErr();
 }
 async function api(body){
- const retryable=!body||['adminState','noticeAdd','noticeEdit','noticeDelete','myCertificate'].includes(body.action);
+ const retryable=!body||['adminState','noticeAdd','noticeEdit','noticeDelete','myCertificate','trainerWater','trainerTaskDone','trainerTaskStart','trainerLevel','trainerBodySave'].includes(body.action);
  for(let attempt=0;attempt<2;attempt++){
   try{
    const r=await fetch('/api/state',{method:body?'POST':'GET',cache:'no-store',
@@ -59,7 +59,9 @@ async function api(body){
   }catch(e){
    const network=e instanceof TypeError;
    if(network&&retryable&&attempt===0){await new Promise(res=>setTimeout(res,900));continue}
-   if(network)throw new Error('Network problem — the request could not reach the server. Please check your internet and try again. If a notice already appears in the list, do not post it again.');
+   if(network)throw new Error(body&&['noticeAdd','noticeEdit'].includes(body.action)
+    ?'Network problem — the request could not reach the server. Please check your internet and try again. If a notice already appears in the list, do not post it again.'
+    :'Network problem — please check your internet and tap again.');
    throw e;
   }
  }

@@ -173,18 +173,7 @@ header .tagline{animation:tagGlow 4.5s ease-in-out infinite}
 .stat b{display:block}
 .stat b.pop{animation:statPop .55s cubic-bezier(.2,1.6,.4,1) both}
 @keyframes statPop{0%{transform:scale(1)}40%{transform:scale(1.28)}100%{transform:scale(1)}}
-/* Shimmer sweep across stat + contact cards, with a long rest between passes */
-.stat::after,a.principal-card{position:relative}
-.stat::after{content:"";position:absolute;top:0;bottom:0;left:-70%;width:45%;pointer-events:none;
-background:linear-gradient(105deg,transparent,rgba(255,255,255,.20),transparent);
-transform:skewX(-18deg);animation:shimmer 8s ease-in-out infinite}
-.stat:nth-child(2)::after{animation-delay:1.2s}.stat:nth-child(3)::after{animation-delay:2.4s}.stat:nth-child(4)::after{animation-delay:3.6s}
-a.principal-card{overflow:hidden}
-a.principal-card::after{content:"";position:absolute;top:0;bottom:0;left:-70%;width:40%;pointer-events:none;
-background:linear-gradient(105deg,transparent,rgba(255,255,255,.14),transparent);
-transform:skewX(-18deg);animation:shimmer 11s ease-in-out infinite}
-@keyframes shimmer{0%,58%{transform:translateX(0) skewX(-18deg);opacity:0}
-64%{opacity:1}82%,100%{transform:translateX(430%) skewX(-18deg);opacity:0}}
+/* Shimmer sweep hataya (Dilip, 2026-12-30): card par safed line dikhti thi */
 /* Bottom menu icons: gentle idle float, active icon bounces, tap springs */
 nav button .ic{display:inline-block;transform-origin:50% 85%;animation:iconFloat 3.6s ease-in-out infinite;will-change:transform}
 nav button:nth-child(2) .ic{animation-delay:.35s}nav button:nth-child(3) .ic{animation-delay:.7s}
@@ -882,3 +871,15 @@ html,body,button,a,input,select,textarea,label{touch-action:manipulation}
 @keyframes trBodyLift{0%,24%,48%,100%{transform:translateY(0) rotate(0deg) scaleY(1)}12%,36%{transform:translateY(-5px) rotate(-.7deg) scaleY(1.018)}55%{transform:translateY(2px) rotate(.4deg) scaleY(.994)}73%{transform:translateY(0) rotate(0deg) scaleY(1.004)}92%{transform:translateY(2px) rotate(.4deg) scaleY(.994)}}
 @keyframes trShadow{0%,24%,48%,100%{transform:translateX(-50%) scaleX(1);opacity:.9}12%,36%{transform:translateX(-50%) scaleX(.82);opacity:.6}55%,92%{transform:translateX(-50%) scaleX(1.05);opacity:1}}
 @media(prefers-reduced-motion:reduce){.tr-body,.tr-bar,.tr-body-wrap::after{animation:none}}
+
+/* Safed line fix (Dilip, 2026-12-30): background photo ki barbell wali
+   safed line glass card ke peeche se dikhti thi — background aur gehra
+   + halka blur, taaki koi tez line card ke paar na dikhe. */
+body::before{filter:blur(7px) brightness(.6) saturate(.9)}
+
+/* Trainer 3D animated GIF (Dilip, 2026-12-30): gym vest, full body,
+   weight lifting, transparent background — purane body+barbell ki jagah */
+.tr-body-wrap{width:118px;height:126px}
+.trainer-card .tc-body{width:118px;height:126px;margin:-10px 0 -10px -6px}
+.tr-gif{position:relative;z-index:1;width:100%;height:100%;object-fit:contain;object-position:bottom;display:block;filter:drop-shadow(0 10px 14px rgba(0,0,0,.5))}
+@media(max-width:420px){.trainer-card .tc-body{width:100px;height:108px}.tr-body-wrap{width:104px;height:112px}}

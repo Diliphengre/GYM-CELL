@@ -400,7 +400,7 @@ function renderTrainer() {
   <p class="muted">Your personal training corner. Follow today's plan, write your sets, rest with the timer, and watch your own progress. Only you can see your record.</p>
   <div class="card tr-plan">
     <div class="tr-head">
-      <span class="tr-body-wrap"><img class="tr-body" src="trainer-body.png" alt="Live trainer"><span class="tr-bar" aria-hidden="true"><svg viewBox="0 0 140 40"><rect x="16" y="18" width="108" height="5" rx="2.5" fill="#d9d9d9"/><rect x="2" y="4" width="12" height="32" rx="4" fill="#e11d2e"/><rect x="126" y="4" width="12" height="32" rx="4" fill="#e11d2e"/><rect x="2" y="4" width="12" height="6" rx="3" fill="#ffd97a"/><rect x="126" y="4" width="12" height="6" rx="3" fill="#ffd97a"/><rect x="16" y="9" width="7" height="22" rx="2" fill="#e0a52e"/><rect x="117" y="9" width="7" height="22" rx="2" fill="#e0a52e"/></svg></span><span class="tr-live-dot"></span></span>
+      <span class="tr-body-wrap"><img class="tr-gif" src="trainer.gif" alt="Live trainer lifting weights"><span class="tr-live-dot"></span></span>
       <span class="tr-head-text">
         <span class="wo-day">${esc(dayName)} • Today's tasks</span>
         <span class="wo-title">${esc(day.title)}</span>
