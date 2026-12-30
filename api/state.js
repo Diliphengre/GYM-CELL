@@ -512,16 +512,32 @@ function sendGmailSmtp(subject, text) {
     });
   });
 }
-async function sendPinCodeEmail(code) {
-  const subject = 'GYM CELL Admin PIN change code';
-  const text = 'Your GYM CELL Admin PIN change code is ' + code + '. It is valid for 10 minutes. If you did not ask for this, ignore this email.';
+// Mail look (Dilip, 2026-12-30): sender name "GYM CELL", app icon big
+// at the top inside the mail. The inbox profile photo/avatar next to
+// the sender name is NOT set by mail code — Gmail shows it from the
+// sender domain (BIMI with own domain + DMARC + verified mark
+// certificate) or the sender account profile; onboarding@resend.dev
+// is Resend's domain, so its avatar cannot be changed from here.
+const EMAIL_ICON = 'https://gym-cell-gmc-barmer.vercel.app/icon-512.png';
+function emailHtml(heading, bodyHtml) {
+  return '<div style="font-family:Arial,Helvetica,sans-serif;background:#14090d;padding:28px 16px">'
+    + '<div style="max-width:480px;margin:0 auto;background:#211016;border:1px solid #7a1020;border-radius:20px;padding:28px 24px;text-align:center;color:#ffffff">'
+    + '<img src="' + EMAIL_ICON + '" width="110" height="110" alt="GYM CELL" style="border-radius:50%;display:block;margin:0 auto 14px">'
+    + '<div style="font-size:26px;font-weight:900;letter-spacing:1px">GYM CELL</div>'
+    + '<div style="font-size:13px;color:#ffd97a;margin:4px 0 18px">Government Medical College, Barmer</div>'
+    + '<div style="font-size:17px;font-weight:700;margin-bottom:12px">' + heading + '</div>'
+    + bodyHtml
+    + '<div style="font-size:12px;color:#c9a7ad;margin-top:22px">TRAIN STRONG \u2022 STAY CONSISTENT</div>'
+    + '</div></div>';
+}
+async function sendEmail(subject, text, html) {
   const provider = emailProvider();
   try {
     if (provider === 'resend') {
       const r = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + resendKey(), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from: process.env.EMAIL_FROM || 'GYM CELL <onboarding@resend.dev>', to: [PIN_CODE_TO], subject, text })
+        body: JSON.stringify({ from: process.env.EMAIL_FROM || 'GYM CELL <onboarding@resend.dev>', to: [PIN_CODE_TO], subject, text, html })
       });
       if (!r.ok) { const t = await r.text().catch(() => ''); console.error('Resend email failed', r.status, t.slice(0, 300)); return { ok: false, status: r.status, detail: t.slice(0, 300) }; }
       return { ok: true };
@@ -530,7 +546,7 @@ async function sendPinCodeEmail(code) {
       const r = await fetch('https://api.brevo.com/v3/smtp/email', {
         method: 'POST',
         headers: { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sender: { name: 'GYM CELL', email: process.env.EMAIL_FROM || PIN_CODE_TO }, to: [{ email: PIN_CODE_TO }], subject, textContent: text })
+        body: JSON.stringify({ sender: { name: 'GYM CELL', email: process.env.EMAIL_FROM || PIN_CODE_TO }, to: [{ email: PIN_CODE_TO }], subject, textContent: text, htmlContent: html })
       });
       if (!r.ok) { const t = await r.text().catch(() => ''); console.error('Brevo email failed', r.status, t.slice(0, 300)); return { ok: false, status: r.status, detail: t.slice(0, 300) }; }
       return { ok: true };
@@ -539,34 +555,21 @@ async function sendPinCodeEmail(code) {
   } catch (e) { console.error('Email send error', e && e.message); return { ok: false, detail: String(e && e.message || '') }; }
   return { ok: false };
 }
-
+async function sendPinCodeEmail(code) {
+  const subject = 'GYM CELL Admin PIN change code';
+  const text = 'Your GYM CELL Admin PIN change code is ' + code + '. It is valid for 10 minutes. If you did not ask for this, ignore this email.';
+  const html = emailHtml('Admin PIN change code',
+    '<div style="font-size:15px;color:#f3d9dd">Your code is</div>'
+    + '<div style="font-size:38px;font-weight:900;letter-spacing:8px;color:#ffd97a;margin:10px 0">' + code + '</div>'
+    + '<div style="font-size:14px;color:#f3d9dd">Valid for 10 minutes. If you did not ask for this, ignore this email.</div>');
+  return sendEmail(subject, text, html);
+}
 async function sendTestEmail() {
-  // Same provider path as the PIN code mail, test wording only.
   const subject = 'GYM CELL email test';
   const text = 'This is a test email from the GYM CELL app. Email code for Admin PIN change is working. Your PIN has not changed.';
-  const provider = emailProvider();
-  try {
-    if (provider === 'resend') {
-      const r = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: { Authorization: 'Bearer ' + resendKey(), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from: process.env.EMAIL_FROM || 'GYM CELL <onboarding@resend.dev>', to: [PIN_CODE_TO], subject, text })
-      });
-      if (!r.ok) { const t = await r.text().catch(() => ''); console.error('Resend test email failed', r.status, t.slice(0, 300)); return { ok: false, status: r.status, detail: t.slice(0, 300) }; }
-      return { ok: true };
-    }
-    if (provider === 'brevo') {
-      const r = await fetch('https://api.brevo.com/v3/smtp/email', {
-        method: 'POST',
-        headers: { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sender: { name: 'GYM CELL', email: process.env.EMAIL_FROM || PIN_CODE_TO }, to: [{ email: PIN_CODE_TO }], subject, textContent: text })
-      });
-      if (!r.ok) { const t = await r.text().catch(() => ''); console.error('Brevo test email failed', r.status, t.slice(0, 300)); return { ok: false, status: r.status, detail: t.slice(0, 300) }; }
-      return { ok: true };
-    }
-    if (provider === 'gmail') return { ok: await sendGmailSmtp(subject, text) };
-  } catch (e) { console.error('Test email error', e && e.message); return { ok: false, detail: String(e && e.message || '') }; }
-  return { ok: false };
+  const html = emailHtml('Email is working \u2705',
+    '<div style="font-size:15px;color:#f3d9dd">This is a test email from the GYM CELL app.<br>Email code for Admin PIN change is working.<br>Your PIN has not changed.</div>');
+  return sendEmail(subject, text, html);
 }
 
 function publicState(s, me = null) {
