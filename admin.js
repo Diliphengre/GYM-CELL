@@ -523,7 +523,7 @@ function downloadMonthlyPdf(){
  };
  const newPage=()=>{pages.push({ops});ops=[];header()};
  header();
- ops.push(pdfText('Summary: '+summary.length+' students, '+visits.length+' entries',40,y,11,true));y-=20;
+ ops.push(pdfText('Summary: '+summary.length+' members, '+visits.length+' entries',40,y,11,true));y-=20;
  const cols=[40,215,270,330,425,475,520];
  const head=['Name','Batch','Shift','Mobile','Days','Entries','Exits'];
  head.forEach((h,i)=>ops.push(pdfText(h,cols[i],y,10,true)));y-=6;
@@ -668,7 +668,7 @@ async function downloadApplicationPdf(id){
 
 
 // ---------- Monthly Certificate (Dilip, 2026-12-30) ----------
-// Mahine ke sabse regular student (sabse zyada visit days) ka premium
+// Mahine ke sabse regular member (sabse zyada visit days) ka premium
 // A4 landscape PDF certificate; top 3 mein se kisi ka bhi download ho.
 function monthStreak(daysSet){
  // Longest run of consecutive visit days inside that month (review fix:
@@ -678,21 +678,21 @@ function monthStreak(daysSet){
   run=(prev&&y.toISOString().slice(0,10)===prev)?run+1:1;best=Math.max(best,run);prev=d}
  return best;
 }
-function certTopStudents(){
+function certTopMembers(){
  const {ym,summary}=monthlyData('certMonth');
  return {ym,top:summary.slice(0,3)};
 }
 function renderCertTop(){
  const box=$('certTopList');if(!box||!adminData)return;
- const {ym,top}=certTopStudents();
- if(!top.length){box.innerHTML='<p class="muted">No attendance in '+esc(monthLabel(ym))+' yet — the top students will appear here.</p>';return}
+ const {ym,top}=certTopMembers();
+ if(!top.length){box.innerHTML='<p class="muted">No attendance in '+esc(monthLabel(ym))+' yet — the top members will appear here.</p>';return}
  const medals=['🥇','🥈','🥉'];
  box.innerHTML=top.map((p,i)=>{
   const st=monthStreak(p.days);
   return `<div class="card"><b>${medals[i]} ${esc(p.m.name||'Member')}</b>
   <span class="tag">${p.days.size} visit ${p.days.size===1?'day':'days'}</span>${st?`<span class="tag streak">${st} 🔥</span>`:''}<br>
   ${batchTag(p.m.batch)}<span class="tag">${esc(p.m.shift||'')} shift</span>
-  <span class="muted">${i===0?'Most Regular Student':'Rank '+(i+1)} of ${esc(monthLabel(ym))}</span>
+  <span class="muted">${i===0?'Most Regular Member':'Rank '+(i+1)} of ${esc(monthLabel(ym))}</span>
   <div style="margin-top:8px"><button class="btn small green" onclick="downloadCertificate(${i})">⬇ Download Certificate (PDF)</button></div></div>`;
  }).join('');
 }
@@ -728,15 +728,15 @@ async function makeCertificateBlob(cert){
   'Batch: '+(cert.batch||'No batch')+(cert.shift?'  •  '+cert.shift+' shift':'');
  ops.push(center(batchLine.replace(/•/g,'-'),H-296,13,false,DARK));
  const rankLine=cert.rank===1
-  ?'Most Regular Student of '+monthLabel(cert.ym)
-  :'Rank '+cert.rank+' - Most Regular Students of '+monthLabel(cert.ym);
+  ?'Most Regular Member of '+monthLabel(cert.ym)
+  :'Rank '+cert.rank+' - Most Regular Members of '+monthLabel(cert.ym);
  ops.push(center(rankLine,H-330,17,true,MAROON));
  const badge=pdfClean(badgeFor(cert.streak||0));
  const detail='Attended the gym on '+cert.days+' '+(cert.days===1?'day':'days')+
   ' in '+monthLabel(cert.ym)+
   (cert.streak?'  -  '+cert.streak+'-day streak'+(badge?'  -  '+badge:''):'')+'.';
  pdfWrap(detail,92).forEach((l,i)=>ops.push(center(l,H-356-i*18,12.5,false,DARK)));
- ops.push(center('Your consistency and discipline inspire every student of GMC Barmer. Keep going!',H-402,12,false,GREY));
+ ops.push(center('Your consistency and discipline inspire every member of GMC Barmer. Keep going!',H-402,12,false,GREY));
  // signatures
  const dateStr=new Date().toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'long',year:'numeric'});
  ops.push(center('Date: '+dateStr,168,11.5,false,DARK));
@@ -756,13 +756,13 @@ async function makeCertificateBlob(cert){
 }
 async function downloadCertificate(index){
  if(!adminData)return show('Admin Panel data is not loaded yet.',false);
- const {ym,top}=certTopStudents();
+ const {ym,top}=certTopMembers();
  const p=top[index];
- if(!p)return show('No student found for this certificate.',false);
+ if(!p)return show('No member found for this certificate.',false);
  const st=monthStreak(p.days);
  const blob=await makeCertificateBlob({name:p.m.name,batch:p.m.batch,shift:p.m.shift,
   designation:p.m.designation,ym,days:p.days.size,entries:p.entries,streak:st,rank:index+1});
- const safe=pdfClean(p.m.name).replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'')||'student';
+ const safe=pdfClean(p.m.name).replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'')||'member';
  downloadBlob(blob,'gym-cell-certificate-'+safe+'-'+ym+'.pdf');
  show('🏆 Certificate downloading for '+p.m.name+' — '+monthLabel(ym)+'.');
 }

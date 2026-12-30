@@ -45,8 +45,8 @@ function renderChatList(){
  <span class="chat-row-main"><b>${esc(m.name)}</b><span class="${info.unread?'chat-preview-unread':''}">${lastTick}${esc(preview)}</span></span>
  ${info.lastAt?`<span class="chat-row-side"><span class="chat-row-time">${chatTime(info.lastAt)}</span>${info.unread?`<span class="chat-unread">${info.unread>99?'99+':info.unread}</span>`:''}</span>`:'<span class="chev">›</span>'}
  </button>`}).join('')
- :(S.members.length?'<p class="muted">No other student found with this name.</p>'
-  :'<p class="muted">No students have joined yet. The student list will appear here once members join.</p>'));
+ :(S.members.length?'<p class="muted">No other member found with this name.</p>'
+  :'<p class="muted">No members have joined yet. The member list will appear here once members join.</p>'));
  if(window.loadProfilePics)loadProfilePics();
  if(chatThreadId&&!S.members.some(m=>m.id===chatThreadId))closeChatThread();
 }
@@ -109,7 +109,7 @@ function openChatThread(id){
  const blocked=me()&&S.me.chatBlocked;
  const iBlocked=(S.me.blockedIds||[]).includes(id);
  t.innerHTML=`<div class="thread-head">
- <button class="back-btn" onclick="closeChatThread()" aria-label="Back to student list">←</button>
+ <button class="back-btn" onclick="closeChatThread()" aria-label="Back to member list">←</button>
  ${avatarHtml(m,'chat-ava small')}
  <div class="th-main"><b>${esc(m.name)}</b><span>End-to-end encrypted</span></div>
  <div class="chat-menu-wrap"><button class="back-btn" onclick="toggleChatMenu(event)" aria-label="Chat options" aria-haspopup="menu">⋮</button>
@@ -126,7 +126,7 @@ function openChatThread(id){
  <div class="chat-input-row" style="opacity:1">
  <button class="chat-cam-btn" aria-label="Send a live photo" ${blocked||iBlocked?'disabled':''} onclick="document.getElementById('chatCam').click()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
  <button class="chat-cam-btn" aria-label="Choose photo from gallery" ${blocked||iBlocked?'disabled':''} onclick="document.getElementById('chatGal').click()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 5-5 3 3 3-3 3 3"/></svg></button>
- <input id="chatMsgInput" placeholder="${iBlocked?'You blocked this student':'Message...'}" maxlength="500"
+ <input id="chatMsgInput" placeholder="${iBlocked?'You blocked this member':'Message...'}" maxlength="500"
   ${blocked||iBlocked?'disabled':''} onkeydown="if(event.key==='Enter')sendChatMsg()">
  <button class="chat-send" aria-label="Send" ${blocked||iBlocked?'disabled':''} onclick="sendChatMsg()">➤</button></div>
  ${blocked?'<p class="muted" style="color:#ffb3ba;font-weight:800">Your chat is blocked. Please contact IC Gym Cell.</p>':''}
@@ -201,7 +201,7 @@ function toggleChatMenu(ev){
 }
 document.addEventListener('click',()=>{const m=$('chatMenu');if(m&&!m.hidden)m.hidden=true});
 async function chatBlockToggle(id,block){
- const m=S.members.find(x=>x.id===id);const name=m?m.name:'this student';
+ const m=S.members.find(x=>x.id===id);const name=m?m.name:'this member';
  if(block&&!confirm('Block '+name+'?\n\nThey will not be able to message you. Old chat will still show. You can unblock anytime.'))return;
  try{
   const d=await api({action:block?'chatBlock':'chatUnblock',id});
@@ -276,7 +276,7 @@ async function ensureChatKey(){
 }
 async function chatSharedKey(peerId){
  const peer=S.members.find(m=>m.id===peerId);
- if(!peer||!peer.chatPubKey)throw new Error('This student has not opened the updated app yet, so encrypted chat is not ready. Please ask them to open GYM CELL once.');
+ if(!peer||!peer.chatPubKey)throw new Error('This member has not opened the updated app yet, so encrypted chat is not ready. Please ask them to open GYM CELL once.');
  const fp=peerId+':'+peer.chatPubKey.x;
  if(chatSharedCache[fp])return chatSharedCache[fp];
  const mine=await ensureChatKey();
@@ -344,7 +344,7 @@ async function refreshChatNotifCard(){
  const sub=await memberPushSub();
  box.innerHTML='<b>Chat notifications</b><p class="muted" style="margin:6px 0 10px">'
   +(sub?'On — new chat messages will alert you even when the app is closed.'
-       :'Get an alert on your phone when a student messages you, even when the app is closed.')
+       :'Get an alert on your phone when a member messages you, even when the app is closed.')
   +(isIphone&&!standalone?'<br><b>iPhone:</b> first add GYM CELL to your Home Screen (Safari → Share → Add to Home Screen) and open it from there.':'')
   +'</p>'
   +(sub?'<button class="btn small grey" onclick="disableMemberPush()">Turn off</button>'
@@ -376,7 +376,7 @@ async function disableMemberPush(){
 function paintChatRequestBanner(){
  const box=$('chatReqBanner');if(!box||!chatThreadId)return;
  const m=S.members.find(x=>x.id===chatThreadId);
- const name=m?m.name:'this student';
+ const name=m?m.name:'this member';
  const input=$('chatMsgInput');
  if(chatRequestState==='incoming'){
   box.innerHTML=`<div class="card chat-req-banner"><b>Message request from ${esc(name)}</b>
@@ -397,7 +397,7 @@ function paintChatRequestBanner(){
 async function chatRequestDecide(decision){
  if(!chatThreadId)return;
  const m=S.members.find(x=>x.id===chatThreadId);
- if(decision==='block'&&!confirm('Block '+(m?m.name:'this student')+'?\n\nThey will not be able to message you.'))return;
+ if(decision==='block'&&!confirm('Block '+(m?m.name:'this member')+'?\n\nThey will not be able to message you.'))return;
  if(decision==='delete'&&!confirm('Delete this message request?'))return;
  try{
   const d=await api({action:'chatRequestDecide',id:chatThreadId,decision});

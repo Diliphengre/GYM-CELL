@@ -9,7 +9,7 @@ let likedPhotos=[];try{likedPhotos=JSON.parse(localStorage.getItem('gymcell-phot
 try{myStreakId=localStorage.getItem('gymcell-my-streak')||null}catch(e){}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-// Mobile boxes: +91 is fixed inside the box, student types only the
+// Mobile boxes: +91 is fixed inside the box, member types only the
 // 10-digit number (Dilip, 2026-12-30). Paste of +91/0 number is cleaned.
 const phoneDigits=v=>{let d=String(v||'').replace(/\D/g,'');if(d.length>10&&d.startsWith('91'))d=d.slice(2);if(d.length===11&&d.startsWith('0'))d=d.slice(1);return d.slice(0,10)};
 const phoneError=(v,optional=false)=>{const d=phoneDigits(v);if(!d)return optional?'':'Enter your 10-digit mobile number.';if(d.length!==10)return 'Enter your 10-digit mobile number after +91.';if(!/^[6-9]/.test(d))return 'Mobile number must start with 6, 7, 8 or 9. Please check your number.';return ''};
@@ -67,7 +67,7 @@ const batchMatch=(m,val)=>!val||(val==='__none__'?!m.batch:m.batch===val);
 // Streak badges: highest badge earned is shown (Snapchat-style 🔥 number + badge)
 const BADGES=[[100,'👑 100-Day Legend'],[60,'💎 60-Day Diamond'],[30,'🏆 30-Day Champion'],[15,'⭐ 15-Day Star'],[7,'🔥 7-Day Streak'],[3,'✨ 3-Day Streak']];
 const badgeFor=streak=>{const b=BADGES.find(x=>streak>=x[0]);return b?b[1]:''};
-const streakOfMember=id=>((S.studentStats||{})[id]||{}).streak||0;
+const streakOfMember=id=>((S.memberStats||{})[id]||{}).streak||0;
 function streakTag(id){const st=streakOfMember(id);if(!st)return '';
  const badge=badgeFor(st);
  return `<span class="tag streak">${st} 🔥</span>`+(badge?`<span class="tag badge">${badge}</span>`:'')}
@@ -100,7 +100,7 @@ function renderMyStreak(){
  if(me())myStreakId=S.me.id;
  if(!myStreakId||!S.members.some(m=>m.id===myStreakId))myStreakId=S.members[0].id;
  const m=S.members.find(x=>x.id===myStreakId);
- const st=(S.studentStats||{})[m.id]||{streak:0,bestStreak:0,week:[],todayIndex:0,todayDone:false};
+ const st=(S.memberStats||{})[m.id]||{streak:0,bestStreak:0,week:[],todayIndex:0,todayDone:false};
  const streak=st.streak||0,badge=badgeFor(streak);
  const flameCls=streak>=30?'f4':streak>=15?'f3':streak>=7?'f2':streak>=1?'f1':'f0';
  const next=BADGES.map(b=>b[0]).filter(n=>n>streak).sort((a,b)=>a-b)[0];
@@ -289,7 +289,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closePicMenu()});
 function renderProfile(){
  const box=$('profileBox');if(!box)return;
  if(!me()){box.innerHTML='<div class="card profile-hero"><div class="profile-avatar"><img src="logo.jpg" alt="GYM CELL logo"></div><div class="profile-name">Welcome to GYM CELL</div><p class="muted" style="margin:6px 0 0">Already a member? Login below. New here? Send a join request below — after approval your profile, streak and attendance will show here.</p></div>';return}
- const m=S.me,st=(S.studentStats||{})[m.id]||{};
+ const m=S.me,st=(S.memberStats||{})[m.id]||{};
  const req=m.profileRequest||null;
  const pending=req&&req.status==='pending'?req:null;
  const form=pending?req.new:m;
@@ -344,8 +344,8 @@ function renderProfile(){
   <button class="btn grey" onclick="toggleProfileForm()">Close</button>
  </div>
  <div class="card" id="chatNotifCard"><b>Chat notifications</b><p class="muted" style="margin:6px 0 0">Loading…</p></div>
- ${(m.blockedIds||[]).length?`<div class="card"><b>Blocked students (${(m.blockedIds||[]).length})</b>
-  ${(m.blockedIds||[]).map(id=>{const bm=S.members.find(x=>x.id===id);return `<div class="profile-row"><span class="pr-label">${esc(bm?bm.name:'Student')}</span><button class="btn small grey" onclick="chatBlockToggle('${esc(id)}',false)">Unblock</button></div>`}).join('')}
+ ${(m.blockedIds||[]).length?`<div class="card"><b>Blocked members (${(m.blockedIds||[]).length})</b>
+  ${(m.blockedIds||[]).map(id=>{const bm=S.members.find(x=>x.id===id);return `<div class="profile-row"><span class="pr-label">${esc(bm?bm.name:'Member')}</span><button class="btn small grey" onclick="chatBlockToggle('${esc(id)}',false)">Unblock</button></div>`}).join('')}
  </div>`:''}
  <button class="btn grey" onclick="doLogout()">Logout</button>`;
  if(window.loadProfilePics)loadProfilePics();
@@ -418,19 +418,19 @@ const fmtDate=t=>t?new Date(t).toLocaleDateString('en-IN',{day:'2-digit',month:'
 function renderLeaderboard(){
  const list=S.leaderboard||[];
  const month=new Date().toLocaleDateString('en-IN',{month:'long',year:'numeric'});
- $('leaderboard').innerHTML=`<div class="card"><b>Regular Students — This Month</b>
+ $('leaderboard').innerHTML=`<div class="card"><b>Regular Members — This Month</b>
  <br><span class="muted">${esc(month)} • Most visit days this month</span>
  ${list.length?list.map((x,i)=>`<div class="lb-row"><div class="lb-rank ${i<3?'r'+(i+1):''}">${i+1}</div>
   <div class="lb-main"><b>${esc(x.name)}</b><br>${batchTag(x.batch)}<span class="tag">${esc(x.shift)} shift</span>${x.streak?`<span class="tag streak">${esc(x.streak)} 🔥</span>`:''}${badgeFor(x.streak||0)?`<span class="tag badge">${badgeFor(x.streak)}</span>`:''}</div>
   <div class="lb-days">${esc(x.days)} ${x.days===1?'day':'days'}<span>${esc(x.entries)} ${x.entries===1?'entry':'entries'}</span></div></div>`).join('')
- :'<p class="muted">No visits yet this month. Be the first regular student!</p>'}
+ :'<p class="muted">No visits yet this month. Be the first regular member!</p>'}
  </div>`;
 }
 function renderRecords(){
  renderMyStreak();
  renderLeaderboard();
  renderStreakChampions();
- const stats=S.studentStats||{};
+ const stats=S.memberStats||{};
  const batches=[...new Set(S.members.map(m=>m.batch).filter(Boolean))].sort();
  const hasNoBatch=S.members.some(m=>!m.batch);
  $('rBatch').innerHTML=batchOptions($('rBatch').value);
@@ -438,18 +438,18 @@ function renderRecords(){
   return `<tr><td><b>${esc(label)}</b></td><td>${ms.length}</td><td>${ms.filter(m=>m.shift==='Morning').length}</td><td>${ms.filter(m=>m.shift==='Evening').length}</td><td>${days}</td></tr>`};
  $('batchReport').innerHTML=(batches.length||hasNoBatch)?`<div class="card"><b>Batch-wise report</b><table class="batch-table">
  <colgroup><col style="width:22%"><col style="width:21%"><col style="width:20%"><col style="width:20%"><col style="width:17%"></colgroup>
- <tr><th>Batch</th><th>Students</th><th>Morning</th><th>Evening</th><th>Total visit days</th></tr>
+ <tr><th>Batch</th><th>Members</th><th>Morning</th><th>Evening</th><th>Total visit days</th></tr>
  ${batches.map(b=>reportRow(b,S.members.filter(m=>m.batch===b))).join('')}
  ${hasNoBatch?reportRow('No batch',S.members.filter(m=>!m.batch)):''}
- </table></div>`:'<p class="muted">No students yet.</p>';
+ </table></div>`:'<p class="muted">No members yet.</p>';
  const q=$('rSearch').value.trim().toLowerCase();
  const list=S.members.filter(m=>batchMatch(m,$('rBatch').value)&&(!q||m.name.toLowerCase().includes(q)))
   .sort((a,b)=>(a.batch||'~').localeCompare(b.batch||'~')||a.name.localeCompare(b.name));
- $('studentRecords').innerHTML=list.length?list.map(m=>{const st=stats[m.id]||{days:0,totalVisits:0,lastVisit:null};
+ $('memberRecords').innerHTML=list.length?list.map(m=>{const st=stats[m.id]||{days:0,totalVisits:0,lastVisit:null};
   return `<div class="card"><b>${esc(m.name)}</b><br>
   ${batchTag(m.batch)}<span class="tag">${esc(m.shift)} shift</span><span class="tag">${esc(m.designation)}</span>${streakTag(m.id)}
   <br><span class="muted">Joined: ${fmtDate(m.createdAt)} • Days visited: <b>${st.days}</b> • Total entries: ${st.totalVisits} • Last visit: ${st.lastVisit?fmt(st.lastVisit):'Never'}<br>Streak: <b>${st.streak||0} 🔥</b>${badgeFor(st.streak||0)?' • '+badgeFor(st.streak):''} • Best streak: <b>${st.bestStreak||0} 🔥</b></span></div>`}).join('')
-  :'<p class="muted">No student record found.</p>';
+  :'<p class="muted">No member record found.</p>';
 }
 function renderMaintenance(){
  fillComplaintForm();

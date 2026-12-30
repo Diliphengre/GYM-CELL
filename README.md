@@ -1,8 +1,6 @@
-# GYM CELL by Dilip Hengre | Government Medical College, Barmer
+# GYM CELL — Government Medical College, Barmer
 
-**GYM CELL** is an open-source gym management app developed and maintained by [Dilip Hengre](https://github.com/Diliphengre), Nursing Officer, for Government Medical College (GMC), Barmer, Rajasthan, India. Explore the source code and releases in the [Diliphengre/GYM-CELL GitHub repository](https://github.com/Diliphengre/GYM-CELL).
-
-This app is built for the gym at GMC Barmer, where students from different batches come to train. Its purpose is to keep attendance, student records, and gym maintenance all in one place, without any paperwork. The gym is completely free — there are no fees.
+This app is built for the gym at GMC Barmer, where members from different batches come to train. Its purpose is to keep attendance, member records, and gym maintenance all in one place, without any paperwork. The gym is completely free — there are no fees.
 
 **Live app:** https://gym-cell-gmc-barmer.vercel.app
 
@@ -12,7 +10,7 @@ This app is built for the gym at GMC Barmer, where students from different batch
   <img src="screenshots/screenshot-home.jpg" width="220" alt="GYM CELL home screen">
   <img src="screenshots/screenshot-attendance.jpg" width="220" alt="GYM CELL attendance screen">
   <img src="screenshots/screenshot-workout.jpg" width="220" alt="GYM CELL today's workout screen">
-  <img src="screenshots/screenshot-records.jpg" width="220" alt="GYM CELL student records and streak screen">
+  <img src="screenshots/screenshot-records.jpg" width="220" alt="GYM CELL member records and streak screen">
 </p>
 
 <p align="center"><i>Home &nbsp;•&nbsp; Attendance &nbsp;•&nbsp; Today's Workout &nbsp;•&nbsp; Records &amp; Streak</i></p>
@@ -33,8 +31,8 @@ The app is available as a stable release — **[GYM CELL v1.0.0](https://github.
 Both apps open the live GYM CELL web app full-screen, so every update appears automatically — no reinstall needed.
 
 ## Members and Joining
-- A new student sends a join request from the Join tab — with name, batch, Morning/Evening shift, designation, and mobile number.
-- The student becomes a member only after the admin approves the request.
+- A new member sends a join request from the Join tab — with name, batch, Morning/Evening shift, designation, and mobile number.
+- They become a member only after the admin approves the request.
 - Every member creates their own PIN. One mobile number can have only one account, and members can log in from any phone with their mobile number and PIN.
 - After login, the member's profile stays at the top of every page. A member can request a profile update (name, mobile number, batch, shift, designation) from their profile; the request goes to the Admin Panel with the old and new details side by side, and the data changes only after the admin approves it.
 - The total members count is shown at the top, and the Members tab has filters by batch and shift.
@@ -46,14 +44,14 @@ Both apps open the live GYM CELL web app full-screen, so every update appears au
 - If someone stays In for more than 3 hours, an Out reminder appears.
 - Every member has their own QR code, and there is a big QR poster for the gym — scanning it opens the app directly.
 
-## Student Records
-- Shows how many students are in each batch, and how many are in Morning vs Evening.
-- For every student: visit days, join date, total entries, and last visit.
-- **Regular Students — This Month** leaderboard — the top 10 students who came the most this month, with gold, silver, and bronze for the top three.
+## Member Records
+- Shows how many members are in each batch, and how many are in Morning vs Evening.
+- For every member: visit days, join date, total entries, and last visit.
+- **Regular Members — This Month** leaderboard — the top 10 members who came the most this month, with gold, silver, and bronze for the top three.
 - Mobile numbers are visible only in the Admin Panel, not to everyone.
 
 ## Maintenance and Equipment
-- A student can send a **Complaint** (for example, a faulty machine) or a **Demand** (for example, new equipment) through "Complaint & Demand", with a photo.
+- A member can send a **Complaint** (for example, a faulty machine) or a **Demand** (for example, new equipment) through "Complaint & Demand", with a photo.
 - After admin approval, it appears in Maintenance as Pending, and becomes Done when the work is finished.
 - In the Admin Panel, **Download Record** downloads the monthly attendance record as PDF or Excel (CSV), and every complaint/demand can be downloaded as a formal application PDF addressed to the Principal and Controller, GMC Barmer.
 - Repair expenses and their total are visible only in the Admin Panel, never public.
@@ -70,7 +68,7 @@ Both apps open the live GYM CELL web app full-screen, so every update appears au
 
 ## Contact and Admin
 - Contact Us is always visible at the bottom of the page, with tap-to-call numbers.
-- The Admin Panel is separate from the student menus, opened with a PIN, and it can also open with Face ID / fingerprint.
+- The Admin Panel is separate from the member menus, opened with a PIN, and it can also open with Face ID / fingerprint.
 - If a member forgets their PIN, a ready-written WhatsApp message goes to the admin. Members can login from any phone with their mobile number and PIN — one mobile number has one account.
 
 ## Where the app runs

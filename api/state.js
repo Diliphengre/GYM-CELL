@@ -131,7 +131,7 @@ function weekOf(daySet) {
   for (let i = 0; i < 7; i++) { week.push(daySet.has(cur)); cur = nextDay(cur); }
   return { week, todayIndex: dow, todayDone: daySet.has(today) };
 }
-function studentStats(s) {
+function memberStats(s) {
   const stats = {};
   for (const m of s.members) stats[m.id] = { days: 0, totalVisits: 0, lastVisit: null, streak: 0, bestStreak: 0, week: [false,false,false,false,false,false,false], todayIndex: 0, todayDone: false, _days: new Set() };
   for (const v of s.visits) {
@@ -153,7 +153,7 @@ function studentStats(s) {
   return stats;
 }
 function leaderboard(s, stats) {
-  // Regular students this IST calendar month: distinct visit days (IST date),
+  // Regular members this IST calendar month: distinct visit days (IST date),
   // tie-break by this month's total entries, then name. Top 10, no phone.
   const month = dayIST(new Date().toISOString()).slice(0, 7);
   const byMember = {};
@@ -454,7 +454,7 @@ function adminStatePayload(s) {
     adminLog: (s.adminLog || []).slice(0, 50),
     notifUnread: unreadCount(s),
     push: { vapidPublicKey: process.env.VAPID_PUBLIC_KEY || '', devices: (s.pushSubs || []).length },
-    studentStats: studentStats(s),
+    memberStats: memberStats(s),
     dangerCounts: { attendance: (s.visits||[]).length, members: (s.members||[]).length,
       joinRequests: (s.joinRequests||[]).length, notices: (s.notices||[]).length,
       gallery: (s.photos||[]).length, chat: (s.chats||[]).length,
@@ -533,7 +533,7 @@ function sortedNotices(s) {
 }
 const escHtml = v => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 function publicState(s, me = null) {
-  const stats = studentStats(s);
+  const stats = memberStats(s);
   if (!me) {
     // Privacy: without a member login NO member data leaves the server —
     // no names, visits, streaks, gallery pics or chat list. Only public
@@ -544,7 +544,7 @@ function publicState(s, me = null) {
       notices: sortedNotices(s), chat: { unread: 0, peers: {}, requests: [], sentRequests: [], accepted: [] },
       maintenance: (s.maintenance || []).map(({ cost, phone, reportedBy, image, ...m }) => ({ ...m, hasImage: false })),
       equipment: s.equipment || [],
-      studentStats: {}, leaderboard: [], streakChampions: [],
+      memberStats: {}, leaderboard: [], streakChampions: [],
       workout: workoutPlan(s), photos: [],
       settings: s.settings, gym: GYM, pendingCount: 0, notifUnread: unreadCount(s)
     };
@@ -567,7 +567,7 @@ function publicState(s, me = null) {
     notices: sortedNotices(s), chat: chatSummary(s, me),
     maintenance: (s.maintenance || []).map(({ cost, phone, image, ...m }) => ({ ...m, hasImage: !!image })),
     equipment: s.equipment || [],
-    studentStats: stats,
+    memberStats: stats,
     leaderboard: leaderboard(s, stats),
     streakChampions: streakChampions(s, stats),
     workout: workoutPlan(s),
@@ -885,7 +885,7 @@ export default async function handler(req, res) {
         s.complaints.unshift(complaint);
         s.complaints = s.complaints.slice(0, 200);
         notify('complaint', type === 'demand' ? 'New demand received' : 'New complaint received',
-          'A student ' + type + ' about ' + machine + ' is waiting in the Admin Panel.');
+          'A member ' + type + ' about ' + machine + ' is waiting in the Admin Panel.');
         break;
       }
       case 'complaintImage': {
@@ -1132,7 +1132,7 @@ export default async function handler(req, res) {
         if (needMember()) return;
         const peer = s.members.find(m => m.id === clean(b.id, 60));
         if (!peer || peer.id === me.id)
-          return res.status(400).json({ error: 'Please choose a student.' });
+          return res.status(400).json({ error: 'Please choose a member.' });
         if (!Array.isArray(me.blockedIds)) me.blockedIds = [];
         if (b.action === 'chatBlock') {
           if (!me.blockedIds.includes(peer.id)) me.blockedIds.push(peer.id);
@@ -1144,7 +1144,7 @@ export default async function handler(req, res) {
         if (needMember()) return;
         const peer = s.members.find(m => m.id === clean(b.id, 60));
         if (!peer || peer.id === me.id)
-          return res.status(400).json({ error: 'Please choose a student.' });
+          return res.status(400).json({ error: 'Please choose a member.' });
         const req = (s.chatRequests || []).find(r => r.from === peer.id && r.to === me.id && r.status === 'pending');
         if (!req) return res.status(400).json({ error: 'This message request is no longer pending.' });
         const decision = String(b.decision || '');
@@ -1181,7 +1181,7 @@ export default async function handler(req, res) {
           return res.status(400).json({ error: 'Photo is too large. Please choose a smaller photo.' });
         const peer = s.members.find(m => m.id === clean(b.to, 60));
         if (!peer || peer.id === me.id)
-          return res.status(400).json({ error: 'Please choose a student to chat with.' });
+          return res.status(400).json({ error: 'Please choose a member to chat with.' });
         const recentMine = (s.chats || []).filter(m => m.from === me.id && Date.now() - Date.parse(m.at) < 60000).length;
         if (recentMine >= 30)
           return res.status(429).json({ error: 'Too many messages in one minute. Please wait a little and try again.' });
@@ -1189,9 +1189,9 @@ export default async function handler(req, res) {
           return res.status(200).json({ ok: true, blocked: true,
             message: 'Your chat is blocked. Please contact IC Gym Cell.', state: publicState(s, me) });
         if ((me.blockedIds || []).includes(peer.id))
-          return res.status(403).json({ error: 'You blocked this student. Unblock them first to send a message.' });
+          return res.status(403).json({ error: 'You blocked this member. Unblock them first to send a message.' });
         if ((peer.blockedIds || []).includes(me.id))
-          return res.status(403).json({ error: 'You cannot message this student.' });
+          return res.status(403).json({ error: 'You cannot message this member.' });
         // Message request (Dilip, 2026-12-30): pehli baar message
         // request mein jata hai, Accept ke baad hi chat shuru hoti hai.
         if (!Array.isArray(s.chatRequests)) s.chatRequests = [];
@@ -1226,7 +1226,7 @@ export default async function handler(req, res) {
         if (needMember()) return;
         const peer = s.members.find(m => m.id === clean(b.with, 60));
         if (!peer || peer.id === me.id)
-          return res.status(400).json({ error: 'Please choose a student to chat with.' });
+          return res.status(400).json({ error: 'Please choose a member to chat with.' });
         let changed = false;
         const nowIso = new Date().toISOString();
         // First unread message, so the app can put a "New messages"
@@ -1362,7 +1362,7 @@ export default async function handler(req, res) {
       }
       case 'memberPinReset': {
         // Admin sets a NEW 4-digit PIN for the member (and tells the
-        // student); old sessions are closed.
+        // member); old sessions are closed.
         if (needAdmin()) return;
         const m = s.members.find(x => x.id === b.id);
         if (!m) return res.status(400).json({ error: 'Member not found.' });

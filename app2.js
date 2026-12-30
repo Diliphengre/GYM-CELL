@@ -4,7 +4,7 @@ async function sendJoin(){
  if(busyJoin)return;
  if(!$('jName').value.trim())return show('Please enter your full name.',false);
  if($('jBatch').value.trim()&&!/^\d{4}$/.test($('jBatch').value.trim()))return show('Batch must be a year like 2024, or leave it blank.',false);
- if(!$('jDesig').value.trim())return show('Please enter your designation (for example MBBS Student).',false);
+ if(!$('jDesig').value.trim())return show('Please enter your designation (for example MBBS).',false);
  const pe=phoneError($('jPhone').value);if(pe)return show(pe,false);
  if(!/^\d{4}$/.test($('jPin').value.trim()))return show('Create a 4-digit PIN (numbers only). You will use it with your mobile number to login.',false);
  busyJoin=true;
@@ -427,14 +427,14 @@ function renderAdmin(){
  <span class="tag" style="color:#ffd97a">${'★'.repeat(Math.max(0,Math.min(5,f.rating||0)))}${'☆'.repeat(5-Math.max(0,Math.min(5,f.rating||0)))}</span><br>
  <span class="muted">${f.batch?'Batch '+esc(f.batch)+' • ':''}${f.shift?esc(f.shift)+' shift • ':''}${fmt(f.createdAt)}</span>
  <p>${esc(f.message)}</p>
- <div style="margin-top:8px"><button class="btn small" onclick="delFeedback('${f.id}')">🗑️ Delete feedback</button></div></div>`).join(''):'<p class="muted">No feedback yet. Students can send feedback from the Feedback tab.</p>'}
+ <div style="margin-top:8px"><button class="btn small" onclick="delFeedback('${f.id}')">🗑️ Delete feedback</button></div></div>`).join(''):'<p class="muted">No feedback yet. Members can send feedback from the Feedback tab.</p>'}
  <h3>Attendance Records</h3><div id="adminAttendanceBox"></div>
  <h3>Download Record</h3>
- <p class="muted">Choose a month and download the full monthly attendance record — every student, batch, shift, mobile, visit days and entry/exit times.</p>
+ <p class="muted">Choose a month and download the full monthly attendance record — every member, batch, shift, mobile, visit days and entry/exit times.</p>
  <label>Month</label><input type="month" id="dlMonth">
  <div class="row" style="margin-top:10px"><button class="btn small green" onclick="downloadMonthlyPdf()">⬇ Download PDF</button><button class="btn small grey" onclick="downloadMonthlyExcel()">⬇ Download Excel (CSV)</button></div>
  <h3>Monthly Certificate</h3>
- <p class="muted">Choose a month — the most regular students of that month appear below. Download a premium PDF certificate for the top student, or for any of the top 3.</p>
+ <p class="muted">Choose a month — the most regular members of that month appear below. Download a premium PDF certificate for the top member, or for any of the top 3.</p>
  <label>Month</label><input type="month" id="certMonth" onchange="renderCertTop()">
  <div id="certTopList" style="margin-top:10px"></div>
  <h3>Add member directly</h3>
@@ -568,10 +568,10 @@ const addMember=()=>{if(!$('aName').value.trim())return show('Please enter the m
  if(!$('aDesig').value.trim())return show('Please enter the designation.',false);
  if($('aMemberPin').value.trim()&&!/^\d{4}$/.test($('aMemberPin').value.trim()))return show('Member PIN must be exactly 4 digits, or leave it blank.',false);
  const pe=phoneError($('aPhone').value);if(pe)return show(pe,false);adminAct({action:'addMember',name:$('aName').value,batch:$('aBatch').value,shift:$('aShift').value,designation:$('aDesig').value,phone:phoneDigits($('aPhone').value),memberPin:$('aMemberPin').value.trim()},'✅ Member added.')};
-const resetMemberPin=(id)=>{const name=((adminData.members||[]).find(m=>m.id===id)||{}).name||'this member';const v=prompt('Set a new 4-digit PIN for '+name+'. Tell the student this PIN — they will login with it. They will be logged out everywhere.');
+const resetMemberPin=(id)=>{const name=((adminData.members||[]).find(m=>m.id===id)||{}).name||'this member';const v=prompt('Set a new 4-digit PIN for '+name+'. Tell the member this PIN — they will login with it. They will be logged out everywhere.');
  if(v===null)return;
  if(!/^\d{4}$/.test(v.trim()))return show('PIN must be exactly 4 digits.',false);
- adminAct({action:'memberPinReset',id,newPin:v.trim()},'✅ New PIN set for '+name+'. Please tell the student their new PIN.')}
+ adminAct({action:'memberPinReset',id,newPin:v.trim()},'✅ New PIN set for '+name+'. Please tell the member their new PIN.')}
 const delMember=id=>{if(confirm('Remove this member?'))adminAct({action:'deleteMember',id},'Member removed.')};
 const unblockChat=(id)=>{const name=((adminData.members||[]).find(m=>m.id===id)||{}).name||'this member';if(confirm('Unblock chat for '+name+'? Their warning count will be cleared.'))adminAct({action:'chatUnblock',id},'✅ Chat unblocked for '+name+'.')};
 const editMemberPhone=(id)=>{const mm=(adminData.members||[]).find(m=>m.id===id)||{};const name=mm.name||'this member';const v=prompt('Mobile number for '+name+' — type the 10-digit number after +91',phoneDigits(mm.phone));if(v===null)return;
@@ -608,7 +608,7 @@ const DANGER_ITEMS=[
  ['notices','📢 Notices','All notices with their images and PDFs will be deleted. Everything else will stay.'],
  ['gallery','📸 Gallery photos','All live gallery photos will be deleted. Everything else will stay.'],
  ['chat','💬 Chat messages','All 1-to-1 chat messages will be deleted. Members will stay.'],
- ['complaints','🛠️ Complaints & demands','All student complaints and demands will be deleted. Maintenance entries will stay.'],
+ ['complaints','🛠️ Complaints & demands','All member complaints and demands will be deleted. Maintenance entries will stay.'],
  ['feedback','⭐ Feedback','All feedback messages will be deleted. Everything else will stay.'],
  ['maintenance','🔧 Maintenance entries','All maintenance entries will be deleted. Complaints and equipment will stay.'],
  ['equipment','🏋️ Equipment list','The full equipment list will be deleted. Everything else will stay.'],
