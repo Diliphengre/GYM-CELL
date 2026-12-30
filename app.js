@@ -551,6 +551,35 @@ function renderMyAttendance(){
   <p class="my-att-note">IN works only within 50 m of the gym. EXIT can be marked from anywhere.</p></div>`;
  }
 }
+// Khushi wala message In/Out par (Dilip, 2026-12-30): streak + badge
+// ke saath pyaara English message, har baar thoda alag.
+const pickCheer=a=>a[Math.floor(Math.random()*a.length)];
+function cheerInMessage(name,prevStreak){
+ const st=streakOfMember(S.me.id),badge=badgeFor(st);
+ const prevBadge=badgeFor(prevStreak||0);
+ const first=String(name||'').trim().split(' ')[0];
+ const lines=[
+  `✅ Attendance marked, ${first}! Day ${st} streak 🔥 See you tomorrow!`,
+  `💪 Welcome, ${first}! ${st}-day streak and going strong 🔥`,
+  `🌟 Great to see you, ${first}! Streak: ${st} ${st===1?'day':'days'} 🔥 Keep it up!`,
+  `🏋️ You showed up, ${first}! That's what champions do. Day ${st} streak 🔥`,
+  `❤️ Attendance done, ${first}! ${st} ${st===1?'day':'days'} in a row — proud of you!`,
+ ];
+ let msg=st>0?pickCheer(lines):`✅ Attendance marked, ${first}! Welcome to GYM CELL 💪`;
+ if(badge&&badge!==prevBadge)msg+=` New badge earned: ${badge}! 🎉`;
+ else if(badge)msg+=` ${badge}`;
+ return msg;
+}
+function cheerOutMessage(name,durationMs){
+ const first=String(name||'').trim().split(' ')[0];
+ const dur=durationMs>=60000?` You trained for ${fmtDuration(durationMs)}.`:'';
+ return pickCheer([
+  `💪 Great workout, ${first}!${dur} See you tomorrow!`,
+  `🌟 Workout done, ${first}!${dur} Rest well and come back tomorrow ❤️`,
+  `🔥 Strong finish, ${first}!${dur} See you tomorrow!`,
+  `✅ OUT marked. Well done today, ${first}!${dur} See you tomorrow 💪`,
+ ]);
+}
 let markingAttendance=false;
 async function markAttendance(){
  if(!me()){show('Members only. Please join and login first to mark attendance.',false);goJoinLogin();return}
@@ -560,8 +589,9 @@ async function markAttendance(){
  if(o){ // EXIT — no location check, works from anywhere
   markingAttendance=true;
   const btn=$('exitBtn');if(btn){btn.disabled=true;btn.textContent='Marking exit…'}
+  const inAt=o.inAt;
   try{const d=await api({action:'attendance',memberId:selected,out:true});
-   S=d.state;render();show(`✅ OUT marked for ${d.member}. See you again!`);
+   S=d.state;render();show(cheerOutMessage(d.member,Date.now()-new Date(inAt)));
   }catch(e){show(e.message,false);render()}
   markingAttendance=false;return;
  }
@@ -570,8 +600,9 @@ async function markAttendance(){
  const btn=$('inBtn');if(btn){btn.disabled=true;btn.textContent='📍 Checking location…'}
  $('markBtn').textContent='📍 Checking location…';
  navigator.geolocation.getCurrentPosition(async pos=>{
+   const prevStreak=streakOfMember(selected);
    try{const d=await api({action:'attendance',memberId:selected,lat:pos.coords.latitude,lng:pos.coords.longitude});
-     S=d.state;render();show(`✅ IN marked for ${d.member}. Welcome to GYM CELL!`);
+     S=d.state;render();show(cheerInMessage(d.member,prevStreak));
    }catch(e){show(e.message,false);render()}
    markingAttendance=false;
  },()=>{markingAttendance=false;render();show('Location permission is needed to mark IN. Please allow location and try again — IN is marked only at the gym location.',false)},
@@ -597,7 +628,7 @@ async function doAutoExit(){
  if(autoExitBusy||!myOpenVisit())return;
  autoExitBusy=true;stopAutoExit();
  try{const d=await api({action:'attendance',memberId:S.me.id,out:true,auto:true});
-  S=d.state;render();show('You left the gym area — exit marked automatically.');
+  S=d.state;render();show('👋 You left the gym area — exit marked automatically. Great workout, see you tomorrow 💪');
  }catch(e){/* keep IN; the EXIT button still works from anywhere */}
  autoExitBusy=false;
 }
@@ -1062,6 +1093,10 @@ function renderAdmin(){
  <p class="muted">Choose a month and download the full monthly attendance record — every student, batch, shift, mobile, visit days and entry/exit times.</p>
  <label>Month</label><input type="month" id="dlMonth">
  <div class="row" style="margin-top:10px"><button class="btn small green" onclick="downloadMonthlyPdf()">⬇ Download PDF</button><button class="btn small grey" onclick="downloadMonthlyExcel()">⬇ Download Excel (CSV)</button></div>
+ <h3>Monthly Certificate</h3>
+ <p class="muted">Choose a month — the most regular students of that month appear below. Download a premium PDF certificate for the top student, or for any of the top 3.</p>
+ <label>Month</label><input type="month" id="certMonth" onchange="renderCertTop()">
+ <div id="certTopList" style="margin-top:10px"></div>
  <h3>Add member directly</h3>
  <label>Name</label><input id="aName"><label>Batch</label><input id="aBatch" inputmode="numeric" placeholder="e.g. 2024">
  <label>Shift</label><select id="aShift"><option>Morning</option><option>Evening</option></select>

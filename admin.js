@@ -54,6 +54,7 @@ function organiseAdminPanel(){
   ['complaints','🛠️ Complaint & Demand',/^Complaint & Demand/],
   ['attendance','🗓️ Attendance Records',/^Attendance Records/],
   ['download','⬇️ Download Record',/^Download Record/],
+  ['certificate','🏆 Monthly Certificate',/^Monthly Certificate/],
   ['members','👥 Members',/^(Members \(|Add member directly|Chat blocked members)/],
   ['notices','📢 Notices',/^(Post a notice|Manage notices)/],
   ['maintenance','🔧 Maintenance',/^Maintenance record/],
@@ -193,6 +194,8 @@ const dayISTClient=t=>new Date(t).toLocaleDateString('en-CA',{timeZone:'Asia/Kol
 const timeIST=t=>t?new Date(t).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}):'—';
 function fillAdminAttendance(){
  const dl=$('dlMonth');if(dl&&!dl.value)dl.value=dayISTClient(Date.now()).slice(0,7);
+ const cm=$('certMonth');if(cm&&!cm.value)cm.value=dayISTClient(Date.now()).slice(0,7);
+ if(typeof renderCertTop==='function')renderCertTop();
  const box=$('adminAttendanceBox');if(!box||!adminData)return;
  if(!adminAttDate)adminAttDate=dayISTClient(Date.now());
  const visits=adminData.visits||[];
@@ -446,7 +449,7 @@ function buildPdfBlob(pages){
  laid.forEach(({pg,pid,cid,imgs})=>{
   const res='/Font << /F1 3 0 R /F2 4 0 R >>'+(imgs.length?
    ' /XObject << '+imgs.map(({im,iid})=>'/'+im.name+' '+iid+' 0 R').join(' ')+' >>':'');
-  obj(pid,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << '+res+' >> /Contents '+cid+' 0 R >>');
+  obj(pid,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+(pg.w||595)+' '+(pg.h||842)+'] /Resources << '+res+' >> /Contents '+cid+' 0 R >>');
   const stream=pg.ops.join('\n');
   offsets[cid]=len;push(cid+' 0 obj\n<< /Length '+enc.encode(stream).length+' >>\nstream\n'+stream+'\nendstream\nendobj\n');
   imgs.forEach(({im,iid})=>{
@@ -476,8 +479,8 @@ function downloadBlob(blob,name){
 }
 const monthLabel=ym=>{const[y,m]=ym.split('-').map(Number);
  return new Date(Date.UTC(y,m-1,1)).toLocaleDateString('en-IN',{month:'long',year:'numeric',timeZone:'UTC'})};
-function monthlyData(){
- const el=$('dlMonth');
+function monthlyData(monthId){
+ const el=$(monthId||'dlMonth');
  const ym=(el&&el.value)||dayISTClient(Date.now()).slice(0,7);
  const members={};(adminData.members||[]).forEach(m=>members[m.id]=m);
  const visits=(adminData.visits||[]).filter(v=>dayISTClient(v.inAt).startsWith(ym))
@@ -654,6 +657,95 @@ async function downloadApplicationPdf(id){
  const safe=pdfClean(c.name).replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'')||'member';
  downloadBlob(buildPdfBlob(pages),'gym-cell-'+typeLabel.toLowerCase()+'-application-'+safe+'.pdf');
  show('✅ '+typeLabel+' application PDF downloading.');
+}
+
+
+// ---------- Monthly Certificate (Dilip, 2026-12-30) ----------
+// Mahine ke sabse regular student (sabse zyada visit days) ka premium
+// A4 landscape PDF certificate; top 3 mein se kisi ka bhi download ho.
+function certTopStudents(){
+ const {ym,summary}=monthlyData('certMonth');
+ return {ym,top:summary.slice(0,3)};
+}
+function renderCertTop(){
+ const box=$('certTopList');if(!box||!adminData)return;
+ const {ym,top}=certTopStudents();
+ if(!top.length){box.innerHTML='<p class="muted">No attendance in '+esc(monthLabel(ym))+' yet — the top students will appear here.</p>';return}
+ const medals=['🥇','🥈','🥉'];
+ box.innerHTML=top.map((p,i)=>{
+  const st=((adminData.studentStats||{})[p.m.id]||{}).streak||0;
+  return `<div class="card"><b>${medals[i]} ${esc(p.m.name||'Member')}</b>
+  <span class="tag">${p.days.size} visit ${p.days.size===1?'day':'days'}</span>${st?`<span class="tag streak">${st} 🔥</span>`:''}<br>
+  ${batchTag(p.m.batch)}<span class="tag">${esc(p.m.shift||'')} shift</span>
+  <span class="muted">${i===0?'Most Regular Student':'Rank '+(i+1)} of ${esc(monthLabel(ym))}</span>
+  <div style="margin-top:8px"><button class="btn small green" onclick="downloadCertificate(${i})">⬇ Download Certificate (PDF)</button></div></div>`;
+ }).join('');
+}
+async function makeCertificateBlob(cert){
+ // cert: {name,batch,shift,designation,ym,days,entries,streak,rank}
+ const [gymLogo,collegeLogo]=await letterheadLogos();
+ const W=842,H=595,CX=W/2;
+ const MAROON='0.48 0.06 0.12',GOLD='0.72 0.53 0.12',DARK='0.16 0.13 0.13',GREY='0.38 0.38 0.38';
+ const ops=[],images=[];
+ const center=(t,y,size,bold,rgb)=>pdfTextC(t,Math.max(30,CX-pdfClean(t).length*size*0.28),y,size,bold,rgb||DARK);
+ // cream background + gold double frame + maroon inner line
+ ops.push('0.99 0.97 0.92 rg 0 0 '+W+' '+H+' re f');
+ ops.push('3.2 w '+GOLD+' RG 26 26 '+(W-52)+' '+(H-52)+' re S');
+ ops.push('1.1 w '+MAROON+' RG 40 40 '+(W-80)+' '+(H-80)+' re S');
+ ops.push('0.6 w '+GOLD+' RG 47 47 '+(W-94)+' '+(H-94)+' re S');
+ // corner diamonds
+ [[40,H-40],[W-40,H-40],[40,40],[W-40,40]].forEach(([x,y])=>{
+  ops.push(GOLD+' rg '+(x)+' '+(y+9)+' m '+(x+9)+' '+y+' l '+x+' '+(y-9)+' l '+(x-9)+' '+y+' l f');
+ });
+ if(gymLogo){ops.push('q 84 0 0 84 66 '+(H-150)+' cm /Im1 Do Q');images.push({name:'Im1',...gymLogo})}
+ if(collegeLogo){ops.push('q 84 0 0 84 '+(W-150)+' '+(H-150)+' cm /Im2 Do Q');images.push({name:'Im2',...collegeLogo})}
+ ops.push(center('GYM CELL',H-82,34,true,MAROON));
+ ops.push(center('Government Medical College, Barmer',H-106,15,true,DARK));
+ ops.push(center('TRAIN STRONG - STAY CONSISTENT',H-126,10,true,GOLD));
+ ops.push('1.6 w '+GOLD+' RG '+(CX-190)+' '+(H-142)+' m '+(CX+190)+' '+(H-142)+' l S');
+ ops.push(center('Certificate of Appreciation',H-182,30,true,MAROON));
+ ops.push(center('This certificate is proudly presented to',H-212,13,false,GREY));
+ const name=pdfClean(cert.name||'Member');
+ const nameSize=name.length>26?26:name.length>18?32:38;
+ ops.push(center(name,H-258,nameSize,true,DARK));
+ ops.push('1 w '+GOLD+' RG '+(CX-230)+' '+(H-272)+' m '+(CX+230)+' '+(H-272)+' l S');
+ const batchLine=(cert.designation?pdfClean(cert.designation)+'  •  ':'')+
+  'Batch: '+(cert.batch||'No batch')+(cert.shift?'  •  '+cert.shift+' shift':'');
+ ops.push(center(batchLine.replace(/•/g,'-'),H-296,13,false,DARK));
+ const rankLine=cert.rank===1
+  ?'Most Regular Student of '+monthLabel(cert.ym)
+  :'Rank '+cert.rank+' - Most Regular Students of '+monthLabel(cert.ym);
+ ops.push(center(rankLine,H-330,17,true,MAROON));
+ const badge=pdfClean(badgeFor(cert.streak||0));
+ const detail='Attended the gym on '+cert.days+' '+(cert.days===1?'day':'days')+
+  ' in '+monthLabel(cert.ym)+
+  (cert.streak?'  -  '+cert.streak+'-day streak'+(badge?'  -  '+badge:''):'')+'.';
+ pdfWrap(detail,92).forEach((l,i)=>ops.push(center(l,H-356-i*18,12.5,false,DARK)));
+ ops.push(center('Your consistency and discipline inspire every student of GMC Barmer. Keep going!',H-402,12,false,GREY));
+ // signatures
+ const dateStr=new Date().toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'long',year:'numeric'});
+ ops.push(center('Date: '+dateStr,104,11.5,false,DARK));
+ const sig=(cx,name2,post)=>{
+  ops.push('0.9 w '+GREY+' RG '+(cx-95)+' 132 m '+(cx+95)+' 132 l S');
+  ops.push(pdfTextC(name2,Math.max(30,cx-pdfClean(name2).length*12*0.28),114,12,true,DARK));
+  ops.push(pdfTextC(post,Math.max(30,cx-pdfClean(post).length*10.5*0.28),98,10.5,false,GREY));
+ };
+ sig(215,'Dilip Hengre','Nursing Officer / IC Gym Cell, GMC Barmer');
+ sig(W-215,'Dr. Anoop Singh Gurjar','Principal and Controller, GMC Barmer');
+ ops.push(center('GYM CELL - Government Medical College, Barmer',66,9,false,GREY));
+ return buildPdfBlob([{ops,images,w:W,h:H}]);
+}
+async function downloadCertificate(index){
+ if(!adminData)return show('Admin Panel data is not loaded yet.',false);
+ const {ym,top}=certTopStudents();
+ const p=top[index];
+ if(!p)return show('No student found for this certificate.',false);
+ const st=((adminData.studentStats||{})[p.m.id]||{}).streak||0;
+ const blob=await makeCertificateBlob({name:p.m.name,batch:p.m.batch,shift:p.m.shift,
+  designation:p.m.designation,ym,days:p.days.size,entries:p.entries,streak:st,rank:index+1});
+ const safe=pdfClean(p.m.name).replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'')||'student';
+ downloadBlob(blob,'gym-cell-certificate-'+safe+'-'+ym+'.pdf');
+ show('🏆 Certificate downloading for '+p.m.name+' — '+monthLabel(ym)+'.');
 }
 
 // Complaint & Demand form helpers (split from app.js for deploy size)
