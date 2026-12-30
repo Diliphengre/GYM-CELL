@@ -100,6 +100,24 @@ function renderWorkout(){
  <p class="muted">Tap a day above to see the full week plan. Today's workout opens automatically.</p>`;
 }
 function pickWorkoutDay(k){workoutDay=k;renderWorkout()}
+// Dashboard page (Dilip, 2026-12-30): streak flame card, aaj ka
+// workout card aur pinned notice — asal data se, koi naya data nahi.
+function renderDashboard(){
+ const flame=$('dashFlame');if(!flame)return;
+ const st=me()?((S.memberStats||{})[S.me.id]||{}):{};
+ const streak=st.streak||0;
+ flame.className='dash-flame'+(streak?'':' f0');
+ $('dashStreakNum').textContent=me()?(streak+' '+(streak===1?'day':'days')):'–';
+ $('dashStreakSub').textContent=!me()?'Login to see your streak'
+  :(st.todayDone?'Streak safe 🔥 Today\'s attendance is marked!'
+   :(streak>0?'Come today and save your streak!':'Mark your attendance today and start a new streak 🔥'));
+ const day=(S.workout||{})[todayKeyIST()]||{title:'Today\'s Workout',exercises:[]};
+ $('dashWorkoutTitle').textContent=day.title||'Today\'s Workout';
+ $('dashWorkoutSub').textContent=(day.exercises||[]).slice(0,4).map(ex=>String(ex).split('—')[0].trim()).join(' • ');
+ const pinned=(S.notices||[]).find(n=>n.pinned);
+ $('dashNotice').innerHTML=pinned?`<div class="card pinned-notice"><span class="pin-badge">📌 Pinned</span><b>${esc(pinned.title)}</b><p>${esc(pinned.message)}</p><span class="muted">Posted by ${esc(pinned.postedBy||pinned.by)} • ${fmt(pinned.createdAt)}</span></div>`:'';
+}
+
 // My Streak card (Snapchat-style): big flame, week circles, next-badge progress
 function renderMyStreak(){
  const box=$('myStreak');if(!box)return;
@@ -423,7 +441,7 @@ function render(){
  $('waBox').innerHTML=S.settings.whatsappLink?`<a class="btn green" style="display:block;text-align:center;text-decoration:none" href="${esc(S.settings.whatsappLink)}" target="_blank" rel="noopener">Join WhatsApp Group</a>`:'<p class="muted">WhatsApp group link coming soon.</p>';
  drawFancyAppQr();
  renderMyAttendance();updateMarkBtn();syncAutoExit();
- renderWorkout();renderGallery();if(window.renderChatList)renderChatList();renderRecords();renderMaintenance();renderEquipment();updateAdminBadge();if(window.renderTrainer)renderTrainer();
+ renderWorkout();renderDashboard();renderGallery();if(window.renderChatList)renderChatList();renderRecords();renderMaintenance();renderEquipment();updateAdminBadge();if(window.renderTrainer)renderTrainer();
  // Profile pehle render karo, phir photo load karo — ulta karne par
  // profile ki nayi <img> bina src ke reh jati thi aur photo live nahi
  // dikhti thi (Dilip, 2026-12-30: "Photo add krne par live show nhi ho rha h").

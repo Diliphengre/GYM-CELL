@@ -693,7 +693,26 @@ function editEquipment(id){const e=(adminData.equipment||[]).find(x=>x.id===id);
  $('eqSave').textContent='Save Equipment';$('eqName').scrollIntoView({behavior:'smooth',block:'center'});}
 const delEquipment=id=>{if(confirm('Delete this equipment?'))adminAct({action:'equipmentDelete',id},'Equipment deleted.')};
 const BOTTOM_TABS=['profile','attendance','members','leaderboardTab','records','workout','maintenance','equipment','notices','more'];
+// Two-page layout (Dilip, 2026-12-30): pehla page Dashboard, second
+// page Menu (khula section + neeche floating liquid glass tab bar).
+// Tab naam/order/icon wahi hain jo pehle the. Koi bhi section khulne
+// par Menu page aa jata hai; Dashboard pill se pehla page wapas.
+function showPage(page){
+ document.body.classList.toggle('page-dashboard',page==='dashboard');
+ document.body.classList.toggle('page-menu',page==='menu');
+ const d=$('pageDashBtn'),m=$('pageMenuBtn');
+ if(d)d.classList.toggle('on',page==='dashboard');
+ if(m)m.classList.toggle('on',page==='menu');
+ if(page==='menu'&&!document.querySelector('section.on'))showSection(lastMainTab||'profile');
+ window.scrollTo({top:0,behavior:'smooth'});
+}
+function openDashSection(id){showSection(id);window.scrollTo({top:0,behavior:'smooth'})}
 function showSection(id){
+ document.body.classList.remove('page-dashboard');
+ document.body.classList.add('page-menu');
+ const d=$('pageDashBtn'),m=$('pageMenuBtn');
+ if(d)d.classList.remove('on');
+ if(m)m.classList.add('on');
  document.querySelectorAll('section').forEach(s=>s.classList.remove('on'));
  $(id).classList.add('on');
  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x.dataset.t===id));

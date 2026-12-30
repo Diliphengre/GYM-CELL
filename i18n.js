@@ -12,6 +12,11 @@ const HI = {
   'Profile': 'प्रोफ़ाइल', 'Attendance': 'उपस्थिति', 'Members': 'सदस्य', 'Leaderboard': 'लीडरबोर्ड',
   'Records': 'रिकॉर्ड', 'Workout': 'वर्कआउट', 'Maintenance': 'रखरखाव', 'Equipment': 'उपकरण',
   'Notices': 'सूचनाएँ', 'Feedback': 'प्रतिक्रिया', 'Gallery': 'गैलरी', 'Chat': 'चैट',
+  'Dashboard': 'डैशबोर्ड', 'Menu': 'मेनू', 'MY STREAK': 'मेरी स्ट्रीक',
+  "TODAY'S WORKOUT": 'आज का वर्कआउट', 'Login to see your streak': 'अपनी स्ट्रीक देखने के लिए लॉगिन करें',
+  'Streak safe 🔥 Today\'s attendance is marked!': 'स्ट्रीक सुरक्षित है 🔥 आज की उपस्थिति लग गई है!',
+  'Come today and save your streak!': 'आज आएँ और अपनी स्ट्रीक बचाएँ!',
+  'Mark your attendance today and start a new streak 🔥': 'आज उपस्थिति लगाएँ और नई स्ट्रीक शुरू करें 🔥',
   'Total members': 'कुल सदस्य', 'Inside now': 'अभी अंदर', 'Entries today': 'आज की एंट्री',
   'Exits today': 'आज के एग्ज़िट', '✅ MARK ATTENDANCE': '✅ उपस्थिति लगाएँ',
   '✅ MARK IN': '✅ इन लगाएँ', '🚪 EXIT / MARK OUT': '🚪 बाहर / आउट लगाएँ',
@@ -295,7 +300,7 @@ function hiTranslate(text) {
 function langSkip(node) {
   const el = node.nodeType === 1 ? node : node.parentElement;
   if (!el) return true;
-  if (el.closest('.chat-msg, .chat-row-main, #noticeList .card, #langMenu, script, style')) return true;
+  if (el.closest('.chat-msg, .chat-row-main, #noticeList .card, #dashNotice .card, #langMenu, script, style')) return true;
   return false;
 }
 function translateTree(root) {
