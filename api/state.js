@@ -401,7 +401,7 @@ function adminStatePayload(s) {
   return {
     ok: true,
     joinRequests: s.joinRequests.filter(r => r.status === 'pending').map(({ pinHash, pinSalt, ...r }) => r),
-    complaints: (s.complaints || []).filter(c => c.status === 'pending'),
+    complaints: [...(s.complaints || [])].sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) || Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 100),
     profileRequests: (s.profileRequests || []).filter(r => r.status === 'pending'),
     members: s.members.map(({ pinHash, pinSalt, deviceHash, profilePic, ...m }) => ({ ...m, hasPin: !!pinHash, hasPic: !!profilePic,
       chatWarnings: m.chatWarnings || 0, chatBlocked: !!m.chatBlocked })),
@@ -668,13 +668,14 @@ export default async function handler(req, res) {
       case 'complaintAdd': {
         if (!Array.isArray(s.complaints)) s.complaints = [];
         if (s.complaints.filter(c => c.status === 'pending').length >= 100)
-          return res.status(400).json({ error: 'Too many complaints are already pending. Please tell the IC Gym Cell directly.' });
+          return res.status(400).json({ error: 'Too many complaints and demands are already pending. Please tell the IC Gym Cell directly.' });
         if (String(b.name || '').length > 80 || String(b.machine || '').length > 120 || String(b.detail || '').length > 1000)
-          return res.status(400).json({ error: 'Please keep your name, machine name and problem detail shorter.' });
-        const name = clean(b.name, 80), machine = clean(b.machine, 120), detail = clean(b.detail, 1000);
-        if (!name) return res.status(400).json({ error: 'Your name is required.' });
-        if (!machine) return res.status(400).json({ error: 'Machine / equipment name is required.' });
-        if (!detail) return res.status(400).json({ error: 'Please describe the problem.' });
+          return res.status(400).json({ error: 'Please keep your name, item name and detail shorter.' });
+        const type = b.type === 'demand' ? 'demand' : 'complaint';
+        let name = clean(b.name, 80), batch = clean(b.batch, 10), shift = clean(b.shift, 20), designation = '';
+        const machine = clean(b.machine, 120), detail = clean(b.detail, 1000);
+        if (batch && !/^\d{4}$/.test(batch)) return res.status(400).json({ error: 'Batch must be a 4-digit year, for example 2024, or leave it blank.' });
+        if (shift && !['Morning', 'Evening'].includes(shift)) shift = '';
         let phone = '';
         if (clean(b.phone, 20)) {
           let digits = String(b.phone).replace(/\D/g, '');
@@ -683,25 +684,34 @@ export default async function handler(req, res) {
           if (!/^\d{10}$/.test(digits)) return res.status(400).json({ error: 'Enter a valid 10-digit mobile number, or leave it blank.' });
           phone = digits;
         }
+        // Logged-in member: details come from their own member record.
+        if (me) { name = me.name; batch = me.batch || ''; shift = me.shift || ''; designation = me.designation || ''; phone = phone10(me.phone); }
+        if (!name) return res.status(400).json({ error: 'Your name is required.' });
+        if (!machine) return res.status(400).json({ error: type === 'demand' ? 'Please write what you are demanding.' : 'Machine / equipment name is required.' });
+        if (!detail) return res.status(400).json({ error: type === 'demand' ? 'Please describe your demand.' : 'Please describe the problem.' });
         const { image, error: imageError } = validNoticeImage(b.image, 'Complaint photo');
         if (imageError) return res.status(400).json({ error: imageError });
-        const complaint = { id: uid(), name, machine, detail, phone, status: 'pending', createdAt: new Date().toISOString() };
+        const complaint = { id: uid(), type, name, batch, shift, designation, memberId: me ? me.id : '', machine, detail, phone, status: 'pending', createdAt: new Date().toISOString() };
         if (image) complaint.image = image;
         s.complaints.unshift(complaint);
-        notify('complaint', 'New complaint received', 'A student complaint about ' + machine + ' is waiting in the Admin Panel.');
+        s.complaints = s.complaints.slice(0, 200);
+        notify('complaint', type === 'demand' ? 'New demand received' : 'New complaint received',
+          'A student ' + type + ' about ' + machine + ' is waiting in the Admin Panel.');
         break;
       }
       case 'complaintApprove': case 'complaintReject': {
         if (needAdmin()) return;
         if (!Array.isArray(s.complaints)) s.complaints = [];
         const c = s.complaints.find(x => x.id === b.id && x.status === 'pending');
-        if (!c) return res.status(400).json({ error: 'Complaint not found.' });
-        s.complaints = s.complaints.filter(x => x.id !== c.id);
-        const decidedAt = logAdmin((b.action === 'complaintApprove' ? 'Complaint approved: ' : 'Complaint rejected: ') + c.machine);
+        if (!c) return res.status(400).json({ error: 'Complaint / demand not found.' });
+        const typeLabel = c.type === 'demand' ? 'Demand' : 'Complaint';
+        const decidedAt = logAdmin(typeLabel + (b.action === 'complaintApprove' ? ' approved: ' : ' rejected: ') + c.machine);
+        c.status = b.action === 'complaintApprove' ? 'approved' : 'rejected';
+        c.decidedBy = adminName(); c.decidedAt = decidedAt;
         if (b.action === 'complaintApprove') {
           if (!Array.isArray(s.maintenance)) s.maintenance = [];
-          const entry = { id: uid(), title: c.machine, description: c.detail, status: 'Pending', cost: 0,
-            date: dayIST(c.createdAt), createdAt: c.createdAt, reportedBy: c.name,
+          const entry = { id: uid(), type: c.type || 'complaint', title: c.machine, description: c.detail, status: 'Pending', cost: 0,
+            date: dayIST(c.createdAt), createdAt: c.createdAt, reportedBy: c.name, phone: c.phone || '',
             approvedBy: adminName(), approvedAt: decidedAt };
           if (c.image) entry.image = c.image;
           s.maintenance.unshift(entry);

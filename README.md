@@ -51,8 +51,9 @@ Both apps open the live GYM CELL web app full-screen, so every update appears au
 - Mobile numbers are visible only in the Admin Panel, not to everyone.
 
 ## Maintenance and Equipment
-- If a machine is faulty, a student can send a complaint through "Report a Problem", with a photo.
-- After admin approval, the complaint appears in Maintenance as Pending, and becomes Done when the work is finished.
+- A student can send a **Complaint** (for example, a faulty machine) or a **Demand** (for example, new equipment) through "Complaint & Demand", with a photo.
+- After admin approval, it appears in Maintenance as Pending, and becomes Done when the work is finished.
+- In the Admin Panel, **Download Record** downloads the monthly attendance record as PDF or Excel (CSV), and every complaint/demand can be downloaded as a formal application PDF addressed to the Principal and Controller, GMC Barmer.
 - Repair expenses and their total are visible only in the Admin Panel, never public.
 - The Equipment list shows every machine's quantity and condition — Good, Needs Repair, or Out of Order.
 

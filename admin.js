@@ -51,8 +51,9 @@ function organiseAdminPanel(){
  const defs=[
   ['join','🙋 Pending join requests',/^Pending join requests/],
   ['profileReq','👤 Profile update requests',/^Profile update requests/],
-  ['complaints','🛠️ Student Complaints',/^Student Complaints/],
+  ['complaints','🛠️ Complaint & Demand',/^Complaint & Demand/],
   ['attendance','🗓️ Attendance Records',/^Attendance Records/],
+  ['download','⬇️ Download Record',/^Download Record/],
   ['members','👥 Members',/^(Members \(|Add member directly|Chat blocked members)/],
   ['notices','📢 Notices',/^(Post a notice|Manage notices)/],
   ['maintenance','🔧 Maintenance',/^Maintenance record/],
@@ -148,6 +149,7 @@ let adminAttDate='',adminAttSearch='';
 const dayISTClient=t=>new Date(t).toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
 const timeIST=t=>t?new Date(t).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}):'—';
 function fillAdminAttendance(){
+ const dl=$('dlMonth');if(dl&&!dl.value)dl.value=dayISTClient(Date.now()).slice(0,7);
  const box=$('adminAttendanceBox');if(!box||!adminData)return;
  if(!adminAttDate)adminAttDate=dayISTClient(Date.now());
  const visits=adminData.visits||[];
@@ -348,4 +350,232 @@ async function removeProfilePic(){
   Object.keys(picUrlCache).forEach(k=>delete picUrlCache[k]);
   render();renderProfile();show('Profile photo removed.');
  }catch(e){show(e.message,false)}
+}
+
+// ---------- Download Record + Complaint/Demand application PDF ----------
+// (Dilip, 2026-12-30) PDF browser mein hi banta hai — koi bahar ki
+// library nahi, isliye offline/installed app mein bhi chalega. Data
+// sirf Admin Panel ke adminData se aata hai (mobile sirf admin ko).
+const pdfClean=t=>String(t??'').replace(/[—–]/g,'-').replace(/[‘’]/g,"'").replace(/[“”]/g,'"')
+ .replace(/₹/g,'Rs.').replace(/[^\x20-\x7E]/g,'').replace(/\s+/g,' ').trim();
+const pdfEsc=t=>pdfClean(t).replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
+function pdfWrap(text,maxChars){
+ const words=pdfClean(text).split(' ').filter(Boolean),lines=[];let cur='';
+ for(const w of words){
+  if(cur&&((cur+' '+w).length>maxChars)){lines.push(cur);cur=w}
+  else cur=cur?cur+' '+w:w;
+  while(cur.length>maxChars){lines.push(cur.slice(0,maxChars));cur=cur.slice(maxChars)}
+ }
+ if(cur)lines.push(cur);
+ return lines.length?lines:[''];
+}
+// pages: [{ops:[...], image:{bytes,w,h,x,y,dw,dh}|null}]
+function buildPdfBlob(pages){
+ const enc=new TextEncoder(),chunks=[];let len=0;const offsets=[];
+ const push=data=>{const b=typeof data==='string'?enc.encode(data):data;chunks.push(b);len+=b.length};
+ push('%PDF-1.4\n');
+ const obj=(n,body)=>{offsets[n]=len;push(n+' 0 obj\n');push(body);push('\nendobj\n')};
+ // 1 catalog, 2 pages, 3 Helvetica, 4 Helvetica-Bold; page i: 5+i*3...
+ const pageIds=pages.map((_,i)=>5+i*3);
+ obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+ obj(2,'<< /Type /Pages /Kids ['+pageIds.map(id=>id+' 0 R').join(' ')+'] /Count '+pages.length+' >>');
+ obj(3,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+ obj(4,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+ pages.forEach((pg,i)=>{
+  const pid=pageIds[i],cid=pid+1,iid=pid+2;
+  const res='/Font << /F1 3 0 R /F2 4 0 R >>'+(pg.image?' /XObject << /Im1 '+iid+' 0 R >>':'');
+  obj(pid,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << '+res+' >> /Contents '+cid+' 0 R >>');
+  const stream=pg.ops.join('\n');
+  offsets[cid]=len;push(cid+' 0 obj\n<< /Length '+enc.encode(stream).length+' >>\nstream\n'+stream+'\nendstream\nendobj\n');
+  if(pg.image){
+   offsets[iid]=len;
+   push(iid+' 0 obj\n<< /Type /XObject /Subtype /Image /Width '+pg.image.w+' /Height '+pg.image.h+
+    ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+pg.image.bytes.length+' >>\nstream\n');
+   push(pg.image.bytes);push('\nendstream\nendobj\n');
+  }
+ });
+ const total=5+pages.length*3,xrefAt=len;
+ let xref='xref\n0 '+total+'\n0000000000 65535 f \n';
+ for(let n=1;n<total;n++)xref+=String(offsets[n]||0).padStart(10,'0')+' 00000 n \n';
+ push(xref+'trailer\n<< /Size '+total+' /Root 1 0 R >>\nstartxref\n'+xrefAt+'\n%%EOF');
+ return new Blob(chunks,{type:'application/pdf'});
+}
+const pdfText=(t,x,y,size,bold)=>'BT /'+(bold?'F2':'F1')+' '+size+' Tf 0 0 0 rg '+x+' '+y+' Td ('+pdfEsc(t)+') Tj ET';
+const pdfCenter=(t,y,size,bold)=>pdfText(t,Math.max(40,297-pdfClean(t).length*size*0.28),y,size,bold);
+const pdfLine=(x1,y1,x2,y2)=>'0.6 w 0.45 0.05 0.1 RG '+x1+' '+y1+' m '+x2+' '+y2+' l S';
+function downloadBlob(blob,name){
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+ document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+const monthLabel=ym=>{const[y,m]=ym.split('-').map(Number);
+ return new Date(Date.UTC(y,m-1,1)).toLocaleDateString('en-IN',{month:'long',year:'numeric',timeZone:'UTC'})};
+function monthlyData(){
+ const el=$('dlMonth');
+ const ym=(el&&el.value)||dayISTClient(Date.now()).slice(0,7);
+ const members={};(adminData.members||[]).forEach(m=>members[m.id]=m);
+ const visits=(adminData.visits||[]).filter(v=>dayISTClient(v.inAt).startsWith(ym))
+  .sort((a,b)=>Date.parse(a.inAt)-Date.parse(b.inAt));
+ const per={};
+ visits.forEach(v=>{
+  const p=per[v.memberId]=per[v.memberId]||{m:members[v.memberId]||{name:'Member'},days:new Set(),entries:0,exits:0};
+  p.days.add(dayISTClient(v.inAt));p.entries++;if(v.outAt)p.exits++;
+ });
+ const summary=Object.values(per).sort((a,b)=>b.days.size-a.days.size||String(a.m.name).localeCompare(String(b.m.name)));
+ return {ym,members,visits,summary};
+}
+function downloadMonthlyExcel(){
+ if(!adminData)return show('Admin Panel data is not loaded yet.',false);
+ const {ym,members,visits,summary}=monthlyData();
+ const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const rows=[['GYM CELL - Government Medical College, Barmer'],
+  ['Monthly Attendance Record - '+monthLabel(ym)],[],
+  ['Summary'],['Name','Batch','Shift','Mobile','Visit days','Entries','Exits']];
+ summary.forEach(p=>rows.push([p.m.name,p.m.batch||'No batch',p.m.shift||'',p.m.phone||'',p.days.size,p.entries,p.exits]));
+ rows.push([],['Daily entries'],['Date','Name','Batch','Shift','Mobile','In time','Out time']);
+ visits.forEach(v=>{const m=members[v.memberId]||{};
+  rows.push([dayISTClient(v.inAt),m.name||'Member',m.batch||'No batch',m.shift||'',m.phone||'',
+   timeIST(v.inAt),v.outAt?timeIST(v.outAt)+(v.autoOut?' (auto)':''):'Still inside'])});
+ const csv='\uFEFF'+rows.map(r=>r.map(q).join(',')).join('\r\n');
+ downloadBlob(new Blob([csv],{type:'text/csv;charset=utf-8'}),'gym-cell-attendance-'+ym+'.csv');
+ show('✅ Monthly attendance Excel (CSV) downloading — '+monthLabel(ym)+'.');
+}
+function downloadMonthlyPdf(){
+ if(!adminData)return show('Admin Panel data is not loaded yet.',false);
+ const {ym,members,visits,summary}=monthlyData();
+ const pages=[];let ops=[],y=0;
+ const header=()=>{
+  ops.push(pdfCenter('GYM CELL - Government Medical College, Barmer',800,15,true));
+  ops.push(pdfCenter('Monthly Attendance Record - '+monthLabel(ym),780,12,true));
+  ops.push(pdfLine(40,768,555,768));y=748;
+ };
+ const newPage=()=>{pages.push({ops});ops=[];header()};
+ header();
+ ops.push(pdfText('Summary: '+summary.length+' students, '+visits.length+' entries',40,y,11,true));y-=20;
+ const cols=[40,215,270,330,425,475,520];
+ const head=['Name','Batch','Shift','Mobile','Days','Entries','Exits'];
+ head.forEach((h,i)=>ops.push(pdfText(h,cols[i],y,10,true)));y-=6;
+ ops.push(pdfLine(40,y,555,y));y-=16;
+ if(!summary.length){ops.push(pdfText('No attendance in this month.',40,y,11));y-=18}
+ summary.forEach(p=>{
+  if(y<60)newPage();
+  const vals=[String(p.m.name||'').slice(0,30),p.m.batch||'No batch',p.m.shift||'-',p.m.phone||'-',
+   String(p.days.size),String(p.entries),String(p.exits)];
+  vals.forEach((v,i)=>ops.push(pdfText(v,cols[i],y,10)));y-=16;
+ });
+ y-=14;if(y<90)newPage();
+ ops.push(pdfText('Daily entries',40,y,12,true));y-=20;
+ const dcols=[40,110,285,340,400,480];
+ const dhead=['Date','Name','Batch','Shift','In','Out'];
+ dhead.forEach((h,i)=>ops.push(pdfText(h,dcols[i],y,10,true)));y-=6;
+ ops.push(pdfLine(40,y,555,y));y-=16;
+ if(!visits.length){ops.push(pdfText('No entries in this month.',40,y,11));y-=18}
+ visits.forEach(v=>{
+  if(y<60)newPage();
+  const m=members[v.memberId]||{};
+  const vals=[dayISTClient(v.inAt),String(m.name||'Member').slice(0,30),m.batch||'No batch',
+   m.shift||'-',timeIST(v.inAt),v.outAt?timeIST(v.outAt)+(v.autoOut?' (auto)':''):'Still inside'];
+  vals.forEach((val,i)=>ops.push(pdfText(val,dcols[i],y,10)));y-=16;
+ });
+ ops.push(pdfText('Generated from GYM CELL Admin Panel - '+new Date().toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata'}),40,36,9));
+ pages.push({ops});
+ downloadBlob(buildPdfBlob(pages),'gym-cell-attendance-'+ym+'.pdf');
+ show('✅ Monthly attendance PDF downloading — '+monthLabel(ym)+'.');
+}
+async function jpegForPdf(dataUrl){
+ try{
+  const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=dataUrl});
+  const scale=Math.min(1,900/img.naturalWidth);
+  const w=Math.max(1,Math.round(img.naturalWidth*scale)),h=Math.max(1,Math.round(img.naturalHeight*scale));
+  const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+  cv.getContext('2d').drawImage(img,0,0,w,h);
+  const b64=cv.toDataURL('image/jpeg',0.82).split(',')[1];
+  const bin=atob(b64),bytes=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  return {bytes,w,h};
+ }catch(e){return null}
+}
+async function downloadApplicationPdf(id){
+ const c=(adminData&&adminData.complaints||[]).find(x=>x.id===id);
+ if(!c)return show('Complaint / demand not found.',false);
+ const typeLabel=c.type==='demand'?'Demand':'Complaint';
+ const dateStr=new Date(c.createdAt).toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'long',year:'numeric'});
+ const pages=[];let ops=[],y=0,image=null;
+ const header=()=>{
+  ops.push(pdfCenter('GYM CELL - Government Medical College, Barmer',800,15,true));
+  ops.push(pdfLine(40,788,555,788));y=762;
+ };
+ header();
+ ops.push(pdfText('Date: '+dateStr,40,y,11));y-=28;
+ ['To,','The Principal and Controller,','Government Medical College, Barmer'].forEach(l=>{
+  ops.push(pdfText(l,40,y,12));y-=18});
+ y-=10;
+ pdfWrap('Subject: Gym '+typeLabel+' - '+c.machine,78).forEach(l=>{
+  ops.push(pdfText(l,40,y,12,true));y-=18});
+ y-=10;ops.push(pdfText('Respected Sir,',40,y,12));y-=24;
+ const intro=c.type==='demand'
+  ?'I respectfully submit the following demand for the college gym:'
+  :'I respectfully submit the following complaint regarding the college gym:';
+ pdfWrap(intro,88).forEach(l=>{ops.push(pdfText(l,40,y,12));y-=18});
+ y-=6;
+ pdfWrap(c.detail,88).forEach(l=>{
+  if(y<230){pages.push({ops});ops=[];header()}
+  ops.push(pdfText(l,40,y,12));y-=18});
+ if(c.image){
+  const jpg=await jpegForPdf(c.image);
+  if(jpg){
+   const dw=Math.min(300,jpg.w),dh=dw*jpg.h/jpg.w;
+   if(y-dh<210){pages.push({ops});ops=[];header()}
+   y-=8;
+   ops.push('q '+dw+' 0 0 '+dh+' 40 '+(y-dh)+' cm /Im1 Do Q');
+   image={bytes:jpg.bytes,w:jpg.w,h:jpg.h};
+   y-=dh+10;
+   ops.push(pdfText('Photo attached with the '+typeLabel.toLowerCase()+'.',40,y,10));y-=22;
+  }
+ }
+ if(y<200){pages.push({ops,image});ops=[];image=null;header()}
+ y-=8;ops.push(pdfText('Thanking you.',40,y,12));y-=30;
+ ops.push(pdfText('Yours faithfully,',40,y,12));y-=52;
+ ops.push(pdfLine(40,y+14,220,y+14));
+ ops.push(pdfText('(Signature)',40,y,10));y-=24;
+ ops.push(pdfText(pdfClean(c.name),40,y,12,true));y-=18;
+ if(c.designation){ops.push(pdfText(c.designation,40,y,11));y-=17}
+ ops.push(pdfText('Batch: '+(c.batch||'No batch')+(c.shift?'   Shift: '+c.shift+' shift':''),40,y,11));y-=17;
+ if(c.phone){ops.push(pdfText('Mobile: '+c.phone,40,y,11));y-=17}
+ pages.push({ops,image});
+ const safe=pdfClean(c.name).replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'')||'member';
+ downloadBlob(buildPdfBlob(pages),'gym-cell-'+typeLabel.toLowerCase()+'-application-'+safe+'.pdf');
+ show('✅ '+typeLabel+' application PDF downloading.');
+}
+
+// Complaint & Demand form helpers (split from app.js for deploy size)
+async function complaintPhotoChosen(input){
+ const file=input.files&&input.files[0];
+ if(!file)return;
+ $('cPhotoPreview').innerHTML='<p class="muted">Compressing photo…</p>';
+ try{
+  pendingComplaintImage=await fileToNoticeImage(file);
+  $('cPhotoPreview').innerHTML=`<img src="${pendingComplaintImage}" alt="Selected complaint photo preview">
+  <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="clearComplaintPhoto()">Remove photo</button></div>
+  <p class="muted">Photo ready. It will be sent with your complaint.</p>`;
+ }catch(e){pendingComplaintImage='';input.value='';$('cPhotoPreview').innerHTML='';show(e.message,false)}
+}
+function clearComplaintPhoto(){pendingComplaintImage='';const input=$('cPhoto');if(input)input.value='';const p=$('cPhotoPreview');if(p)p.innerHTML=''}
+async function sendComplaint(){
+ const type=$('cType')?$('cType').value:'complaint';
+ try{const d=await api({action:'complaintAdd',type,name:$('cName').value,batch:$('cBatch')?$('cBatch').value:'',
+   shift:$('cShift')?$('cShift').value:'',machine:$('cMachine').value,
+   detail:$('cDetail').value,phone:$('cPhone').value,image:pendingComplaintImage});
+  S=d.state;render();
+  $('cMachine').value='';$('cDetail').value='';clearComplaintPhoto();
+  if(!me()){$('cName').value='';if($('cBatch'))$('cBatch').value='';if($('cShift'))$('cShift').value='';$('cPhone').value=''}
+  show(type==='demand'?'✅ Demand sent. It will appear in the list below after the admin approves it.':'✅ Complaint sent. It will appear in the Maintenance list after the admin approves it.');
+ }catch(e){show(e.message,false)}
+}
+// Logged-in member ke naam/batch/shift/mobile Complaint & Demand form
+// mein apne aap bhar jate hain (khali field hi bharta hai, typing nahi mit-ti).
+function fillComplaintForm(){
+ if(!me())return;
+ const set=(id,v)=>{const el=$(id);if(el&&v&&!el.value)el.value=v};
+ set('cName',S.me.name);set('cBatch',S.me.batch);set('cShift',S.me.shift);set('cPhone',S.me.phone);
 }

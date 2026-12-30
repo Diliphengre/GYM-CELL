@@ -104,19 +104,22 @@
 <div id="studentRecords"></div></section>
 
 <section id="maintenance"><h2>Maintenance</h2>
-<h3 style="margin-top:4px">Report a Problem</h3>
-<p class="muted">Is a machine not working? Tell us here. Your complaint will appear in the Maintenance list below after the admin approves it. Your mobile number is visible only to the admin.</p>
+<h3 style="margin-top:4px">Complaint &amp; Demand</h3>
+<p class="muted">Is a machine not working, or do you need something new in the gym? Send a Complaint or a Demand here. It will appear in the list below after the admin approves it. Your mobile number is visible only to the admin.</p>
+<label>Type</label><select id="cType"><option value="complaint">Complaint</option><option value="demand">Demand</option></select>
 <label>Your name</label><input id="cName" autocomplete="name" maxlength="80">
-<label>Machine / equipment</label><input id="cMachine" list="equipmentOptions" maxlength="120" placeholder="e.g. Treadmill">
+<div class="row"><div><label>Batch</label><input id="cBatch" inputmode="numeric" maxlength="4" placeholder="e.g. 2024"></div>
+<div><label>Shift</label><select id="cShift"><option value="">Select shift</option><option>Morning</option><option>Evening</option></select></div></div>
+<label>Machine / equipment / demand item</label><input id="cMachine" list="equipmentOptions" maxlength="120" placeholder="e.g. Treadmill">
 <datalist id="equipmentOptions"></datalist>
-<label>Problem detail</label><textarea id="cDetail" rows="3" maxlength="1000" placeholder="What is wrong?"></textarea>
+<label>Detail</label><textarea id="cDetail" rows="3" maxlength="1000" placeholder="What is wrong, or what do you need?"></textarea>
 <label>Mobile number (optional)</label><input id="cPhone" inputmode="tel" autocomplete="tel" placeholder="10-digit mobile number">
 <label>Photo (optional)</label><input id="cPhoto" type="file" accept="image/*" onchange="complaintPhotoChosen(this)">
 <p class="muted">Choose a photo from gallery or camera. It is compressed automatically before sending.</p>
 <div class="img-preview" id="cPhotoPreview"></div>
-<button class="btn" onclick="sendComplaint()">Send Complaint</button>
+<button class="btn" onclick="sendComplaint()">Send Complaint / Demand</button>
 <h3 style="margin-top:26px">Maintenance list</h3>
-<p class="muted">Machine / equipment complaints and repair status. Admin can add or update entries from Admin Login (at the bottom of the page).</p>
+<p class="muted">Approved complaints, demands and repair status. Admin can add or update entries from Admin Login (at the bottom of the page).</p>
 <div id="maintenanceList"></div></section>
 
 <section id="equipment"><h2>Equipment List</h2>

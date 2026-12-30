@@ -399,12 +399,13 @@ function renderRecords(){
   :'<p class="muted">No student record found.</p>';
 }
 function renderMaintenance(){
+ fillComplaintForm();
  $('equipmentOptions').innerHTML=(S.equipment||[]).map(e=>`<option value="${esc(e.name)}">`).join('');
  const list=S.maintenance||[];
  const pending=list.filter(m=>m.status!=='Done').length;
  $('maintenanceList').innerHTML=(list.length?`<p class="muted">${pending} pending • ${list.length-pending} done</p>`:'')
   +(list.length?list.map(m=>`<div class="card"><b>${esc(m.title)}</b>
-   <span class="tag ${m.status==='Done'?'green':'amber'}">${esc(m.status)}</span>
+   <span class="tag ${m.status==='Done'?'green':'amber'}">${esc(m.status)}</span>${m.type?`<span class="tag ${m.type==='demand'?'':'red'}">${m.type==='demand'?'Demand':'Complaint'}</span>`:''}
    ${m.description?`<p>${esc(m.description)}</p>`:''}
    ${m.image?`<img class="notice-img" src="${esc(m.image)}" alt="${esc(m.title)}" loading="lazy" onclick="openNoticeImage(this.src)">`:''}
    <span class="muted">Date: ${esc(m.date||fmtDate(m.createdAt))}${m.reportedBy?' • Reported by '+esc(m.reportedBy):''}${m.image?' • Tap photo to enlarge':''}</span></div>`).join('')
@@ -684,26 +685,6 @@ async function sendJoin(){
  if(!/^\d{4}$/.test($('jPin').value.trim()))return show('Create a 4-digit PIN (numbers only). You will use it with your mobile number to login.',false);
  try{const d=await api({action:'join',name:$('jName').value,batch:$('jBatch').value,shift:$('jShift').value,designation:$('jDesig').value,phone:$('jPhone').value,memberPin:$('jPin').value.trim()});
   S=d.state;render();$('jPin').value='';show('✅ Join request sent. The IC Gym Cell or the Principal will approve it. After approval, login with your mobile number and PIN.');
- }catch(e){show(e.message,false)}
-}
-async function complaintPhotoChosen(input){
- const file=input.files&&input.files[0];
- if(!file)return;
- $('cPhotoPreview').innerHTML='<p class="muted">Compressing photo…</p>';
- try{
-  pendingComplaintImage=await fileToNoticeImage(file);
-  $('cPhotoPreview').innerHTML=`<img src="${pendingComplaintImage}" alt="Selected complaint photo preview">
-  <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="clearComplaintPhoto()">Remove photo</button></div>
-  <p class="muted">Photo ready. It will be sent with your complaint.</p>`;
- }catch(e){pendingComplaintImage='';input.value='';$('cPhotoPreview').innerHTML='';show(e.message,false)}
-}
-function clearComplaintPhoto(){pendingComplaintImage='';const input=$('cPhoto');if(input)input.value='';const p=$('cPhotoPreview');if(p)p.innerHTML=''}
-async function sendComplaint(){
- try{const d=await api({action:'complaintAdd',name:$('cName').value,machine:$('cMachine').value,
-   detail:$('cDetail').value,phone:$('cPhone').value,image:pendingComplaintImage});
-  S=d.state;render();
-  $('cName').value='';$('cMachine').value='';$('cDetail').value='';$('cPhone').value='';clearComplaintPhoto();
-  show('✅ Complaint sent. It will appear in the Maintenance list after the admin approves it.');
  }catch(e){show(e.message,false)}
 }
 // Secure Admin Panel: PIN lives only in memory (never shown, never saved),
@@ -1107,13 +1088,19 @@ function renderAdmin(){
  <span class="muted">Requested ${fmt(r.createdAt)} • Highlighted rows are the changes — old detail → new detail. Nothing changes until you approve.</span>
  ${diffRowsHtml(r.old,r.new)}
  <div class="row" style="margin-top:12px"><button class="btn small green" onclick="decideProfile('${r.id}','approve')">Approve update</button><button class="btn small" onclick="decideProfile('${r.id}','reject')">Reject</button></div></div>`).join(''):'<p class="muted">No pending profile update requests.</p>'}
- <h3>Student Complaints (${(adminData.complaints||[]).length})</h3>
- ${(adminData.complaints||[]).length?(adminData.complaints||[]).map(c=>`<div class="card"><b>${esc(c.machine)}</b><br>
- <span class="muted">Reported by ${esc(c.name)} • ${fmt(c.createdAt)}${c.phone?' • 📞 '+esc(c.phone):''}</span>
+ <h3>Complaint &amp; Demand (${(adminData.complaints||[]).filter(c=>c.status==='pending').length})</h3>
+ ${(adminData.complaints||[]).length?(adminData.complaints||[]).map(c=>`<div class="card"><b>${esc(c.machine)}</b>
+ <span class="tag ${c.type==='demand'?'':'red'}">${c.type==='demand'?'Demand':'Complaint'}</span><span class="tag ${c.status==='approved'?'green':c.status==='rejected'?'red':'amber'}">${esc(c.status||'pending')}</span><br>
+ <span class="muted">${esc(c.name)}${c.batch?' • Batch '+esc(c.batch):''}${c.shift?' • '+esc(c.shift)+' shift':''} • ${fmt(c.createdAt)}${c.phone?' • 📞 '+esc(c.phone):''}</span>
  <p>${esc(c.detail)}</p>
  ${c.image?`<img class="notice-thumb" src="${esc(c.image)}" alt="${esc(c.machine)}" loading="lazy" onclick="openNoticeImage(this.src)">`:''}
- <div class="row" style="margin-top:10px"><button class="btn small green" onclick="decideComplaint('${c.id}','complaintApprove')">Approve</button><button class="btn small" onclick="decideComplaint('${c.id}','complaintReject')">Reject</button></div></div>`).join(''):'<p class="muted">No pending student complaints.</p>'}
+ ${c.decidedBy?`<div class="by-line">${c.status==='approved'?'✅ Approved':'❌ Rejected'} by ${esc(c.decidedBy)} • ${fmt(c.decidedAt)}</div>`:''}
+ ${c.status==='pending'?`<div class="row" style="margin-top:10px"><button class="btn small green" onclick="decideComplaint('${c.id}','complaintApprove')">Approve</button><button class="btn small" onclick="decideComplaint('${c.id}','complaintReject')">Reject</button></div>`:''}<button class="btn small grey" style="margin-top:8px" onclick="downloadApplicationPdf('${c.id}')">⬇ Download Application (PDF)</button></div>`).join(''):'<p class="muted">No complaints or demands yet.</p>'}
  <h3>Attendance Records</h3><div id="adminAttendanceBox"></div>
+ <h3>Download Record</h3>
+ <p class="muted">Choose a month and download the full monthly attendance record — every student, batch, shift, mobile, visit days and entry/exit times.</p>
+ <label>Month</label><input type="month" id="dlMonth">
+ <div class="row" style="margin-top:10px"><button class="btn small green" onclick="downloadMonthlyPdf()">⬇ Download PDF</button><button class="btn small grey" onclick="downloadMonthlyExcel()">⬇ Download Excel (CSV)</button></div>
  <h3>Add member directly</h3>
  <label>Name</label><input id="aName"><label>Batch</label><input id="aBatch" inputmode="numeric" placeholder="e.g. 2024">
  <label>Shift</label><select id="aShift"><option>Morning</option><option>Evening</option></select>
@@ -1232,7 +1219,7 @@ function resetWorkout(){adminWorkoutDay=$('woDay').value;
 async function adminAct(body,msg){if(!adminUnlocked||(!adminPin&&!adminToken)){show('🔒 Admin Panel is locked. Enter your PIN to open it.',false);return}if(!adminName){askAdminWho();show('👋 Please choose who is in the Admin Panel first.',false);return}try{const d=await api({...body,pin:pin(),adminToken,adminName});if(d.state){S=d.state;if(body.image&&(body.action==='noticeAdd'||body.action==='noticeEdit')){const n=S.notices.find(x=>x.id===(body.clientId||body.id));if(n)n.image=body.image}}try{adminData=await api({action:'adminState',pin:pin(),adminToken})}catch(e){render();show(msg+' (Admin list could not refresh — please lock and reopen the Admin Panel.)');return}render();renderAdmin();show(msg)}catch(e){if(/Wrong admin PIN/i.test(e.message))lockAdmin(false);show(e.message,false)}}
 const decide=(id,a)=>adminAct({action:a,id},a==='approve'?('✅ Approved by '+adminName+' — member added.'):('❌ Rejected by '+adminName+'.'));
 const decideProfile=(id,decision)=>adminAct({action:'profileUpdateDecide',id,decision},decision==='approve'?('✅ Profile update approved by '+adminName+'.'):('❌ Profile update rejected by '+adminName+'.'));
-const decideComplaint=(id,a)=>adminAct({action:a,id},a==='complaintApprove'?('✅ Complaint approved by '+adminName+'.'):('❌ Complaint rejected by '+adminName+'.'));
+const decideComplaint=(id,a)=>adminAct({action:a,id},a==='complaintApprove'?('✅ Approved by '+adminName+'.'):('❌ Rejected by '+adminName+'.'));
 const addMember=()=>adminAct({action:'addMember',name:$('aName').value,batch:$('aBatch').value,shift:$('aShift').value,designation:$('aDesig').value,phone:$('aPhone').value,memberPin:$('aMemberPin').value.trim()},'✅ Member added.');
 const resetMemberPin=(id,name)=>{const v=prompt('Set a new 4-digit PIN for '+name+'. Tell the student this PIN — they will login with it. They will be logged out everywhere.');
  if(v===null)return;
