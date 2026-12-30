@@ -562,3 +562,16 @@ transition:transform .16s ease,background .16s ease,border-color .16s ease}
 .app-qr-canvas{display:block;width:min(272px,74vw);height:auto;border-radius:18px}
 .qr-actions{display:flex;gap:12px;justify-content:center;margin:16px auto 6px;max-width:430px}
 .qr-actions .btn{flex:1;padding:15px 10px;font-size:16px;font-weight:900}
+
+/* Admin notifications: badge on Admin Login + Notifications card */
+.notif-bell{position:relative;display:inline-flex;font-size:15px}
+.notif-badge{position:absolute;top:-9px;right:-13px;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:#e11d2e;color:#fff;font-size:11px;font-weight:800;line-height:19px;text-align:center;box-shadow:0 2px 8px rgba(225,29,46,.65);border:1.5px solid rgba(255,255,255,.85)}
+.notif-card{margin:6px 0 18px;padding:18px;border-radius:26px;background:linear-gradient(150deg,rgba(255,255,255,.13),rgba(255,255,255,.05));border:1px solid rgba(255,215,130,.45);box-shadow:0 14px 34px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.35)}
+.notif-head{display:flex;align-items:center;gap:12px}
+.notif-head .notif-big{font-size:30px;filter:drop-shadow(0 4px 12px rgba(255,190,60,.55))}
+.notif-count{background:#e11d2e;color:#fff;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800;vertical-align:2px}
+.notif-item{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;margin-top:10px;border-radius:18px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);cursor:pointer}
+.notif-item.unread{background:linear-gradient(150deg,rgba(225,29,46,.22),rgba(255,190,60,.10));border-color:rgba(255,150,160,.55)}
+.notif-item .ni-ic{font-size:22px;line-height:1.2}
+.notif-item .ni-dot{width:10px;height:10px;border-radius:50%;background:#e11d2e;margin-top:7px;flex:none;box-shadow:0 0 8px rgba(225,29,46,.9)}
+.notif-item.read .ni-dot{background:transparent;box-shadow:none}

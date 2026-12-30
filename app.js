@@ -267,7 +267,7 @@ function render(){
  const sel=S.members.find(m=>m.id===selected);
  if(sel){const o=openVisit(sel.id);$('markHint').textContent=(o?'You are IN. Tap the button to mark OUT, ':'Tap the button to mark IN, ')+sel.name+'. Location must be within 50 m of the gym.'}
  else $('markHint').textContent='Members only — join and login first, then mark your attendance at the gym (within 50 m).';
- renderWorkout();renderGallery();renderChatList();renderRecords();renderMaintenance();renderEquipment();
+ renderWorkout();renderGallery();renderChatList();renderRecords();renderMaintenance();renderEquipment();updateAdminBadge();
  checkReminder();
 }
 const fmtDate=t=>t?new Date(t).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}):'—';
@@ -745,10 +745,124 @@ function enableFingerprint(){
  });
 }
 const delAdminCred=id=>{if(confirm('Remove '+bioNameFull()+' from that device?'))adminAct({action:'adminCredDelete',id},'Device removed. PIN still works.')};
+
+// ---- Admin notifications + push alerts ----
+function updateAdminBadge(){
+ const n=(adminData&&adminData.notifUnread!=null)?adminData.notifUnread:((S&&S.notifUnread)||0);
+ const b=$('adminBadge');if(!b)return;
+ b.textContent=n>99?'99+':n;b.style.display=n>0?'':'none';
+}
+const NOTIF_ICONS={join:'🙋',complaint:'🛠️',photo:'📸',chat:'🚫',test:'🔔'};
+function notifCardHtml(){
+ const list=(adminData&&adminData.notifications)||[];
+ const unread=(adminData&&adminData.notifUnread)||0;
+ return `<div class="notif-card">
+ <div class="notif-head"><span class="notif-big">🔔</span><div><h3 style="margin:0">Notifications ${unread?`<span class="notif-count">${unread} new</span>`:''}</h3>
+ <p class="muted" style="margin:2px 0 0">New join requests, complaints, gallery photos and chat blocks appear here. Enable alerts to get a phone notification even when the app is closed.</p></div></div>
+ <div id="notifStatus" style="margin:12px 0"><span class="muted">Checking this device…</span></div>
+ <div class="row" style="margin-top:6px">
+ <button class="btn small green" id="notifEnableBtn" onclick="enablePush()">🔔 Enable notifications</button>
+ <button class="btn small grey" onclick="testPush()">Send test</button>
+ ${unread?'<button class="btn small grey" onclick="markAllNotifRead()">Mark all read</button>':''}
+ </div>
+ ${list.length?list.map(n=>`<div class="notif-item ${n.read?'read':'unread'}" onclick="markNotifRead('${esc(n.id)}')">
+ <span class="ni-ic">${NOTIF_ICONS[n.type]||'🔔'}</span>
+ <span style="flex:1"><b>${esc(n.title)}</b><br>${esc(n.body)}<br><span class="muted">${fmt(n.createdAt)}${n.read?'':' • New'}</span></span>
+ <span class="ni-dot"></span></div>`).join('')
+ :'<p class="muted" style="margin-top:12px">No notifications yet. New updates will appear here.</p>'}
+ </div>`;
+}
+const isStandaloneApp=()=>window.matchMedia&&matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const pushSupported=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+async function currentPushSub(){
+ if(!pushSupported())return null;
+ try{const reg=await navigator.serviceWorker.ready;return await reg.pushManager.getSubscription()}catch(e){return null}
+}
+async function updateNotifCard(){
+ const box=$('notifStatus');if(!box)return;
+ const devices=(adminData&&adminData.push&&adminData.push.devices)||0;
+ if(!pushSupported()){
+  box.innerHTML=isAppleDevice()&&!isStandaloneApp()
+   ?'<p class="muted" style="margin:0">📱 <b>iPhone:</b> notifications work from the installed app. In Safari tap <b>Share → Add to Home Screen</b>, open GYM CELL from the Home Screen, open the Admin Panel and tap <b>Enable notifications</b>.</p>'
+   :'<p class="muted" style="margin:0">Notifications are not supported in this browser. Please open this website in '+(isAppleDevice()?'Safari':'Chrome')+' on your phone.</p>';
+  return;
+ }
+ if(Notification.permission==='denied'){
+  box.innerHTML='<p class="muted" style="margin:0">🚫 Notifications are blocked for this app in your phone settings. Please allow notifications for GYM CELL / your browser in Settings, then tap Enable notifications again.</p>';
+  return;
+ }
+ const sub=await currentPushSub();
+ if(sub&&Notification.permission==='granted'){
+  box.innerHTML='<p style="margin:0">✅ <b>Alerts are ON for this device.</b> <span class="muted">('+devices+' device'+(devices===1?'':'s')+' enabled)</span></p>'
+   +'<div style="margin-top:8px"><button class="btn small grey" onclick="disablePush()">Turn off on this device</button></div>';
+  const btn=$('notifEnableBtn');if(btn)btn.style.display='none';
+ }else{
+  box.innerHTML='<p class="muted" style="margin:0">Alerts are off on this device. Tap <b>Enable notifications</b> and allow permission — new join requests and complaints will alert you even when the app is closed.'
+   +(isAppleDevice()&&!isStandaloneApp()?' On iPhone, first add GYM CELL to the Home Screen (Safari Share → Add to Home Screen) and enable from the installed app.':'')
+   +(devices?' <br>('+devices+' other device'+(devices===1?'':'s')+' already enabled)':'')+'</p>';
+ }
+}
+const urlB64ToUint8=b64=>{const pad='='.repeat((4-b64.length%4)%4);const raw=atob((b64+pad).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(raw,c=>c.charCodeAt(0))};
+async function enablePush(){
+ buzzTick();
+ if(!pushSupported()){
+  show(isAppleDevice()?'📱 iPhone par pehle Safari se Share → Add to Home Screen karein, phir Home Screen wale app se Enable karein.':'Notifications are not supported in this browser. Please use Chrome on your phone.',false);
+  updateNotifCard();return;
+ }
+ const key=adminData&&adminData.push&&adminData.push.vapidPublicKey;
+ if(!key)return show('Notifications are not ready on the server yet. Please try again later.',false);
+ try{
+  const perm=await Notification.requestPermission();
+  if(perm!=='granted'){show('Notification permission was not allowed. Please allow it to get alerts.',false);updateNotifCard();return}
+  const reg=await navigator.serviceWorker.ready;
+  let sub=await reg.pushManager.getSubscription();
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlB64ToUint8(key)});
+  const d=await api({action:'pushSubscribe',pin:pin(),adminToken,subscription:sub.toJSON(),label:bioDeviceLabel()});
+  if(adminData&&adminData.push)adminData.push.devices=d.devices;
+  show('🔔 Notifications enabled on this device. New updates will alert you.');
+  updateNotifCard();
+ }catch(e){show('Notifications could not be enabled: '+e.message,false);updateNotifCard()}
+}
+async function disablePush(){
+ try{
+  const sub=await currentPushSub();
+  if(sub){await api({action:'pushUnsubscribe',pin:pin(),adminToken,endpoint:sub.endpoint});await sub.unsubscribe()}
+  if(adminData&&adminData.push)adminData.push.devices=Math.max(0,(adminData.push.devices||1)-1);
+  show('Notifications turned off on this device.');
+  const btn=$('notifEnableBtn');if(btn)btn.style.display='';
+  updateNotifCard();
+ }catch(e){show(e.message,false)}
+}
+async function testPush(){
+ buzzTick();
+ try{
+  const d=await api({action:'pushTest',pin:pin(),adminToken});
+  show('🔔 Test notification sent to '+d.devices+' device'+(d.devices===1?'':'s')+'.');
+ }catch(e){show(e.message,false)}
+}
+async function markNotifRead(id){
+ const n=((adminData&&adminData.notifications)||[]).find(x=>x.id===id);
+ if(!n||n.read)return;
+ try{
+  const d=await api({action:'notifMarkRead',pin:pin(),adminToken,id});
+  adminData.notifications=d.notifications;adminData.notifUnread=d.notifUnread;
+  if(S)S.notifUnread=d.notifUnread;
+  renderAdmin();
+ }catch(e){show(e.message,false)}
+}
+async function markAllNotifRead(){
+ try{
+  const d=await api({action:'notifMarkRead',pin:pin(),adminToken});
+  adminData.notifications=d.notifications;adminData.notifUnread=d.notifUnread;
+  if(S)S.notifUnread=d.notifUnread;
+  renderAdmin();show('✅ All notifications marked as read.');
+ }catch(e){show(e.message,false)}
+}
 function renderAdmin(){
  pendingNoticeImage='';
  const reqs=adminData.joinRequests;
  $('adminBox').innerHTML=`
+ ${notifCardHtml()}
  <div class="bio-card">
  <div class="bio-card-head">${bioIcons()}<div><h3 style="margin:0">${bioNameFull()}</h3>
  <p class="muted" style="margin:2px 0 0">Open the Admin Panel with your ${isAppleDevice()?'face or fingerprint':'fingerprint or face'} — no PIN typing. Your PIN always keeps working as backup.</p></div></div>
@@ -849,6 +963,8 @@ function renderAdmin(){
  fillAdminWorkout();
  loadPhotoImages();
  updateBioPanelCard();
+ updateNotifCard();
+ updateAdminBadge();
 }
 const delPhoto=id=>{if(confirm('Remove this gallery photo?')){delete photoImages[id];adminAct({action:'photoDelete',id},'Photo removed.')}};
 function fillAdminWorkout(){

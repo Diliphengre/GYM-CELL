@@ -26,7 +26,7 @@ function workoutPlan(s) {
   }
   return plan;
 }
-const empty = () => ({ members: [], visits: [], joinRequests: [], notices: [], maintenance: [], equipment: [], complaints: [], workout: {}, photos: [], pendingPhotos: [], settings: { whatsappLink: '' }, sessions: [], loginFails: {}, adminCreds: [], adminSessions: [], webauthnChallenges: [] });
+const empty = () => ({ members: [], visits: [], joinRequests: [], notices: [], maintenance: [], equipment: [], complaints: [], workout: {}, photos: [], pendingPhotos: [], settings: { whatsappLink: '' }, sessions: [], loginFails: {}, adminCreds: [], adminSessions: [], webauthnChallenges: [], notifications: [], pushSubs: [] });
 
 async function load() {
   // get() returns null only when the state file does not exist yet (first run).
@@ -316,6 +316,79 @@ function adminTokenOk(s, token) {
   s.adminSessions = (s.adminSessions || []).filter(x => Date.parse(x.expiresAt) > now);
   return s.adminSessions.some(x => x.tokenHash === th);
 }
+
+// --- Admin notifications + Web Push alerts ---
+// Every important update (join request, complaint, gallery photo, chat
+// block) is stored as a notification (last 50) for the Admin Panel list
+// and pushed to the admin phones that enabled alerts. Push payloads carry
+// no private detail (no mobile numbers) — just a short English line.
+function addNotification(s, type, title, body) {
+  if (!Array.isArray(s.notifications)) s.notifications = [];
+  const n = { id: uid(), type, title, body, createdAt: new Date().toISOString(), read: false };
+  s.notifications.unshift(n);
+  s.notifications = s.notifications.slice(0, 50);
+  return n;
+}
+const unreadCount = s => (s.notifications || []).filter(n => !n.read).length;
+function hkdfExpand(prk, info, len) {
+  const out = []; let t = Buffer.alloc(0), counter = 1;
+  while (Buffer.concat(out).length < len) {
+    t = crypto.createHmac('sha256', prk).update(Buffer.concat([t, info, Buffer.from([counter++])])).digest();
+    out.push(t);
+  }
+  return Buffer.concat(out).subarray(0, len);
+}
+const hkdfExtract = (salt, ikm) => crypto.createHmac('sha256', salt).update(ikm).digest();
+function vapidJwt(aud) {
+  const pub = Buffer.from(process.env.VAPID_PUBLIC_KEY, 'base64url');
+  const jwk = { kty: 'EC', crv: 'P-256', x: b64url(pub.subarray(1, 33)), y: b64url(pub.subarray(33, 65)), d: process.env.VAPID_PRIVATE_KEY };
+  const head = b64url(Buffer.from(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
+  const body = b64url(Buffer.from(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: process.env.VAPID_SUBJECT || 'mailto:admin@example.com' })));
+  const signer = crypto.createSign('SHA256');
+  signer.update(head + '.' + body); signer.end();
+  const sig = signer.sign({ key: crypto.createPrivateKey({ key: jwk, format: 'jwk' }), dsaEncoding: 'ieee-p1363' });
+  return head + '.' + body + '.' + b64url(sig);
+}
+function encryptPush(sub, payload) {
+  // RFC 8291 aes128gcm content encoding.
+  const uaPublic = fromB64url(sub.keys.p256dh);
+  const authSecret = fromB64url(sub.keys.auth);
+  const ecdh = crypto.createECDH('prime256v1');
+  const asPublic = ecdh.generateKeys();
+  const ecdhSecret = ecdh.computeSecret(uaPublic);
+  const keyInfo = Buffer.concat([Buffer.from('WebPush: info\0'), uaPublic, asPublic]);
+  const ikm = hkdfExpand(hkdfExtract(authSecret, ecdhSecret), keyInfo, 32);
+  const salt = crypto.randomBytes(16);
+  const prk = hkdfExtract(salt, ikm);
+  const cek = hkdfExpand(prk, Buffer.from('Content-Encoding: aes128gcm\0'), 16);
+  const nonce = hkdfExpand(prk, Buffer.from('Content-Encoding: nonce\0'), 12);
+  const cipher = crypto.createCipheriv('aes-128-gcm', cek, nonce);
+  const ct = Buffer.concat([cipher.update(Buffer.concat([Buffer.from(payload), Buffer.from([2])])), cipher.final(), cipher.getAuthTag()]);
+  const rs = Buffer.alloc(4); rs.writeUInt32BE(4096);
+  return Buffer.concat([salt, rs, Buffer.from([asPublic.length]), asPublic, ct]);
+}
+async function sendPushes(s, notifs) {
+  // Best-effort: a failed push never fails the member's action.
+  if (!notifs.length || !process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) return false;
+  if (!Array.isArray(s.pushSubs) || !s.pushSubs.length) return false;
+  let changed = false;
+  for (const n of notifs) {
+    const payload = JSON.stringify({ title: 'GYM CELL — ' + n.title, body: n.body, url: '/#admin', tag: 'gymcell-' + n.type });
+    for (const sub of [...s.pushSubs]) {
+      try {
+        const aud = new URL(sub.endpoint).origin;
+        const res = await fetch(sub.endpoint, { method: 'POST', headers: {
+          Authorization: 'vapid t=' + vapidJwt(aud) + ', k=' + process.env.VAPID_PUBLIC_KEY,
+          TTL: '86400', Urgency: 'high', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream'
+        }, body: encryptPush(sub, payload) });
+        if (res.status === 404 || res.status === 410) { // subscription gone
+          s.pushSubs = s.pushSubs.filter(x => x.endpoint !== sub.endpoint); changed = true;
+        }
+      } catch { /* offline push service — notification list still has it */ }
+    }
+  }
+  return changed;
+}
 function adminStatePayload(s) {
   return {
     ok: true,
@@ -329,6 +402,9 @@ function adminStatePayload(s) {
     visits: s.visits,
     workout: workoutPlan(s),
     photos: (s.photos || []).map(({ image, ...ph }) => ph),
+    notifications: (s.notifications || []).slice(0, 50),
+    notifUnread: unreadCount(s),
+    push: { vapidPublicKey: process.env.VAPID_PUBLIC_KEY || '', devices: (s.pushSubs || []).length },
     studentStats: studentStats(s)
   };
 }
@@ -352,7 +428,7 @@ function publicState(s, me = null) {
       equipment: s.equipment || [],
       studentStats: {}, leaderboard: [], streakChampions: [],
       workout: workoutPlan(s), photos: [],
-      settings: s.settings, gym: GYM, pendingCount: 0
+      settings: s.settings, gym: GYM, pendingCount: 0, notifUnread: unreadCount(s)
     };
   }
   return {
@@ -370,7 +446,8 @@ function publicState(s, me = null) {
     photos: (s.photos || []).map(({ image, ...ph }) => ph),
     settings: s.settings,
     gym: GYM,
-    pendingCount: s.joinRequests.filter(r => r.status === 'pending').length
+    pendingCount: s.joinRequests.filter(r => r.status === 'pending').length,
+    notifUnread: unreadCount(s)
   };
 }
 const MAX_NOTICE_IMAGE_BYTES = 600 * 1024;
@@ -424,6 +501,8 @@ export default async function handler(req, res) {
     const needMember = () => { if (!me) { res.status(403).json({ error: 'Members only. Please join and login first.' }); return true; } return false; };
     const needAdmin = () => { if (!admin()) { res.status(403).json({ error: 'Wrong admin PIN.' }); return true; } return false; };
     let stripEchoImageId = '';
+    const pendingPush = [];
+    const notify = (type, title, body) => pendingPush.push(addNotification(s, type, title, body));
 
     switch (b.action) {
       case 'join': {
@@ -433,6 +512,7 @@ export default async function handler(req, res) {
           return res.status(400).json({ error: 'This mobile number is already registered.' });
         if (!validPin(b.memberPin)) return res.status(400).json({ error: 'Create a 4-digit PIN (numbers only). You will use it with your mobile number to login.' });
         s.joinRequests.push({ id: uid(), ...p, ...pinFields(String(b.memberPin)), status: 'pending', createdAt: new Date().toISOString() });
+        notify('join', 'New join request', p.name + ' has sent a join request. Open the Admin Panel to approve.');
         break;
       }
 
@@ -517,6 +597,7 @@ export default async function handler(req, res) {
         const complaint = { id: uid(), name, machine, detail, phone, status: 'pending', createdAt: new Date().toISOString() };
         if (image) complaint.image = image;
         s.complaints.unshift(complaint);
+        notify('complaint', 'New complaint received', 'A student complaint about ' + machine + ' is waiting in the Admin Panel.');
         break;
       }
       case 'complaintApprove': case 'complaintReject': {
@@ -648,7 +729,9 @@ export default async function handler(req, res) {
         if (abusiveHit(text)) {
           me.chatWarnings = (me.chatWarnings || 0) + 1;
           if (me.chatWarnings >= 2) me.chatBlocked = true;
+          if (me.chatBlocked) notify('chat', 'Chat blocked', me.name + ' used abusive words again and their chat is now blocked.');
           await save(s);
+          if (await sendPushes(s, pendingPush)) await save(s);
           return res.status(200).json({ ok: true, warned: true, blocked: !!me.chatBlocked,
             message: me.chatBlocked
               ? 'Your chat is blocked. Please contact IC Gym Cell.'
@@ -833,6 +916,7 @@ export default async function handler(req, res) {
         const now = new Date();
         s.photos.unshift({ id: uid(), memberId: member.id, name, caption, image, likes: 0,
           createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + PHOTO_TTL_MS).toISOString() });
+        notify('photo', 'New gallery photo', name + ' posted a photo in the Gallery.');
         break;
       }
       case 'photoDelete': {
@@ -862,15 +946,56 @@ export default async function handler(req, res) {
         s.settings.whatsappLink = link;
         break;
       }
+      case 'notifMarkRead': {
+        if (needAdmin()) return;
+        if (!Array.isArray(s.notifications)) s.notifications = [];
+        if (b.id) { const n = s.notifications.find(x => x.id === b.id); if (n) n.read = true; }
+        else for (const n of s.notifications) n.read = true;
+        await save(s);
+        return res.status(200).json({ ok: true, notifUnread: unreadCount(s), notifications: s.notifications.slice(0, 50) });
+      }
+      case 'pushSubscribe': {
+        // Only after Admin PIN / Face ID — nobody else can subscribe.
+        if (needAdmin()) return;
+        const sub = b.subscription || {};
+        const endpoint = clean(sub.endpoint, 600);
+        const p256dh = clean(sub.keys && sub.keys.p256dh, 200);
+        const auth = clean(sub.keys && sub.keys.auth, 100);
+        let okSub = false;
+        try { okSub = new URL(endpoint).protocol === 'https:' && fromB64url(p256dh).length === 65 && fromB64url(auth).length >= 16; } catch { okSub = false; }
+        if (!okSub) return res.status(400).json({ error: 'Notifications could not be enabled on this device. Please try again.' });
+        if (!Array.isArray(s.pushSubs)) s.pushSubs = [];
+        s.pushSubs = s.pushSubs.filter(x => x.endpoint !== endpoint);
+        s.pushSubs.push({ endpoint, keys: { p256dh, auth }, label: clean(b.label, 60) || 'Admin device', createdAt: new Date().toISOString() });
+        s.pushSubs = s.pushSubs.slice(-10);
+        await save(s);
+        return res.status(200).json({ ok: true, devices: s.pushSubs.length });
+      }
+      case 'pushUnsubscribe': {
+        if (needAdmin()) return;
+        const endpoint = clean(b.endpoint, 600);
+        s.pushSubs = (s.pushSubs || []).filter(x => x.endpoint !== endpoint);
+        await save(s);
+        return res.status(200).json({ ok: true, devices: s.pushSubs.length });
+      }
+      case 'pushTest': {
+        if (needAdmin()) return;
+        if (!(s.pushSubs || []).length)
+          return res.status(400).json({ error: 'No device has notifications enabled yet. Tap Enable notifications first.' });
+        const test = { type: 'test', title: 'Test notification', body: 'Notifications are working. New join requests and complaints will alert you here.' };
+        await sendPushes(s, [test]);
+        return res.status(200).json({ ok: true, devices: s.pushSubs.length });
+      }
       case 'resetData': {
         if (needAdmin()) return;
-        const fresh = empty(); fresh.settings = s.settings; fresh.adminCreds = s.adminCreds || [];
+        const fresh = empty(); fresh.settings = s.settings; fresh.adminCreds = s.adminCreds || []; fresh.pushSubs = s.pushSubs || [];
         await save(fresh);
         return res.status(200).json({ ok: true, state: publicState(fresh) });
       }
       default: return res.status(400).json({ error: 'Unknown action.' });
     }
     await save(s);
+    if (await sendPushes(s, pendingPush)) await save(s);
     const out = publicState(s, me);
     if (stripEchoImageId) out.notices = out.notices.map(n => n.id === stripEchoImageId ? { ...n, image: '' } : n);
     return res.status(200).json({ ok: true, state: out });

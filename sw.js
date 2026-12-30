@@ -2,10 +2,10 @@
 // PC Chrome/Edge and Android Chrome.
 // Network-first for everything so live updates are always fresh;
 // the cache is only an offline fallback. /api/ is NEVER cached.
-const CACHE = 'gym-cell-v5';
+const CACHE = 'gym-cell-v7';
 const CORE = ['/', '/index.html', '/style.css', '/app.js', '/manifest.json',
   '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png',
-  '/college-logo.jpg', '/hero.jpg', '/logo.jpg', '/principal.jpg', '/dilip.jpg'];
+  '/college-logo.jpg', '/hero.jpg', '/logo.jpg', '/principal.jpg', '/yog.jpg', '/dilip.jpg'];
 
 self.addEventListener('install', event => {
   event.waitUntil(
@@ -47,5 +47,31 @@ self.addEventListener('fetch', event => {
       })
       .catch(() => caches.match(req, { ignoreSearch: true })
         .then(hit => hit || (req.mode === 'navigate' ? caches.match('/index.html') : Response.error())))
+  );
+});
+
+// Admin push alerts: new join request / complaint / photo / chat block.
+self.addEventListener('push', event => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (e) { data = {}; }
+  const title = data.title || 'GYM CELL';
+  event.waitUntil(self.registration.showNotification(title, {
+    body: data.body || 'You have a new update in the Admin Panel.',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    tag: data.tag || 'gymcell-admin',
+    data: { url: data.url || '/#admin' }
+  }));
+});
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || '/#admin';
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+      for (const client of list) {
+        if ('focus' in client) { client.navigate(url).catch(() => {}); return client.focus(); }
+      }
+      return clients.openWindow(url);
+    })
   );
 });
