@@ -249,19 +249,26 @@ function editNotice(id){const n=S.notices.find(x=>x.id===id);const title=prompt(
 
 // Profile pic: 1:1 crop (drag + pinch/slider zoom, round preview),
 // saved 512x512 (Dilip, 2026-12-30)
-const picUrlCache={};
+const picUrlCache={},picLoading={};
 async function loadProfilePics(){
  const imgs=document.querySelectorAll('img[data-pic-id]');
  for(const img of imgs){
   const id=img.dataset.picId,v=img.dataset.picV||'';
   const key=id+'|'+v;
   if(picUrlCache[key]){if(img.src!==picUrlCache[key])img.src=picUrlCache[key];continue}
+  if(picLoading[key])continue;
+  picLoading[key]=1;
   try{
-   const r=await fetch('/api/state?pic='+encodeURIComponent(id),{headers:authToken?{Authorization:'Bearer '+authToken}:{}});
+   // Version URL mein hai + no-store: nayi photo par purani cached
+   // photo kabhi nahi dikhegi.
+   const r=await fetch('/api/state?pic='+encodeURIComponent(id)+'&v='+encodeURIComponent(v),
+    {cache:'no-store',headers:authToken?{Authorization:'Bearer '+authToken}:{}});
    if(!r.ok)continue;
    const url=URL.createObjectURL(await r.blob());
-   picUrlCache[key]=url;img.src=url;
-  }catch(e){}
+   picUrlCache[key]=url;
+   document.querySelectorAll('img[data-pic-id="'+id+'"]').forEach(el=>{
+    if((el.dataset.picV||'')===v)el.src=url});
+  }catch(e){}finally{delete picLoading[key]}
  }
 }
 let cropState=null;
@@ -339,7 +346,11 @@ async function saveCrop(){
   const d=await api({action:'profilePicSet',image});
   if(d.state)S=d.state;
   Object.keys(picUrlCache).forEach(k=>delete picUrlCache[k]);
-  render();renderProfile();show('✅ Profile photo saved.');
+  // Crop ki hui photo hi turant dikha do (server se load ka intezaar
+  // nahi) — save hote hi profile/members/chat mein nayi photo live.
+  if(S.me)picUrlCache[S.me.id+'|'+(S.me.picUpdatedAt||'')]=image;
+  render();renderProfile();loadProfilePics();
+  show('✅ Photo updated');
  }catch(e){show(e.message,false)}
 }
 async function removeProfilePic(){
@@ -369,32 +380,39 @@ function pdfWrap(text,maxChars){
  if(cur)lines.push(cur);
  return lines.length?lines:[''];
 }
-// pages: [{ops:[...], image:{bytes,w,h,x,y,dw,dh}|null}]
+// pages: [{ops:[...], images:[{name,bytes,w,h}], image:{bytes,w,h}|null}]
 function buildPdfBlob(pages){
  const enc=new TextEncoder(),chunks=[];let len=0;const offsets=[];
  const push=data=>{const b=typeof data==='string'?enc.encode(data):data;chunks.push(b);len+=b.length};
  push('%PDF-1.4\n');
  const obj=(n,body)=>{offsets[n]=len;push(n+' 0 obj\n');push(body);push('\nendobj\n')};
- // 1 catalog, 2 pages, 3 Helvetica, 4 Helvetica-Bold; page i: 5+i*3...
- const pageIds=pages.map((_,i)=>5+i*3);
+ // 1 catalog, 2 pages, 3 Helvetica, 4 Helvetica-Bold; then per page:
+ // page obj, content obj, one obj per image (letterhead logos + photo).
+ let nextId=5;
+ const laid=pages.map(pg=>{
+  const images=(pg.images||(pg.image?[{name:'Im1',...pg.image}]:[])).filter(Boolean);
+  const pid=nextId++,cid=nextId++;
+  const imgs=images.map(im=>({im,iid:nextId++}));
+  return {pg,pid,cid,imgs};
+ });
  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
- obj(2,'<< /Type /Pages /Kids ['+pageIds.map(id=>id+' 0 R').join(' ')+'] /Count '+pages.length+' >>');
+ obj(2,'<< /Type /Pages /Kids ['+laid.map(p=>p.pid+' 0 R').join(' ')+'] /Count '+pages.length+' >>');
  obj(3,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
  obj(4,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
- pages.forEach((pg,i)=>{
-  const pid=pageIds[i],cid=pid+1,iid=pid+2;
-  const res='/Font << /F1 3 0 R /F2 4 0 R >>'+(pg.image?' /XObject << /Im1 '+iid+' 0 R >>':'');
+ laid.forEach(({pg,pid,cid,imgs})=>{
+  const res='/Font << /F1 3 0 R /F2 4 0 R >>'+(imgs.length?
+   ' /XObject << '+imgs.map(({im,iid})=>'/'+im.name+' '+iid+' 0 R').join(' ')+' >>':'');
   obj(pid,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << '+res+' >> /Contents '+cid+' 0 R >>');
   const stream=pg.ops.join('\n');
   offsets[cid]=len;push(cid+' 0 obj\n<< /Length '+enc.encode(stream).length+' >>\nstream\n'+stream+'\nendstream\nendobj\n');
-  if(pg.image){
+  imgs.forEach(({im,iid})=>{
    offsets[iid]=len;
-   push(iid+' 0 obj\n<< /Type /XObject /Subtype /Image /Width '+pg.image.w+' /Height '+pg.image.h+
-    ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+pg.image.bytes.length+' >>\nstream\n');
-   push(pg.image.bytes);push('\nendstream\nendobj\n');
-  }
+   push(iid+' 0 obj\n<< /Type /XObject /Subtype /Image /Width '+im.w+' /Height '+im.h+
+    ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+im.bytes.length+' >>\nstream\n');
+   push(im.bytes);push('\nendstream\nendobj\n');
+  });
  });
- const total=5+pages.length*3,xrefAt=len;
+ const total=nextId,xrefAt=len;
  let xref='xref\n0 '+total+'\n0000000000 65535 f \n';
  for(let n=1;n<total;n++)xref+=String(offsets[n]||0).padStart(10,'0')+' 00000 n \n';
  push(xref+'trailer\n<< /Size '+total+' /Root 1 0 R >>\nstartxref\n'+xrefAt+'\n%%EOF');
@@ -403,6 +421,10 @@ function buildPdfBlob(pages){
 const pdfText=(t,x,y,size,bold)=>'BT /'+(bold?'F2':'F1')+' '+size+' Tf 0 0 0 rg '+x+' '+y+' Td ('+pdfEsc(t)+') Tj ET';
 const pdfCenter=(t,y,size,bold)=>pdfText(t,Math.max(40,297-pdfClean(t).length*size*0.28),y,size,bold);
 const pdfLine=(x1,y1,x2,y2)=>'0.6 w 0.45 0.05 0.1 RG '+x1+' '+y1+' m '+x2+' '+y2+' l S';
+const pdfTextC=(t,x,y,size,bold,rgb)=>'BT /'+(bold?'F2':'F1')+' '+size+' Tf '+rgb+' rg '+x+' '+y+' Td ('+pdfEsc(t)+') Tj ET';
+const pdfCenterC=(t,y,size,bold,rgb)=>pdfTextC(t,Math.max(40,297-pdfClean(t).length*size*0.28),y,size,bold,rgb);
+const pdfRight=(t,y,size,bold)=>pdfText(t,Math.max(40,547-pdfClean(t).length*size*0.56),y,size,bold);
+const pdfRule=(y,w,rgb)=>w+' w '+rgb+' RG 48 '+y+' m 547 '+y+' l S';
 function downloadBlob(blob,name){
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
  document.body.appendChild(a);a.click();a.remove();
@@ -495,54 +517,96 @@ async function jpegForPdf(dataUrl){
   return {bytes,w,h};
  }catch(e){return null}
 }
+// Official letterhead logos for the application PDF (Dilip, 2026-12-30:
+// "Application me gym logo or uper letter official lagna chahiye").
+// GYM CELL logo left, college logo right, fetched once from the site.
+function jpegDims(b){
+ let i=2;
+ while(i<b.length-9){
+  if(b[i]!==0xFF){i++;continue}
+  const m=b[i+1];
+  if(m>=0xC0&&m<=0xCF&&m!==0xC4&&m!==0xC8&&m!==0xCC)
+   return {h:(b[i+5]<<8)|b[i+6],w:(b[i+7]<<8)|b[i+8]};
+  i+=2+((b[i+2]<<8)|b[i+3]);
+ }
+ return null;
+}
+async function jpegFileForPdf(url){
+ try{
+  const r=await fetch(url);
+  if(!r.ok)return null;
+  const bytes=new Uint8Array(await r.arrayBuffer());
+  const d=jpegDims(bytes);
+  return d?{bytes,w:d.w,h:d.h}:null;
+ }catch(e){return null}
+}
+let letterheadCache=null;
+function letterheadLogos(){
+ if(!letterheadCache)
+  letterheadCache=Promise.all([jpegFileForPdf('/logo.jpg'),jpegFileForPdf('/college-logo.jpg')]);
+ return letterheadCache;
+}
 async function downloadApplicationPdf(id){
  const c=(adminData&&adminData.complaints||[]).find(x=>x.id===id);
  if(!c)return show('Complaint / demand not found.',false);
  const typeLabel=c.type==='demand'?'Demand':'Complaint';
  const dateStr=new Date(c.createdAt).toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'long',year:'numeric'});
- const pages=[];let ops=[],y=0,image=null;
+ const [gymLogo,collegeLogo]=await letterheadLogos();
+ const pages=[];let ops=[],y=0,images=[];
+ const MAROON='0.48 0.06 0.12',GOLD='0.72 0.53 0.12',GREY='0.38 0.38 0.38';
  const header=()=>{
-  ops.push(pdfCenter('GYM CELL - Government Medical College, Barmer',800,15,true));
-  ops.push(pdfLine(40,788,555,788));y=762;
+  images=[];
+  if(gymLogo){ops.push('q 66 0 0 66 48 742 cm /Im1 Do Q');images.push({name:'Im1',...gymLogo})}
+  if(collegeLogo){ops.push('q 66 0 0 66 481 742 cm /Im2 Do Q');images.push({name:'Im2',...collegeLogo})}
+  ops.push(pdfCenterC('GYM CELL',788,27,true,MAROON));
+  ops.push(pdfCenterC('Government Medical College, Barmer',766,13.5,true,'0 0 0'));
+  ops.push(pdfCenterC('TRAIN STRONG - STAY CONSISTENT',750,9,true,GOLD));
+  ops.push(pdfRule(736,2.4,MAROON));
+  ops.push(pdfRule(731,0.9,GOLD));
+  // footer
+  ops.push(pdfRule(56,0.9,GOLD));
+  ops.push(pdfCenterC('GYM CELL - Government Medical College, Barmer',42,8.5,false,GREY));
+  y=704;
  };
+ const newPage=()=>{pages.push({ops,images});ops=[];header()};
  header();
- ops.push(pdfText('Date: '+dateStr,40,y,11));y-=28;
+ ops.push(pdfRight('Date: '+dateStr,y,11.5));y-=30;
  ['To,','The Principal and Controller,','Government Medical College, Barmer'].forEach(l=>{
-  ops.push(pdfText(l,40,y,12));y-=18});
- y-=10;
- pdfWrap('Subject: Gym '+typeLabel+' - '+c.machine,78).forEach(l=>{
-  ops.push(pdfText(l,40,y,12,true));y-=18});
- y-=10;ops.push(pdfText('Respected Sir,',40,y,12));y-=24;
+  ops.push(pdfText(l,48,y,12));y-=18});
+ y-=12;
+ pdfWrap('Subject: Gym '+typeLabel+' - '+c.machine,76).forEach(l=>{
+  ops.push(pdfText(l,48,y,12,true));y-=18});
+ y-=12;ops.push(pdfText('Respected Sir,',48,y,12));y-=26;
  const intro=c.type==='demand'
   ?'I respectfully submit the following demand for the college gym:'
   :'I respectfully submit the following complaint regarding the college gym:';
- pdfWrap(intro,88).forEach(l=>{ops.push(pdfText(l,40,y,12));y-=18});
+ pdfWrap(intro,86).forEach(l=>{ops.push(pdfText(l,48,y,12));y-=18});
  y-=6;
- pdfWrap(c.detail,88).forEach(l=>{
-  if(y<230){pages.push({ops});ops=[];header()}
-  ops.push(pdfText(l,40,y,12));y-=18});
+ pdfWrap(c.detail,86).forEach(l=>{
+  if(y<260)newPage();
+  ops.push(pdfText(l,48,y,12));y-=18});
  if(c.image){
   const jpg=await jpegForPdf(c.image);
   if(jpg){
    const dw=Math.min(300,jpg.w),dh=dw*jpg.h/jpg.w;
-   if(y-dh<210){pages.push({ops});ops=[];header()}
+   if(y-dh<240)newPage();
    y-=8;
-   ops.push('q '+dw+' 0 0 '+dh+' 40 '+(y-dh)+' cm /Im1 Do Q');
-   image={bytes:jpg.bytes,w:jpg.w,h:jpg.h};
-   y-=dh+10;
-   ops.push(pdfText('Photo attached with the '+typeLabel.toLowerCase()+'.',40,y,10));y-=22;
+   ops.push('q '+dw+' 0 0 '+dh+' 48 '+(y-dh)+' cm /Im3 Do Q');
+   images.push({name:'Im3',bytes:jpg.bytes,w:jpg.w,h:jpg.h});
+   y-=dh+12;
+   ops.push(pdfText('Photo attached with the '+typeLabel.toLowerCase()+'.',48,y,10));y-=22;
   }
  }
- if(y<200){pages.push({ops,image});ops=[];image=null;header()}
- y-=8;ops.push(pdfText('Thanking you.',40,y,12));y-=30;
- ops.push(pdfText('Yours faithfully,',40,y,12));y-=52;
- ops.push(pdfLine(40,y+14,220,y+14));
- ops.push(pdfText('(Signature)',40,y,10));y-=24;
- ops.push(pdfText(pdfClean(c.name),40,y,12,true));y-=18;
- if(c.designation){ops.push(pdfText(c.designation,40,y,11));y-=17}
- ops.push(pdfText('Batch: '+(c.batch||'No batch')+(c.shift?'   Shift: '+c.shift+' shift':''),40,y,11));y-=17;
- if(c.phone){ops.push(pdfText('Mobile: '+c.phone,40,y,11));y-=17}
- pages.push({ops,image});
+ if(y<220)newPage();
+ y-=10;ops.push(pdfText('Thanking you.',48,y,12));y-=32;
+ ops.push(pdfText('Yours faithfully,',48,y,12));y-=54;
+ ops.push(pdfLine(48,y+14,228,y+14));
+ ops.push(pdfText('(Signature)',48,y,10));y-=26;
+ ops.push(pdfText(pdfClean(c.name),48,y,12,true));y-=18;
+ if(c.designation){ops.push(pdfText(c.designation,48,y,11));y-=17}
+ ops.push(pdfText('Batch: '+(c.batch||'No batch')+(c.shift?'   Shift: '+c.shift+' shift':''),48,y,11));y-=17;
+ if(c.phone){ops.push(pdfText('Mobile: '+c.phone,48,y,11));y-=17}
+ pages.push({ops,images});
  const safe=pdfClean(c.name).replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'')||'member';
  downloadBlob(buildPdfBlob(pages),'gym-cell-'+typeLabel.toLowerCase()+'-application-'+safe+'.pdf');
  show('✅ '+typeLabel+' application PDF downloading.');
