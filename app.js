@@ -1132,7 +1132,7 @@ function renderAdmin(){
   ?'<p class="muted" style="color:#8dffb0;font-weight:800">✅ Email code is set up — the code will come to your email.</p>'
   :'<p class="muted" style="color:#ffd97a;font-weight:800">⚠️ Email code setup is pending: add the email service key (RESEND_API_KEY) in Vercel settings. Until then the code email cannot be sent and your PIN will not change.</p>'}
  <label>Old Admin PIN</label><input id="pinOld" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password">
- <button class="btn small green" onclick="requestPinChangeCode()">Send code to my email</button>
+ <div class="row"><button class="btn small green" onclick="requestPinChangeCode()">Send code to my email</button><button class="btn small grey" onclick="sendTestEmail()">Send test email</button></div>
  <label>Email code (6 digits)</label><input id="pinCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
  <label>New Admin PIN (6 digits)</label><input id="pinNew" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">
  <label>Confirm new PIN</label><input id="pinNew2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">

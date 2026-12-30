@@ -118,6 +118,13 @@ function organiseAdminPanel(){
 
 
 // Change Admin PIN: old PIN -> emailed code -> new PIN (Dilip, 2026-12-30)
+async function sendTestEmail(){
+ buzzTick();
+ try{
+  await api({action:'adminEmailTest',pin:pin(),adminToken,adminName});
+  show('📧 Test email sent to heydiliphengre@gmail.com.');
+ }catch(e){show(e.message,false)}
+}
 async function requestPinChangeCode(){
  buzzTick();
  const oldPin=($('pinOld')||{}).value||'';

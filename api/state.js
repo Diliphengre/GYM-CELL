@@ -470,8 +470,9 @@ function sortedNotices(s) {
 // GMAIL_USER + GMAIL_APP_PASSWORD. No key = honest error, never a fake
 // "mail sent".
 const PIN_CODE_TO = 'heydiliphengre@gmail.com';
+const resendKey = () => process.env.RESEND_API_KEY || process.env.RESEND_API_KEYS || '';
 function emailProvider() {
-  if (process.env.RESEND_API_KEY) return 'resend';
+  if (resendKey()) return 'resend';
   if (process.env.BREVO_API_KEY) return 'brevo';
   if (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) return 'gmail';
   return '';
@@ -519,10 +520,11 @@ async function sendPinCodeEmail(code) {
     if (provider === 'resend') {
       const r = await fetch('https://api.resend.com/emails', {
         method: 'POST',
-        headers: { Authorization: 'Bearer ' + process.env.RESEND_API_KEY, 'Content-Type': 'application/json' },
+        headers: { Authorization: 'Bearer ' + resendKey(), 'Content-Type': 'application/json' },
         body: JSON.stringify({ from: process.env.EMAIL_FROM || 'GYM CELL <onboarding@resend.dev>', to: [PIN_CODE_TO], subject, text })
       });
-      return r.ok;
+      if (!r.ok) { const t = await r.text().catch(() => ''); console.error('Resend email failed', r.status, t.slice(0, 300)); return { ok: false, status: r.status, detail: t.slice(0, 300) }; }
+      return { ok: true };
     }
     if (provider === 'brevo') {
       const r = await fetch('https://api.brevo.com/v3/smtp/email', {
@@ -530,11 +532,41 @@ async function sendPinCodeEmail(code) {
         headers: { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json' },
         body: JSON.stringify({ sender: { name: 'GYM CELL', email: process.env.EMAIL_FROM || PIN_CODE_TO }, to: [{ email: PIN_CODE_TO }], subject, textContent: text })
       });
-      return r.ok;
+      if (!r.ok) { const t = await r.text().catch(() => ''); console.error('Brevo email failed', r.status, t.slice(0, 300)); return { ok: false, status: r.status, detail: t.slice(0, 300) }; }
+      return { ok: true };
     }
-    if (provider === 'gmail') return await sendGmailSmtp(subject, text);
-  } catch { return false; }
-  return false;
+    if (provider === 'gmail') return { ok: await sendGmailSmtp(subject, text) };
+  } catch (e) { console.error('Email send error', e && e.message); return { ok: false, detail: String(e && e.message || '') }; }
+  return { ok: false };
+}
+
+async function sendTestEmail() {
+  // Same provider path as the PIN code mail, test wording only.
+  const subject = 'GYM CELL email test';
+  const text = 'This is a test email from the GYM CELL app. Email code for Admin PIN change is working. Your PIN has not changed.';
+  const provider = emailProvider();
+  try {
+    if (provider === 'resend') {
+      const r = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + resendKey(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from: process.env.EMAIL_FROM || 'GYM CELL <onboarding@resend.dev>', to: [PIN_CODE_TO], subject, text })
+      });
+      if (!r.ok) { const t = await r.text().catch(() => ''); console.error('Resend test email failed', r.status, t.slice(0, 300)); return { ok: false, status: r.status, detail: t.slice(0, 300) }; }
+      return { ok: true };
+    }
+    if (provider === 'brevo') {
+      const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sender: { name: 'GYM CELL', email: process.env.EMAIL_FROM || PIN_CODE_TO }, to: [{ email: PIN_CODE_TO }], subject, textContent: text })
+      });
+      if (!r.ok) { const t = await r.text().catch(() => ''); console.error('Brevo test email failed', r.status, t.slice(0, 300)); return { ok: false, status: r.status, detail: t.slice(0, 300) }; }
+      return { ok: true };
+    }
+    if (provider === 'gmail') return { ok: await sendGmailSmtp(subject, text) };
+  } catch (e) { console.error('Test email error', e && e.message); return { ok: false, detail: String(e && e.message || '') }; }
+  return { ok: false };
 }
 
 function publicState(s, me = null) {
@@ -1349,6 +1381,15 @@ export default async function handler(req, res) {
         await sendPushes(s, [test]);
         return res.status(200).json({ ok: true, devices: s.pushSubs.length });
       }
+      case 'adminEmailTest': {
+        if (needAdmin()) return;
+        if (!emailProvider())
+          return res.status(503).json({ error: 'Email code is not set up yet. Please add the email service key in Vercel settings, then try again.' });
+        const tr = await sendTestEmail();
+        if (!tr.ok)
+          return res.status(502).json({ error: 'Test email could not be sent. Please check the email service setup and try again.' });
+        return res.status(200).json({ ok: true });
+      }
       case 'adminPinChangeRequest': {
         if (needAdmin()) return;
         if (!adminPinOk(s, b.oldPin))
@@ -1366,7 +1407,7 @@ export default async function handler(req, res) {
         s.pinChange = { codeHash: hashPin(code, salt), salt, expiresAt: nowMs + 10 * 60 * 1000,
           attempts: 0, lastSentAt: nowMs, day: new Date().toISOString().slice(0, 10),
           count: prev.day === new Date().toISOString().slice(0, 10) ? (prev.count || 0) + 1 : 1 };
-        const mailOk = await sendPinCodeEmail(code);
+        const mailRes = await sendPinCodeEmail(code); const mailOk = !!(mailRes && mailRes.ok);
         if (!mailOk) {
           s.pinChange = { ...prev, lastSentAt: nowMs };
           await save(s);
