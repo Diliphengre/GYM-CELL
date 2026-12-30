@@ -133,10 +133,6 @@
   {
    "destination": "/api/poster",
    "source": "/poster.jpg"
-  },
-  {
-   "destination": "/api/trainer-gif",
-   "source": "/trainer.gif"
   }
  ],
  "git": {
