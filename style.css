@@ -588,3 +588,45 @@ transition:transform .16s ease,background .16s ease,border-color .16s ease}
 .exit-btn:active,.in-btn:active{transform:scale(.985)}
 .exit-btn:disabled,.in-btn:disabled{opacity:.65}
 @media (prefers-reduced-motion:reduce){.exit-btn,.my-att-status .in-dot{animation:none}}
+
+/* My Profile — top pill on every page + profile page + update request
+   diff in Admin Panel (Dilip, 2026-12-30) */
+.profile-top{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:60;
+display:flex;align-items:center;gap:8px;max-width:min(36vw,220px);padding:6px 14px 6px 7px;border-radius:999px;cursor:pointer;
+border:1px solid rgba(255,215,130,.55);color:#fff;font-weight:900;font-size:13.5px;letter-spacing:.2px;
+background:linear-gradient(150deg,rgba(255,215,130,.22),rgba(255,255,255,.08) 48%,rgba(122,16,32,.55)),rgba(28,16,26,.62);
+box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 12px 28px rgba(0,0,0,.45),0 0 22px rgba(255,190,60,.22);
+-webkit-backdrop-filter:blur(16px) saturate(175%);backdrop-filter:blur(16px) saturate(175%);
+transition:transform .25s cubic-bezier(.2,1.6,.4,1),background .25s ease}
+.profile-top:active{transform:translateX(-50%) scale(.94)}
+.profile-top.on{background:linear-gradient(150deg,rgba(255,215,130,.95),rgba(224,165,46,.92) 55%,rgba(150,95,10,.94));color:#3d2700;border-color:rgba(255,255,255,.65)}
+.pt-avatar{flex:none;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+font-size:15px;font-weight:900;color:#fff;background:linear-gradient(150deg,#ff5a66,#c21427 55%,#7a1020);
+border:2px solid rgba(255,255,255,.75);box-shadow:0 4px 12px rgba(225,29,46,.5)}
+.profile-top.on .pt-avatar{border-color:#fff}
+.pt-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:380px){.profile-top{max-width:32vw;padding:5px 11px 5px 6px;font-size:12.5px}.pt-avatar{width:27px;height:27px;font-size:13.5px}}
+.profile-hero{text-align:center;padding:24px 16px 18px}
+.profile-avatar{width:92px;height:92px;margin:0 auto 12px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+font-size:42px;font-weight:900;color:#fff;background:linear-gradient(150deg,#ff5a66,#c21427 55%,#7a1020);
+border:3px solid rgba(255,215,130,.8);box-shadow:0 0 0 6px rgba(225,29,46,.18),0 16px 38px rgba(0,0,0,.45),0 0 34px rgba(255,70,85,.4)}
+.profile-name{font-size:25px;font-weight:900;line-height:1.15;overflow-wrap:anywhere}
+.profile-rows{margin-top:14px;text-align:left}
+.profile-row{display:flex;justify-content:space-between;gap:14px;padding:11px 4px;border-bottom:1px solid rgba(255,255,255,.12)}
+.profile-row:last-child{border-bottom:0}
+.profile-row .pr-label{color:rgba(255,255,255,.68);font-weight:800;font-size:13.5px;flex:none}
+.profile-row .pr-value{font-weight:800;text-align:right;overflow-wrap:anywhere;min-width:0}
+.req-status{border-radius:20px;padding:15px 16px;margin:14px 0;border:1px solid rgba(255,215,130,.55);
+background:linear-gradient(150deg,rgba(255,190,60,.16),rgba(255,255,255,.05));box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+.req-status.approved{border-color:rgba(120,255,180,.55);background:linear-gradient(150deg,rgba(30,215,96,.16),rgba(255,255,255,.05))}
+.req-status.rejected{border-color:rgba(255,150,160,.55);background:linear-gradient(150deg,rgba(225,29,46,.16),rgba(255,255,255,.05))}
+.diff-row{display:grid;grid-template-columns:80px 1fr;font-size:14.5px;gap:10px;padding:9px 10px;margin-top:8px;border-radius:14px;
+background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.10);align-items:center}
+.diff-row.changed{background:linear-gradient(150deg,rgba(255,190,60,.20),rgba(225,29,46,.12));border-color:rgba(255,215,130,.65)}
+.diff-label{font-size:12.5px;font-weight:900;letter-spacing:.4px;color:rgba(255,255,255,.72);text-transform:uppercase}
+.diff-vals{font-weight:800;overflow-wrap:anywhere;min-width:0}
+.diff-old{color:rgba(255,255,255,.62);text-decoration:line-through;text-decoration-thickness:1.5px}
+.diff-arrow{color:#ffd97a;margin:0 6px}
+.diff-new{color:#ffe9a8}
+.diff-same{color:rgba(255,255,255,.78)}
+@media (max-width:380px){.diff-row{grid-template-columns:76px 1fr;padding:8px}}

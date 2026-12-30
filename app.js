@@ -227,7 +227,8 @@ async function doLogin(){
 }
 async function doLogout(){
  try{const d=await api({action:'logout'});if(d.state)S=d.state}catch(e){}
- authToken='';selected=null;try{localStorage.removeItem('gymcell-token')}catch(e){}
+ authToken='';selected=null;profileFormDirty=false;try{localStorage.removeItem('gymcell-token')}catch(e){}
+ if($('profile')&&$('profile').classList.contains('on'))showSection('join');
  render();show('Logged out. Member data is now hidden on this device.');
 }
 function applyLocks(){
@@ -239,6 +240,94 @@ function applyLocks(){
  const pa=$('gPostingAs');
  if(pa)pa.textContent=me()?('Posting as '+S.me.name+'. Your pic appears in the Gallery right away and disappears after 24 hours.')
   :'Only approved GYM CELL members can post a pic.';
+}
+
+// My Profile: top pill on every page after login (avatar + name), profile
+// page with own details, and profile update REQUESTS — data changes only
+// after admin approval (Dilip, 2026-12-30).
+let profileFormDirty=false;
+const initialOf=name=>(String(name||'?').trim().charAt(0)||'?').toUpperCase();
+const PROFILE_FIELDS=[['name','Name'],['phone','Mobile'],['batch','Batch'],['shift','Shift'],['designation','Designation']];
+const profileFieldVal=(o,k)=>{const v=o?o[k]:'';return v?String(v):(k==='batch'?'No batch':'—')};
+function diffRowsHtml(oldD,newD){
+ return PROFILE_FIELDS.map(([k,label])=>{
+  const o=profileFieldVal(oldD,k),n=profileFieldVal(newD,k),changed=o!==n;
+  return `<div class="diff-row ${changed?'changed':''}"><span class="diff-label">${label}</span>
+  <span class="diff-vals">${changed?`<span class="diff-old">${esc(o)}</span><span class="diff-arrow">→</span><span class="diff-new">${esc(n)}</span>`:`<span class="diff-same">${esc(o)}</span>`}</span></div>`}).join('');
+}
+function renderProfileTop(){
+ const btn=$('profileTop');if(!btn)return;
+ if(!me()){btn.style.display='none';return}
+ btn.style.display='';
+ $('profileTopAvatar').textContent=initialOf(S.me.name);
+ $('profileTopName').textContent=String(S.me.name||'Profile').split(' ')[0];
+ btn.classList.toggle('on',!!($('profile')&&$('profile').classList.contains('on')));
+}
+function openProfile(){
+ if(!me()){goJoinLogin();return}
+ profileFormDirty=false;
+ renderProfile();
+ showSection('profile');
+ $('profile').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function renderProfile(){
+ const box=$('profileBox');if(!box)return;
+ if(!me()){box.innerHTML='<div class="lock-page"><div class="lock-ic">🔒</div><h3>Members Only</h3><p>Please join and login to see your profile.</p><button class="btn" onclick="goJoinLogin()">Join / Login</button></div>';return}
+ const m=S.me,st=(S.studentStats||{})[m.id]||{};
+ const req=m.profileRequest||null;
+ const pending=req&&req.status==='pending'?req:null;
+ const form=pending?req.new:m;
+ let reqHtml='';
+ if(pending){
+  reqHtml=`<div class="req-status"><b>⏳ Profile update request pending</b>
+  <p class="muted" style="margin:6px 0 0">Sent ${fmt(pending.createdAt)}. Your details will change only after the admin approves this request.</p>
+  ${diffRowsHtml(pending.old,pending.new)}
+  <div style="margin-top:12px"><button class="btn small grey" onclick="cancelProfileUpdate()">Cancel request</button></div></div>`;
+ }else if(req&&(req.status==='approved'||req.status==='rejected')){
+  reqHtml=`<div class="req-status ${req.status}"><b>${req.status==='approved'?'✅ Your last profile update was approved':'❌ Your last profile update was not approved'}</b>
+  <p class="muted" style="margin:6px 0 0">${fmt(req.decidedAt||req.createdAt)}${req.status==='rejected'?' — your details are unchanged. You can send a new request below.':''}</p></div>`;
+ }
+ box.innerHTML=`
+ <div class="card profile-hero">
+  <div class="profile-avatar">${esc(initialOf(m.name))}</div>
+  <div class="profile-name">${esc(m.name)}</div>
+  <p class="muted" style="margin:5px 0 8px">${esc(m.designation||'GYM CELL Member')}</p>
+  ${batchTag(m.batch)}<span class="tag">${esc(m.shift)} shift</span>${streakTag(m.id)}
+  <div class="profile-rows">
+   <div class="profile-row"><span class="pr-label">Mobile number</span><span class="pr-value">${esc(m.phone||'—')}</span></div>
+   <div class="profile-row"><span class="pr-label">Batch</span><span class="pr-value">${esc(m.batch||'No batch')}</span></div>
+   <div class="profile-row"><span class="pr-label">Shift</span><span class="pr-value">${esc(m.shift)}</span></div>
+   <div class="profile-row"><span class="pr-label">Designation</span><span class="pr-value">${esc(m.designation||'—')}</span></div>
+   <div class="profile-row"><span class="pr-label">Joined</span><span class="pr-value">${fmtDate(m.createdAt)}</span></div>
+   <div class="profile-row"><span class="pr-label">Streak</span><span class="pr-value">${st.streak||0} 🔥 (best ${st.bestStreak||0})</span></div>
+   <div class="profile-row"><span class="pr-label">Total visit days</span><span class="pr-value">${st.days||0}</span></div>
+  </div>
+ </div>
+ ${reqHtml}
+ <div class="card">
+  <h3 style="margin-top:0">✏️ Update profile</h3>
+  <p class="muted">Change any detail below and send the request. It goes to the Admin Panel with your old and new details — your profile changes only after the admin approves it. If your mobile number changes, you will be logged out and must login with the new number.</p>
+  <label>Full name</label><input id="pName" autocomplete="name" value="${esc(form.name||'')}" oninput="profileFormDirty=true">
+  <label>Mobile number</label><input id="pPhone" inputmode="tel" autocomplete="tel" value="${esc(form.phone||'')}" oninput="profileFormDirty=true">
+  <label>Batch</label><input id="pBatch" inputmode="numeric" placeholder="e.g. 2024" value="${esc(form.batch||'')}" oninput="profileFormDirty=true">
+  <label>Shift</label><select id="pShift" onchange="profileFormDirty=true"><option ${form.shift==='Morning'?'selected':''}>Morning</option><option ${form.shift==='Evening'?'selected':''}>Evening</option></select>
+  <label>Designation</label><input id="pDesig" value="${esc(form.designation||'')}" oninput="profileFormDirty=true">
+  <button class="btn" onclick="sendProfileUpdate()">${pending?'Update my request':'Send update request'}</button>
+ </div>
+ <button class="btn grey" onclick="doLogout()">Logout</button>`;
+}
+async function sendProfileUpdate(){
+ const body={action:'profileUpdateRequest',name:$('pName').value.trim(),phone:$('pPhone').value.trim(),
+  batch:$('pBatch').value.trim(),shift:$('pShift').value,designation:$('pDesig').value.trim()};
+ try{const d=await api(body);if(d.state)S=d.state;profileFormDirty=false;render();renderProfile();
+  show('✅ Update request sent to the Admin Panel. Your details will change after approval.');
+ }catch(e){show(e.message,false)}
+}
+async function cancelProfileUpdate(){
+ if(!confirm('Cancel your pending profile update request?'))return;
+ try{const d=await api({action:'profileUpdateCancel'});if(d.state)S=d.state;profileFormDirty=false;render();renderProfile();
+  show('Profile update request cancelled.');
+ }catch(e){show(e.message,false)}
 }
 function render(){
  const today=new Date().toDateString();
@@ -266,6 +355,8 @@ function render(){
  drawFancyAppQr();
  renderMyAttendance();updateMarkBtn();syncAutoExit();
  renderWorkout();renderGallery();renderChatList();renderRecords();renderMaintenance();renderEquipment();updateAdminBadge();
+ renderProfileTop();
+ if($('profile')&&$('profile').classList.contains('on')&&!profileFormDirty)renderProfile();
  checkReminder();
 }
 const fmtDate=t=>t?new Date(t).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}):'—';
@@ -863,13 +954,13 @@ function updateAdminBadge(){
  const b=$('adminBadge');if(!b)return;
  b.textContent=n>99?'99+':n;b.style.display=n>0?'':'none';
 }
-const NOTIF_ICONS={join:'🙋',complaint:'🛠️',photo:'📸',chat:'🚫',test:'🔔'};
+const NOTIF_ICONS={join:'🙋',complaint:'🛠️',photo:'📸',chat:'🚫',profile:'👤',test:'🔔'};
 function notifCardHtml(){
  const list=(adminData&&adminData.notifications)||[];
  const unread=(adminData&&adminData.notifUnread)||0;
  return `<div class="notif-card">
  <div class="notif-head"><span class="notif-big">🔔</span><div><h3 style="margin:0">Notifications ${unread?`<span class="notif-count">${unread} new</span>`:''}</h3>
- <p class="muted" style="margin:2px 0 0">New join requests, complaints, gallery photos and chat blocks appear here. Enable alerts to get a phone notification even when the app is closed.</p></div></div>
+ <p class="muted" style="margin:2px 0 0">New join requests, profile update requests, complaints, gallery photos and chat blocks appear here. Enable alerts to get a phone notification even when the app is closed.</p></div></div>
  <div id="notifStatus" style="margin:12px 0"><span class="muted">Checking this device…</span></div>
  <div class="row" style="margin-top:6px">
  <button class="btn small green" id="notifEnableBtn" onclick="enablePush()">🔔 Enable notifications</button>
@@ -990,6 +1081,11 @@ function renderAdmin(){
  <h3>Pending join requests (${reqs.length})</h3>
  ${reqs.length?reqs.map(r=>`<div class="card"><b>${esc(r.name)}</b><br>${batchTag(r.batch)}<span class="tag">${esc(r.shift)}</span><span class="tag">${esc(r.designation)}</span><br><span class="muted">${esc(r.phone)} • ${fmt(r.createdAt)}</span>
  <div class="row" style="margin-top:10px"><button class="btn small green" onclick="decide('${r.id}','approve')">Approve</button><button class="btn small" onclick="decide('${r.id}','reject')">Reject</button></div></div>`).join(''):'<p class="muted">No pending requests.</p>'}
+ <h3>Profile update requests (${(adminData.profileRequests||[]).length})</h3>
+ ${(adminData.profileRequests||[]).length?(adminData.profileRequests||[]).map(r=>`<div class="card"><b>👤 ${esc(r.old&&r.old.name||'Member')}</b><br>
+ <span class="muted">Requested ${fmt(r.createdAt)} • Highlighted rows are the changes — old detail → new detail. Nothing changes until you approve.</span>
+ ${diffRowsHtml(r.old,r.new)}
+ <div class="row" style="margin-top:12px"><button class="btn small green" onclick="decideProfile('${r.id}','approve')">Approve update</button><button class="btn small" onclick="decideProfile('${r.id}','reject')">Reject</button></div></div>`).join(''):'<p class="muted">No pending profile update requests.</p>'}
  <h3>Student Complaints (${(adminData.complaints||[]).length})</h3>
  ${(adminData.complaints||[]).length?(adminData.complaints||[]).map(c=>`<div class="card"><b>${esc(c.machine)}</b><br>
  <span class="muted">Reported by ${esc(c.name)} • ${fmt(c.createdAt)}${c.phone?' • 📞 '+esc(c.phone):''}</span>
@@ -1093,6 +1189,7 @@ function resetWorkout(){adminWorkoutDay=$('woDay').value;
  if(confirm('Reset this day to the default workout plan?'))adminAct({action:'workoutReset',day:adminWorkoutDay},'Workout reset to default.')}
 async function adminAct(body,msg){if(!adminUnlocked||(!adminPin&&!adminToken)){show('🔒 Admin Panel is locked. Enter your PIN to open it.',false);return}try{const d=await api({...body,pin:pin(),adminToken});if(d.state){S=d.state;if(body.image&&(body.action==='noticeAdd'||body.action==='noticeEdit')){const n=S.notices.find(x=>x.id===(body.clientId||body.id));if(n)n.image=body.image}}try{adminData=await api({action:'adminState',pin:pin(),adminToken})}catch(e){render();show(msg+' (Admin list could not refresh — please lock and reopen the Admin Panel.)');return}render();renderAdmin();show(msg)}catch(e){if(/Wrong admin PIN/i.test(e.message))lockAdmin(false);show(e.message,false)}}
 const decide=(id,a)=>adminAct({action:a,id},a==='approve'?'✅ Member approved and added.':'Request rejected.');
+const decideProfile=(id,decision)=>adminAct({action:'profileUpdateDecide',id,decision},decision==='approve'?'✅ Profile updated.':'Profile update request rejected.');
 const decideComplaint=(id,a)=>adminAct({action:a,id},a==='complaintApprove'?'✅ Complaint approved and added to Maintenance list.':'Complaint rejected.');
 const addMember=()=>adminAct({action:'addMember',name:$('aName').value,batch:$('aBatch').value,shift:$('aShift').value,designation:$('aDesig').value,phone:$('aPhone').value,memberPin:$('aMemberPin').value.trim()},'✅ Member added.');
 const resetMemberPin=(id,name)=>{const v=prompt('Set a new 4-digit PIN for '+name+'. Tell the student this PIN — they will login with it. They will be logged out everywhere.');
@@ -1193,6 +1290,7 @@ function showSection(id){
  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x.dataset.t===id));
  $('topGallery').classList.toggle('on',id==='gallery');
  $('topChat').classList.toggle('on',id==='chat');
+ if($('profileTop'))$('profileTop').classList.toggle('on',id==='profile');
  if(BOTTOM_TABS.includes(id))lastMainTab=id;
  if(id==='gallery'&&S)loadPhotoImages();
 }

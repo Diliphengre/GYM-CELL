@@ -26,7 +26,7 @@ function workoutPlan(s) {
   }
   return plan;
 }
-const empty = () => ({ members: [], visits: [], joinRequests: [], notices: [], maintenance: [], equipment: [], complaints: [], workout: {}, photos: [], pendingPhotos: [], settings: { whatsappLink: '' }, sessions: [], loginFails: {}, adminCreds: [], adminSessions: [], webauthnChallenges: [], notifications: [], pushSubs: [] });
+const empty = () => ({ members: [], visits: [], joinRequests: [], notices: [], maintenance: [], equipment: [], complaints: [], workout: {}, photos: [], pendingPhotos: [], settings: { whatsappLink: '' }, sessions: [], loginFails: {}, adminCreds: [], adminSessions: [], webauthnChallenges: [], notifications: [], pushSubs: [], profileRequests: [] });
 
 async function load() {
   // get() returns null only when the state file does not exist yet (first run).
@@ -217,6 +217,7 @@ function phoneTaken(s, phone, excludeMemberId = '') {
   if (ph.length < 10) return false;
   if (s.members.some(m => m.id !== excludeMemberId && phone10(m.phone) === ph)) return true;
   if (s.joinRequests.some(r => r.status === 'pending' && phone10(r.phone) === ph)) return true;
+  if ((s.profileRequests || []).some(r => r.status === 'pending' && r.memberId !== excludeMemberId && phone10(r.new && r.new.phone) === ph)) return true;
   return false;
 }
 // Abusive-word check for chat (English + Roman Hindi). Normalises leet
@@ -394,6 +395,7 @@ function adminStatePayload(s) {
     ok: true,
     joinRequests: s.joinRequests.filter(r => r.status === 'pending').map(({ pinHash, pinSalt, ...r }) => r),
     complaints: (s.complaints || []).filter(c => c.status === 'pending'),
+    profileRequests: (s.profileRequests || []).filter(r => r.status === 'pending'),
     members: s.members.map(({ pinHash, pinSalt, deviceHash, ...m }) => ({ ...m, hasPin: !!pinHash,
       chatWarnings: m.chatWarnings || 0, chatBlocked: !!m.chatBlocked })),
     adminCreds: (s.adminCreds || []).map(c => ({ id: c.id, label: c.label, createdAt: c.createdAt })),
@@ -432,7 +434,11 @@ function publicState(s, me = null) {
     };
   }
   return {
-    me: { id: me.id, name: me.name, batch: me.batch || '', shift: me.shift, chatBlocked: !!me.chatBlocked, chatWarnings: me.chatWarnings || 0 },
+    me: { id: me.id, name: me.name, batch: me.batch || '', shift: me.shift, designation: me.designation || '',
+      phone: me.phone || '', createdAt: me.createdAt || null,
+      chatBlocked: !!me.chatBlocked, chatWarnings: me.chatWarnings || 0,
+      profileRequest: (() => { const mine = (s.profileRequests || []).filter(r => r.memberId === me.id);
+        return mine.length ? mine[mine.length - 1] : null; })() },
     counts: counts(s),
     members: s.members.map(({ phone, pinHash, pinSalt, deviceHash, chatWarnings, chatBlocked, ...m }) => m),
     // Always include still-open visits, even if older than the last 500,
@@ -755,6 +761,58 @@ export default async function handler(req, res) {
         return res.status(200).json({ ok: true, comingSoon: true,
           message: 'Chat Coming Soon — your message was not sent yet.', state: publicState(s, me) });
       }
+      case 'profileUpdateRequest': {
+        // Member asks to change profile data. Nothing changes yet: the
+        // request (old data -> new data) waits in the Admin Panel and
+        // only an admin approval applies it (Dilip, 2026-12-30).
+        if (needMember()) return;
+        const { p, error } = validPerson(b);
+        if (error) return res.status(400).json({ error });
+        p.phone = phone10(p.phone);
+        if (phoneTaken(s, p.phone, me.id))
+          return res.status(400).json({ error: 'This mobile number is already registered.' });
+        const old = { name: me.name, batch: me.batch || '', shift: me.shift,
+          designation: me.designation || '', phone: phone10(me.phone) };
+        const changed = ['name','batch','shift','designation','phone'].some(k => String(old[k] || '') !== String(p[k] || ''));
+        if (!changed) return res.status(400).json({ error: 'Nothing is changed. Please edit a field first, then send the request.' });
+        if (!Array.isArray(s.profileRequests)) s.profileRequests = [];
+        const nowIso = new Date().toISOString();
+        const existing = s.profileRequests.find(r => r.memberId === me.id && r.status === 'pending');
+        if (existing) { existing.old = old; existing.new = p; existing.createdAt = nowIso; }
+        else s.profileRequests.push({ id: uid(), memberId: me.id, old, new: p, status: 'pending', createdAt: nowIso });
+        notify('profile', 'Profile update request', me.name + ' has requested a profile update. Open the Admin Panel to see the old and new details.');
+        break;
+      }
+      case 'profileUpdateCancel': {
+        if (needMember()) return;
+        s.profileRequests = (s.profileRequests || []).filter(r => !(r.memberId === me.id && r.status === 'pending'));
+        break;
+      }
+      case 'profileUpdateDecide': {
+        if (needAdmin()) return;
+        const r = (s.profileRequests || []).find(x => x.id === b.id && x.status === 'pending');
+        if (!r) return res.status(400).json({ error: 'Profile update request not found.' });
+        const m = s.members.find(x => x.id === r.memberId);
+        if (!m) { r.status = 'rejected'; r.decidedAt = new Date().toISOString(); break; }
+        if (b.decision === 'approve') {
+          const { p, error } = validPerson(r.new || {});
+          if (error) return res.status(400).json({ error });
+          p.phone = phone10(p.phone);
+          if (phoneTaken(s, p.phone, m.id))
+            return res.status(400).json({ error: 'This mobile number is already registered.' });
+          const phoneChanged = phone10(m.phone) !== p.phone;
+          Object.assign(m, p);
+          if (phoneChanged) s.sessions = (s.sessions || []).filter(x => x.memberId !== m.id);
+          for (const ph of (s.photos || [])) if (ph.memberId === m.id) ph.name = m.name;
+          r.status = 'approved';
+        } else r.status = 'rejected';
+        r.decidedAt = new Date().toISOString();
+        // Keep the list small: pending requests + last 50 decided.
+        const pending = s.profileRequests.filter(x => x.status === 'pending');
+        const decided = s.profileRequests.filter(x => x.status !== 'pending').slice(-50);
+        s.profileRequests = [...decided, ...pending];
+        break;
+      }
       case 'chatUnblock': {
         if (needAdmin()) return;
         const m = s.members.find(x => x.id === b.id);
@@ -798,6 +856,7 @@ export default async function handler(req, res) {
       case 'deleteMember': {
         if (needAdmin()) return;
         s.members = s.members.filter(m => m.id !== b.id);
+        s.profileRequests = (s.profileRequests || []).filter(r => r.memberId !== b.id);
         s.sessions = (s.sessions || []).filter(x => x.memberId !== b.id);
         break;
       }
