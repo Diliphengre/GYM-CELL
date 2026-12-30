@@ -1,4 +1,6 @@
-# GYM CELL — Government Medical College, Barmer
+# GYM CELL by Dilip Hengre | Government Medical College, Barmer
+
+**GYM CELL** is an open-source gym management app developed and maintained by [Dilip Hengre](https://github.com/Diliphengre), Nursing Officer, for Government Medical College (GMC), Barmer, Rajasthan, India. Explore the source code and releases in the [Diliphengre/GYM-CELL GitHub repository](https://github.com/Diliphengre/GYM-CELL).
 
 This app is built for the gym at GMC Barmer, where students from different batches come to train. Its purpose is to keep attendance, student records, and gym maintenance all in one place, without any paperwork. The gym is completely free — there are no fees.
 
