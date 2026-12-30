@@ -2,6 +2,8 @@
 
 This app is built for the gym at GMC Barmer, where members from different batches come to train. Its purpose is to keep attendance, member records, and gym maintenance all in one place, without any paperwork. The gym is completely free — there are no fees.
 
+**Health & Fitness App** — `health` `fitness` `gym` `workout` `attendance` `medical-college` `gmc-barmer` `pwa` `vercel` `health-app`
+
 **Live app:** https://gym-cell-gmc-barmer.vercel.app
 
 ## Screenshots
