@@ -349,6 +349,12 @@ function addNotification(s, type, title, body) {
   return n;
 }
 const unreadCount = s => (s.notifications || []).filter(n => !n.read).length;
+// Feedback badge (Dilip, 2026-12-30): badge sirf naye (na dekhe hue)
+// feedback ki ginti hai. Admin Feedback section khol kar dekh le to
+// seen server par save ho jata hai aur badge hat jata hai, taaki naya
+// feedback aane par badge saaf dikhe. Purane feedback (seen field nahi
+// hai) na dekhe hue mane jate hain, pehli baar dekhne par badge hatega.
+const feedbackUnreadCount = s => (s.feedbacks || []).filter(f => !f.seen).length;
 function hkdfExpand(prk, info, len) {
   const out = []; let t = Buffer.alloc(0), counter = 1;
   while (Buffer.concat(out).length < len) {
@@ -465,6 +471,7 @@ function adminStatePayload(s) {
     notifications: (s.notifications || []).slice(0, 50),
     adminLog: (s.adminLog || []).slice(0, 50),
     notifUnread: unreadCount(s),
+    feedbackUnread: feedbackUnreadCount(s),
     push: { vapidPublicKey: process.env.VAPID_PUBLIC_KEY || '', devices: (s.pushSubs || []).length },
     memberStats: memberStats(s),
     dangerCounts: { attendance: (s.visits||[]).length, members: (s.members||[]).length,
@@ -803,7 +810,7 @@ export default async function handler(req, res) {
       'noticeEdit','noticePin','noticeDelete','maintenanceAdd','maintenanceEdit','maintenanceDelete',
       'equipmentAdd','equipmentEdit','equipmentDelete','workoutSave','workoutReset','photoDelete',
       'setWhatsapp','setJoinWindow','notifMarkRead','pushSubscribe','pushUnsubscribe','pushTest','adminEmailTest',
-      'adminPinChangeRequest','adminPinChangeConfirm','dangerDelete','dangerView','photoGet','complaintDelete','feedbackDelete']);
+      'adminPinChangeRequest','adminPinChangeConfirm','dangerDelete','dangerView','photoGet','complaintDelete','feedbackDelete','feedbackMarkSeen']);
     if (ADMIN_ACTIONS.has(b.action) && b.pin && !adminTokenOk(s, b.adminToken)) {
       const left = adminLockLeft();
       if (left) return res.status(429).json({ error: 'Too many wrong PIN tries. Please wait ' + left + ' seconds and try again.' });
@@ -1050,11 +1057,23 @@ export default async function handler(req, res) {
         if (dup) return res.status(400).json({ error: 'This feedback was already sent. Thank you!' });
         s.feedbacks.unshift({ id: uid(), name, memberId: me ? me.id : '',
           batch: me ? (me.batch || '') : '', shift: me ? (me.shift || '') : '',
-          rating, message, createdAt: new Date().toISOString() });
+          rating, message, seen: false, createdAt: new Date().toISOString() });
         s.feedbacks = s.feedbacks.slice(0, 200);
         notify('feedback', 'New feedback received',
           name + ' gave ' + rating + '-star feedback. Open the Admin Panel to read it.');
         break;
+      }
+      case 'feedbackMarkSeen': {
+        if (needAdmin()) return;
+        if (!Array.isArray(s.feedbacks)) s.feedbacks = [];
+        // Sirf jo feedback screen par dikhe wahi seen hon (ids), taaki
+        // ek second baad aaya naya feedback badge mein saaf dikhe.
+        if (Array.isArray(b.ids)) {
+          const ids = new Set(b.ids.slice(0, 200).map(x => clean(x, 60)));
+          for (const f of s.feedbacks) if (ids.has(f.id)) f.seen = true;
+        } else for (const f of s.feedbacks) f.seen = true;
+        await save(s);
+        return res.status(200).json({ ok: true, feedbackUnread: feedbackUnreadCount(s) });
       }
       case 'feedbackDelete': {
         if (needAdmin()) return;

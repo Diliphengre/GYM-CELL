@@ -294,6 +294,24 @@ async function markNotifsSeen(){
  }catch(e){/* badge stays; next panel open retries */}
  notifSeenBusy=false;
 }
+// Feedback badge (Dilip, 2026-12-30): Feedback section khol kar dekh
+// lene par badge hat jata hai (seen server par save, dusre phone par
+// bhi badge nahi dikhta), taaki naya feedback aane par badge saaf
+// "N new" dikhe. Sirf jo feedback screen par dikhe wahi seen hote hain.
+let feedbackSeenBusy=false;
+async function markFeedbackSeen(){
+ if(feedbackSeenBusy||!adminUnlocked||!adminData)return;
+ const ids=(adminData.feedbacks||[]).filter(f=>!f.seen).map(f=>f.id);
+ if(!ids.length)return;
+ feedbackSeenBusy=true;
+ try{
+  const d=await api({action:'feedbackMarkSeen',pin:pin(),adminToken,ids});
+  (adminData.feedbacks||[]).forEach(f=>{if(ids.includes(f.id))f.seen=true});
+  adminData.feedbackUnread=d.feedbackUnread;
+  if(!(d.feedbackUnread>0))document.querySelectorAll('.fb-badge').forEach(e=>e.remove());
+ }catch(e){/* badge stays; next open retries */}
+ feedbackSeenBusy=false;
+}
 const NOTIF_ICONS={join:'🙋',complaint:'🛠️',photo:'📸',chat:'🚫',profile:'👤',test:'🔔',admin:'✅',feedback:'⭐'};
 function notifCardHtml(){
  const list=(adminData&&adminData.notifications)||[];
@@ -547,6 +565,7 @@ function renderAdmin(){
  if(S&&adminData&&adminData.notifUnread!=null)S.notifUnread=adminData.notifUnread;
  updateAdminBadge();
  if(adminBottomOpen==='notif')markNotifsSeen();
+ if(typeof adminSecOpen!=='undefined'&&adminSecOpen.has('feedback'))markFeedbackSeen();
 }
 const delPhoto=id=>{if(confirm('Remove this gallery photo?')){delete photoImages[id];adminAct({action:'photoDelete',id},'Photo removed.')}};
 function fillAdminWorkout(){
