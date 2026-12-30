@@ -79,7 +79,7 @@
 
 <section id="chat"><div class="lock-page"><div class="lock-ic">🔒</div><h3>Members Only</h3><p>Members only. Please join and login to chat.</p><button class="btn" onclick="goJoinLogin()">Join / Login</button></div><div class="sec-head"><button class="back-btn" onclick="goBack()" aria-label="Back">←</button><h2>💬 Chat</h2></div>
 <div id="chatListWrap">
-<p class="muted">Pick a student and chat with them directly (1-to-1). Share workout ideas ❤️</p>
+<p class="muted">Pick a student and chat with them directly (1-to-1). Share workout ideas ❤️<br><b>End-to-end encrypted</b> — only you two can read messages and photos. If you change your phone, old messages will not open on the new phone.</p>
 <input id="chatSearch" class="chat-search" placeholder="🔍 Search student name…" oninput="renderChatList()">
 <div id="chatList"></div>
 </div>
@@ -224,6 +224,13 @@
 <button class="who-opt" onclick="chooseAdminWho('Dilip Hengre')"><img src="dilip.jpg" alt="Dilip Hengre"><span><span class="wo-name">Dilip Hengre</span><div class="wo-role">Nursing Officer / IC Gym Cell</div></span></button>
 <button class="who-opt" onclick="chooseAdminWho('Dr. Anoop Singh Gurjar')"><img src="principal.jpg" alt="Dr. Anoop Singh Gurjar"><span><span class="wo-name">Dr. Anoop Singh Gurjar</span><div class="wo-role">Principal and Controller, GMC Barmer</div></span></button>
 <button class="who-opt" onclick="chooseAdminWho('Dr. Yog Prakash Bairwa')"><img src="yog.jpg" alt="Dr. Yog Prakash Bairwa"><span><span class="wo-name">Dr. Yog Prakash Bairwa</span><div class="wo-role">Assistant Professor &amp; Sports In-charge, GMC, Barmer</div></span></button>
+</div></div>
+<div id="dangerViewOverlay" class="who-overlay" role="dialog" aria-label="What will be deleted">
+<div class="who-sheet danger-view-sheet">
+<div class="danger-view-head"><h3 id="dangerViewTitle">View</h3><button class="danger-view-close" onclick="closeDangerView()" aria-label="Close">✕</button></div>
+<p class="muted" id="dangerViewSub" style="margin:7px 0 4px"></p>
+<div id="dangerViewList" class="danger-view-list"></div>
+<button class="btn grey" style="width:100%;margin-top:14px" onclick="closeDangerView()">Close — back to Danger Zone</button>
 </div></div>
 <div id="imgOverlay" onclick="closeNoticeImage()" role="dialog" aria-label="Notice image, tap to close"><img id="imgOverlayImg" alt="Notice image"></div>
 <script src="admin.js"></script><script src="app.js"></script><script src="app2.js"></script><script src="chat.js"></script></body></html>

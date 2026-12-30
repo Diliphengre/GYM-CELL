@@ -695,7 +695,10 @@ html,body,button,a,input,select,textarea,label{touch-action:manipulation}
 .chat-msg{animation:none;max-width:84%;overflow-wrap:anywhere;white-space:pre-wrap}
 .chat-msg-time{display:block;text-align:right;font-size:11px;font-weight:700;opacity:.75;margin-top:4px}
 .chat-tick{margin-left:5px;font-size:12px}
-.chat-tick.read{color:#7dd3fc;opacity:1}
+.chat-tick.sent{color:#cfd3dc}
+.chat-tick.delivered{color:#e8eaf0}
+.chat-tick.seen{color:#22e07a;opacity:1;font-weight:900}
+.chat-new-tag{align-self:center;font-size:11.5px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#8dffb0;background:rgba(34,197,94,.14);border:1px solid rgba(34,197,94,.45);padding:4px 14px;border-radius:999px;margin:10px 0 4px}
 .chat-day{align-self:center;font-size:11.5px;font-weight:900;letter-spacing:.4px;color:var(--muted);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);padding:3px 12px;border-radius:999px;margin:6px 0 2px}
 .chat-row-side{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;gap:5px}
 .chat-row-time{font-size:11.5px;color:var(--muted);font-weight:800}
@@ -740,3 +743,28 @@ html,body,button,a,input,select,textarea,label{touch-action:manipulation}
 .danger-label{flex:1;min-width:0;font-weight:800;overflow-wrap:anywhere}
 .danger-count{flex:none;min-width:34px;text-align:center;padding:3px 9px;border-radius:999px;background:rgba(225,29,46,.22);border:1px solid rgba(255,150,160,.5);color:#ffb3ba;font-weight:900;font-size:13px}
 .danger-btn{flex:none;background:linear-gradient(150deg,#ff5a66,#c21427 60%,#7a1020)!important;color:#fff!important;border:1px solid rgba(255,255,255,.4)}
+
+/* Danger Zone View sheet (Dilip, 2026-12-30) */
+.danger-view-btn{flex:none}
+.danger-view-sheet{border-color:rgba(225,29,46,.65)}
+.danger-view-head{display:flex;align-items:center;gap:10px}
+.danger-view-head h3{flex:1;min-width:0;overflow-wrap:anywhere}
+.danger-view-close{flex:none;width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.10);color:#fff;font-size:16px;font-weight:900;cursor:pointer}
+.danger-view-list{margin-top:10px}
+.danger-view-row{display:flex;gap:10px;align-items:flex-start;padding:11px 4px;border-bottom:1px solid rgba(255,150,160,.18)}
+.danger-view-row:last-child{border-bottom:0}
+.danger-view-no{flex:none;min-width:30px;text-align:center;padding:3px 7px;border-radius:999px;background:rgba(225,29,46,.22);border:1px solid rgba(255,150,160,.5);color:#ffb3ba;font-weight:900;font-size:12px}
+.danger-view-meta{flex:1;min-width:0;overflow-wrap:anywhere}
+@media(max-width:420px){.danger-item{flex-wrap:wrap}.danger-label{flex:1 1 100%}}
+
+/* Chat photo + E2E + block menu (Dilip, 2026-12-30) */
+.chat-photo{display:block;max-width:230px;width:100%;border-radius:16px;margin-bottom:6px;cursor:zoom-in}
+.chat-photo-preview img{width:100%;max-height:300px;object-fit:cover;border-radius:16px}
+.chat-cam-btn{flex:none;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.07);color:#e8eaf0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.chat-cam-btn:disabled{opacity:.4}
+.chat-e2e-note{font-size:12.5px;margin:8px 2px 0}
+.chat-menu-wrap{position:relative;flex:none}
+.chat-menu{left:auto;right:0;transform:none;top:calc(100% + 6px)}
+
+.chat-requests{border-color:rgba(255,215,130,.65)}
+.chat-req-banner{border-color:rgba(255,215,130,.65);margin-top:10px}

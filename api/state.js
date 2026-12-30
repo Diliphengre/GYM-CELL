@@ -27,7 +27,7 @@ function workoutPlan(s) {
   }
   return plan;
 }
-const empty = () => ({ adminPinHash: '', adminPinSalt: '', pinChange: null, pinForgot: null, members: [], visits: [], joinRequests: [], notices: [], maintenance: [], equipment: [], complaints: [], feedbacks: [], workout: {}, photos: [], pendingPhotos: [], settings: { whatsappLink: '' }, sessions: [], loginFails: {}, adminCreds: [], adminSessions: [], webauthnChallenges: [], notifications: [], pushSubs: [], profileRequests: [], adminLog: [], chats: [] });
+const empty = () => ({ adminPinHash: '', adminPinSalt: '', pinChange: null, pinForgot: null, members: [], visits: [], joinRequests: [], notices: [], maintenance: [], equipment: [], complaints: [], feedbacks: [], workout: {}, photos: [], pendingPhotos: [], settings: { whatsappLink: '' }, sessions: [], loginFails: {}, adminCreds: [], adminSessions: [], webauthnChallenges: [], notifications: [], pushSubs: [], profileRequests: [], adminLog: [], chats: [], memberPushSubs: [], chatRequests: [], chatAccepted: [] });
 
 async function load() {
   // get() returns null only when the state file does not exist yet (first run).
@@ -405,6 +405,35 @@ async function sendPushes(s, notifs) {
   }
   return changed;
 }
+// Member chat push (Dilip, 2026-12-30): chat message par member ke
+// phone par notification, app band ho tab bhi. Message end-to-end
+// encrypted hai, isliye notification mein message ka text nahi ja
+// sakta — sirf bhejne wale ka naam aur "New message / Photo".
+// Push service ne accept kar liya to delivered mana jata hai.
+async function sendMemberChatPush(s, memberId, senderName, kind, msg, isRequest) {
+  if (!process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) return 0;
+  const subs = (s.memberPushSubs || []).filter(x => x.memberId === memberId);
+  if (!subs.length) return 0;
+  const payload = JSON.stringify({ title: senderName,
+    body: isRequest ? 'Message request bheji hai — Accept ya Block karo' : (kind === 'photo' ? 'Photo bheji hai — GYM CELL chat kholo' : 'New encrypted message — GYM CELL chat kholo'),
+    url: '/#chat-' + msg.from, tag: 'gymcell-chat-' + msg.from });
+  let sent = 0, changed = false;
+  for (const sub of subs) {
+    try {
+      const aud = new URL(sub.endpoint).origin;
+      const res = await fetch(sub.endpoint, { method: 'POST', headers: {
+        Authorization: 'vapid t=' + vapidJwt(aud) + ', k=' + process.env.VAPID_PUBLIC_KEY,
+        TTL: '86400', Urgency: 'high', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream'
+      }, body: encryptPush(sub, payload) });
+      if (res.status === 404 || res.status === 410) {
+        s.memberPushSubs = s.memberPushSubs.filter(x => x.endpoint !== sub.endpoint); changed = true;
+      } else if (res.status >= 200 && res.status < 300) sent++;
+    } catch { /* push service offline — delivered app khulne par lagega */ }
+  }
+  if (sent && !msg.deliveredAt) { msg.deliveredAt = new Date().toISOString(); changed = true; }
+  if (changed) await save(s);
+  return sent;
+}
 function adminStatePayload(s) {
   return {
     ok: true,
@@ -450,19 +479,38 @@ function counts(s) {
 const chatPair = (a, b) => [a, b].sort().join('|');
 function chatSummary(s, me) {
   const peers = {}; let unread = 0;
+  const reqs = s.chatRequests || [];
+  const pendingIn = new Set(reqs.filter(r => r.to === me.id && r.status === 'pending').map(r => r.from));
+  const requests = reqs.filter(r => r.to === me.id && r.status === 'pending')
+    .map(r => ({ from: r.from, at: r.at }));
+  const sentRequests = reqs.filter(r => r.from === me.id && r.status === 'pending').map(r => r.to);
+  const accepted = (s.chatAccepted || []).filter(k => k.split('|').includes(me.id))
+    .map(k => k.split('|').find(x => x !== me.id));
   for (const m of (s.chats || [])) {
     if (m.from !== me.id && m.to !== me.id) continue;
     const peer = m.from === me.id ? m.to : m.from;
-    const e = peers[peer] || (peers[peer] = { unread: 0, lastText: '', lastAt: '', lastFrom: '' });
-    if (!e.lastAt || m.at > e.lastAt) { e.lastText = m.text; e.lastAt = m.at; e.lastFrom = m.from; }
-    if (m.to === me.id && !m.readAt) { e.unread++; unread++; }
+    const e = peers[peer] || (peers[peer] = { unread: 0, lastText: '', lastAt: '', lastFrom: '', lastDeliveredAt: null, lastReadAt: null, lastKind: '', lastEnc: '', lastIv: '' });
+    if (!e.lastAt || m.at > e.lastAt) { e.lastText = m.text || ''; e.lastAt = m.at; e.lastFrom = m.from; e.lastDeliveredAt = m.deliveredAt || null; e.lastReadAt = m.readAt || null; e.lastKind = m.kind || 'text'; e.lastEnc = m.kind === 'photo' ? '' : (m.enc || ''); e.lastIv = m.kind === 'photo' ? '' : (m.iv || ''); }
+    if (m.to === me.id && !m.readAt && !pendingIn.has(m.from)) { e.unread++; unread++; }
   }
-  return { unread, peers };
+  return { unread, peers, requests, sentRequests, accepted };
 }
 function chatThreadMsgs(s, meId, peerId) {
   return (s.chats || []).filter(m => chatPair(m.from, m.to) === chatPair(meId, peerId))
     .sort((a, b) => a.at < b.at ? -1 : 1).slice(-200)
-    .map(m => ({ id: m.id, from: m.from, to: m.to, text: m.text, at: m.at, readAt: m.readAt || null }));
+    .map(m => ({ id: m.id, from: m.from, to: m.to, kind: m.kind || 'text', text: m.text || '', enc: m.enc || '', iv: m.iv || '', at: m.at, deliveredAt: m.deliveredAt || m.readAt || null, readAt: m.readAt || null }));
+}
+// Delivered (Dilip, 2026-12-30: single tick Sent, double tick
+// Delivered, green double tick Seen): a message counts as delivered
+// when the receiver's app next reaches the server (app open / 25s
+// auto-refresh), and seen when they open that chat (readAt).
+function markChatDelivered(s, member) {
+  if (!member) return false;
+  let changed = false;
+  const nowIso = new Date().toISOString();
+  for (const m of (s.chats || []))
+    if (m.to === member.id && !m.deliveredAt) { m.deliveredAt = m.readAt || nowIso; changed = true; }
+  return changed;
 }
 function pruneChats(s) {
   // Keep last 200 per pair, and a hard overall cap so state stays light.
@@ -493,7 +541,7 @@ function publicState(s, me = null) {
     return {
       me: null, counts: counts(s),
       members: [], visits: [],
-      notices: sortedNotices(s), chat: { unread: 0, peers: {} },
+      notices: sortedNotices(s), chat: { unread: 0, peers: {}, requests: [], sentRequests: [], accepted: [] },
       maintenance: (s.maintenance || []).map(({ cost, phone, reportedBy, image, ...m }) => ({ ...m, hasImage: false })),
       equipment: s.equipment || [],
       studentStats: {}, leaderboard: [], streakChampions: [],
@@ -504,12 +552,13 @@ function publicState(s, me = null) {
   return {
     me: { id: me.id, name: me.name, batch: me.batch || '', shift: me.shift, designation: me.designation || '',
       phone: me.phone || '', createdAt: me.createdAt || null, approvedBy: me.approvedBy || me.addedBy || '',
-      chatBlocked: !!me.chatBlocked, chatWarnings: me.chatWarnings || 0, hasPic: !!me.profilePic, picUpdatedAt: me.profilePic ? me.profilePic.updatedAt : null,
+      chatBlocked: !!me.chatBlocked, chatWarnings: me.chatWarnings || 0, chatPubKey: me.chatPubKey || null,
+      pushKey: process.env.VAPID_PUBLIC_KEY || '', blockedIds: me.blockedIds || [], hasPic: !!me.profilePic, picUpdatedAt: me.profilePic ? me.profilePic.updatedAt : null,
       profileRequest: (() => { const mine = (s.profileRequests || []).filter(r => r.memberId === me.id);
         return mine.length ? mine[mine.length - 1] : null; })() },
     counts: counts(s),
     members: s.members.map(m => ({ id: m.id, name: m.name, batch: m.batch || '', shift: m.shift,
-      designation: m.designation || '', createdAt: m.createdAt || null,
+      designation: m.designation || '', createdAt: m.createdAt || null, chatPubKey: m.chatPubKey || null,
       hasPic: !!m.profilePic, picUpdatedAt: m.profilePic ? m.profilePic.updatedAt : null })),
     // Always include still-open visits, even if older than the last 500,
     // so an IN member always sees their EXIT button.
@@ -646,6 +695,7 @@ export default async function handler(req, res) {
       }
       const tok = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
       const sess0 = authSession(s0, tok);
+      if (sess0 && markChatDelivered(s0, sess0.member)) await save(s0);
       return res.status(200).json(publicState(s0, sess0 ? sess0.member : null));
     }
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
@@ -689,7 +739,7 @@ export default async function handler(req, res) {
       'noticeEdit','noticePin','noticeDelete','maintenanceAdd','maintenanceEdit','maintenanceDelete',
       'equipmentAdd','equipmentEdit','equipmentDelete','workoutSave','workoutReset','photoDelete',
       'setWhatsapp','notifMarkRead','pushSubscribe','pushUnsubscribe','pushTest','adminEmailTest',
-      'adminPinChangeRequest','adminPinChangeConfirm','dangerDelete','photoGet','complaintDelete','feedbackDelete']);
+      'adminPinChangeRequest','adminPinChangeConfirm','dangerDelete','dangerView','photoGet','complaintDelete','feedbackDelete']);
     if (ADMIN_ACTIONS.has(b.action) && b.pin && !adminTokenOk(s, b.adminToken)) {
       const left = adminLockLeft();
       if (left) return res.status(429).json({ error: 'Too many wrong PIN tries. Please wait ' + left + ' seconds and try again.' });
@@ -1022,39 +1072,154 @@ export default async function handler(req, res) {
         logAdmin('Biometric device removed');
         break;
       }
+      case 'chatKeySet': {
+        if (needMember()) return;
+        const k = b.pubKey || {};
+        if (k.kty !== 'EC' || k.crv !== 'P-256' || !/^[A-Za-z0-9_-]{20,80}$/.test(String(k.x || '')) || !/^[A-Za-z0-9_-]{20,80}$/.test(String(k.y || '')))
+          return res.status(400).json({ error: 'Chat key could not be saved. Please reopen the app.' });
+        me.chatPubKey = { kty: 'EC', crv: 'P-256', x: String(k.x), y: String(k.y) };
+        me.chatKeyAt = new Date().toISOString();
+        await save(s);
+        return res.status(200).json({ ok: true });
+      }
+      case 'memberPushSubscribe': {
+        if (needMember()) return;
+        const sub = b.subscription || {};
+        const endpoint = clean(sub.endpoint, 600);
+        const p256dh = clean(sub.keys && sub.keys.p256dh, 200);
+        const auth = clean(sub.keys && sub.keys.auth, 100);
+        if (!/^https:\/\//.test(endpoint) || !p256dh || !auth)
+          return res.status(400).json({ error: 'Notifications could not be turned on on this phone.' });
+        if (!Array.isArray(s.memberPushSubs)) s.memberPushSubs = [];
+        s.memberPushSubs = s.memberPushSubs.filter(x => x.endpoint !== endpoint);
+        s.memberPushSubs.push({ memberId: me.id, endpoint, keys: { p256dh, auth }, createdAt: new Date().toISOString() });
+        const mine = s.memberPushSubs.filter(x => x.memberId === me.id);
+        if (mine.length > 5) { const drop = new Set(mine.slice(0, mine.length - 5).map(x => x.endpoint));
+          s.memberPushSubs = s.memberPushSubs.filter(x => !drop.has(x.endpoint)); }
+        await save(s);
+        return res.status(200).json({ ok: true, devices: s.memberPushSubs.filter(x => x.memberId === me.id).length });
+      }
+      case 'memberPushUnsubscribe': {
+        if (needMember()) return;
+        const endpoint = clean(b.endpoint, 600);
+        s.memberPushSubs = (s.memberPushSubs || []).filter(x => !(x.memberId === me.id && x.endpoint === endpoint));
+        await save(s);
+        return res.status(200).json({ ok: true });
+      }
+      case 'chatAbuseReport': {
+        // E2E chat: abusive check phone par hota hai, server ko sirf
+        // count milta hai, message kabhi nahi (Dilip, 2026-12-30).
+        if (needMember()) return;
+        if (me.chatWarnings && me.chatWarnAt && Date.now() - Date.parse(me.chatWarnAt) > 30 * 24 * 3600 * 1000 && !me.chatBlocked)
+          me.chatWarnings = 0;
+        if (!me.chatBlocked) {
+          me.chatWarnings = (me.chatWarnings || 0) + 1; me.chatWarnAt = new Date().toISOString();
+          if (me.chatWarnings >= 2) me.chatBlocked = true;
+          if (me.chatBlocked) notify('chat', 'Chat blocked', me.name + ' used abusive words again and their chat is now blocked.');
+        }
+        await save(s);
+        if (await sendPushes(s, pendingPush)) await save(s);
+        return res.status(200).json({ ok: true, warned: !me.chatBlocked, blocked: !!me.chatBlocked,
+          message: me.chatBlocked
+            ? 'Your chat is blocked. Please contact IC Gym Cell.'
+            : '⚠️ Warning: Abusive words are not allowed. Next time your chat will be blocked.',
+          state: publicState(s, me) });
+      }
+      case 'chatBlock': case 'chatUnblock': {
+        // Member ka apna Block (Dilip, 2026-12-30) — Admin abusive
+        // block se alag. Block ke baad wo member message/photo nahi
+        // bhej payega; purani chat dikhti rahegi (WhatsApp jaisa).
+        if (needMember()) return;
+        const peer = s.members.find(m => m.id === clean(b.id, 60));
+        if (!peer || peer.id === me.id)
+          return res.status(400).json({ error: 'Please choose a student.' });
+        if (!Array.isArray(me.blockedIds)) me.blockedIds = [];
+        if (b.action === 'chatBlock') {
+          if (!me.blockedIds.includes(peer.id)) me.blockedIds.push(peer.id);
+        } else me.blockedIds = me.blockedIds.filter(x => x !== peer.id);
+        await save(s);
+        return res.status(200).json({ ok: true, blockedIds: me.blockedIds, state: publicState(s, me) });
+      }
+      case 'chatRequestDecide': {
+        if (needMember()) return;
+        const peer = s.members.find(m => m.id === clean(b.id, 60));
+        if (!peer || peer.id === me.id)
+          return res.status(400).json({ error: 'Please choose a student.' });
+        const req = (s.chatRequests || []).find(r => r.from === peer.id && r.to === me.id && r.status === 'pending');
+        if (!req) return res.status(400).json({ error: 'This message request is no longer pending.' });
+        const decision = String(b.decision || '');
+        if (!Array.isArray(s.chatAccepted)) s.chatAccepted = [];
+        if (decision === 'accept') {
+          req.status = 'accepted'; req.decidedAt = new Date().toISOString();
+          const k = chatPair(me.id, peer.id);
+          if (!s.chatAccepted.includes(k)) s.chatAccepted.push(k);
+        } else if (decision === 'block' || decision === 'delete') {
+          req.status = decision === 'block' ? 'blocked' : 'deleted';
+          req.decidedAt = new Date().toISOString();
+          if (decision === 'block') {
+            if (!Array.isArray(me.blockedIds)) me.blockedIds = [];
+            if (!me.blockedIds.includes(peer.id)) me.blockedIds.push(peer.id);
+          }
+          s.chats = (s.chats || []).filter(m => chatPair(m.from, m.to) !== chatPair(me.id, peer.id));
+        } else return res.status(400).json({ error: 'Please choose Accept, Block or Delete.' });
+        await save(s);
+        return res.status(200).json({ ok: true, state: publicState(s, me) });
+      }
       case 'chatSend': {
         if (needMember()) return;
-        const text = clean(b.text, 500);
-        if (!text) return res.status(400).json({ error: 'Write a message first.' });
+        // End-to-end encrypted (Dilip, 2026-12-30): phone par encrypt
+        // hua data hi aata hai, server/Admin message padh nahi sakta.
+        const kind = b.kind === 'photo' ? 'photo' : 'text';
+        const enc = String(b.enc || ''), iv = String(b.iv || '');
+        if (!enc || !iv)
+          return res.status(400).json({ error: 'Please update the app to send encrypted messages.' });
+        if (!/^[A-Za-z0-9+/=]+$/.test(enc) || !/^[A-Za-z0-9+/=]+$/.test(iv) || iv.length > 40)
+          return res.status(400).json({ error: 'Message could not be sent. Please try again.' });
+        if (kind === 'text' && enc.length > 6000)
+          return res.status(400).json({ error: 'Message is too long.' });
+        if (kind === 'photo' && enc.length > 950000)
+          return res.status(400).json({ error: 'Photo is too large. Please choose a smaller photo.' });
         const peer = s.members.find(m => m.id === clean(b.to, 60));
         if (!peer || peer.id === me.id)
           return res.status(400).json({ error: 'Please choose a student to chat with.' });
         const recentMine = (s.chats || []).filter(m => m.from === me.id && Date.now() - Date.parse(m.at) < 60000).length;
         if (recentMine >= 30)
           return res.status(429).json({ error: 'Too many messages in one minute. Please wait a little and try again.' });
-        if (me.chatWarnings && me.chatWarnAt && Date.now() - Date.parse(me.chatWarnAt) > 30 * 24 * 3600 * 1000 && !me.chatBlocked)
-          me.chatWarnings = 0;
         if (me.chatBlocked)
           return res.status(200).json({ ok: true, blocked: true,
             message: 'Your chat is blocked. Please contact IC Gym Cell.', state: publicState(s, me) });
-        if (abusiveHit(text)) {
-          me.chatWarnings = (me.chatWarnings || 0) + 1; me.chatWarnAt = new Date().toISOString();
-          if (me.chatWarnings >= 2) me.chatBlocked = true;
-          if (me.chatBlocked) notify('chat', 'Chat blocked', me.name + ' used abusive words again and their chat is now blocked.');
-          await save(s);
-          if (await sendPushes(s, pendingPush)) await save(s);
-          return res.status(200).json({ ok: true, warned: true, blocked: !!me.chatBlocked,
-            message: me.chatBlocked
-              ? 'Your chat is blocked. Please contact IC Gym Cell.'
-              : '⚠️ Warning: Abusive words are not allowed. Next time your chat will be blocked.',
-            state: publicState(s, me) });
+        if ((me.blockedIds || []).includes(peer.id))
+          return res.status(403).json({ error: 'You blocked this student. Unblock them first to send a message.' });
+        if ((peer.blockedIds || []).includes(me.id))
+          return res.status(403).json({ error: 'You cannot message this student.' });
+        // Message request (Dilip, 2026-12-30): pehli baar message
+        // request mein jata hai, Accept ke baad hi chat shuru hoti hai.
+        if (!Array.isArray(s.chatRequests)) s.chatRequests = [];
+        if (!Array.isArray(s.chatAccepted)) s.chatAccepted = [];
+        const pairKey = chatPair(me.id, peer.id);
+        let isRequest = false;
+        if (!s.chatAccepted.includes(pairKey)) {
+          const mine = s.chatRequests.find(r => r.from === me.id && r.to === peer.id && r.status === 'pending');
+          const theirs = s.chatRequests.find(r => r.from === peer.id && r.to === me.id && r.status === 'pending');
+          if (mine)
+            return res.status(403).json({ error: 'Request sent. You can message again after they accept your request.' });
+          if (theirs) { // reply karna matlab accept
+            theirs.status = 'accepted'; theirs.decidedAt = new Date().toISOString();
+            s.chatAccepted.push(pairKey);
+          } else if ((s.chats || []).some(m => chatPair(m.from, m.to) === pairKey)) {
+            s.chatAccepted.push(pairKey); // purani chal rahi chat, request nahi
+          } else {
+            s.chatRequests.push({ id: uid(), from: me.id, to: peer.id, status: 'pending', at: new Date().toISOString() });
+            isRequest = true;
+          }
         }
         if (!Array.isArray(s.chats)) s.chats = [];
-        const msg = { id: uid(), from: me.id, to: peer.id, text, at: new Date().toISOString(), readAt: null };
+        const msg = { id: uid(), from: me.id, to: peer.id, kind, enc, iv, at: new Date().toISOString(), deliveredAt: null, readAt: null };
         s.chats.push(msg);
         pruneChats(s);
         await save(s);
-        return res.status(200).json({ ok: true, message: { ...msg },
+        await sendMemberChatPush(s, peer.id, me.name, kind, msg, isRequest);
+        return res.status(200).json({ ok: true, message: { ...msg }, requestSent: isRequest,
           messages: chatThreadMsgs(s, me.id, peer.id), state: publicState(s, me) });
       }
       case 'chatThread': {
@@ -1064,10 +1229,21 @@ export default async function handler(req, res) {
           return res.status(400).json({ error: 'Please choose a student to chat with.' });
         let changed = false;
         const nowIso = new Date().toISOString();
-        for (const m of (s.chats || []))
-          if (m.from === peer.id && m.to === me.id && !m.readAt) { m.readAt = nowIso; changed = true; }
+        // First unread message, so the app can put a "New messages"
+        // tag between old read messages and the new ones.
+        const pendingIn = (s.chatRequests || []).some(r => r.from === peer.id && r.to === me.id && r.status === 'pending');
+        const pendingOut = (s.chatRequests || []).some(r => r.from === me.id && r.to === peer.id && r.status === 'pending');
+        const firstUnread = pendingIn ? null : (s.chats || []).filter(m => m.from === peer.id && m.to === me.id && !m.readAt)
+          .sort((a, b2) => a.at < b2.at ? -1 : 1)[0];
+        if (!pendingIn) {
+          for (const m of (s.chats || []))
+            if (m.from === peer.id && m.to === me.id && !m.readAt) { m.readAt = nowIso; if (!m.deliveredAt) m.deliveredAt = nowIso; changed = true; }
+        }
+        if (markChatDelivered(s, me)) changed = true;
         if (changed) await save(s);
         return res.status(200).json({ ok: true, messages: chatThreadMsgs(s, me.id, peer.id),
+          firstUnreadId: firstUnread ? firstUnread.id : null,
+          request: pendingIn ? 'incoming' : (pendingOut ? 'sent' : ''),
           chat: chatSummary(s, me) });
       }
       case 'profileUpdateRequest': {
@@ -1571,6 +1747,55 @@ export default async function handler(req, res) {
         s.adminLog = [{ id: uid(), text: 'Admin PIN reset by email code (Forgot PIN)', by: 'Admin', at: new Date().toISOString() }, ...(s.adminLog || [])].slice(0, 50);
         await save(s);
         return res.status(200).json({ ok: true });
+      }
+      case 'dangerView': {
+        if (needAdmin()) return;
+        // Danger Zone View (Dilip, 2026-12-30: "Delete krne se pahle
+        // view ka bhi option aana chahiye ki kya kya delete ho rha
+        // hai"): read-only list of exactly what that one delete would
+        // remove. Admin only (mobile numbers included), nothing is
+        // deleted here, chat message text is never shown.
+        const cat = String(b.category || '');
+        const nameOf = id => { const m = (s.members || []).find(x => x.id === id); return m ? m.name : 'Old member'; };
+        const when = v => v ? new Date(v).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+        const batchShift = x => [(x.batch ? 'Batch ' + x.batch : 'No batch'), x.shift || ''].filter(Boolean).join(' • ');
+        let items = null;
+        if (cat === 'attendance')
+          items = [...(s.visits || [])].sort((a, b2) => String(b2.inAt).localeCompare(String(a.inAt)))
+            .map(v => ({ title: nameOf(v.memberId), detail: 'In: ' + when(v.inAt) + ' • Out: ' + (v.outAt ? when(v.outAt) : 'still inside') }));
+        else if (cat === 'members')
+          items = (s.members || []).map(m => ({ title: m.name, detail: [batchShift(m), m.designation || '', m.phone ? '+91 ' + phone10(m.phone) : ''].filter(Boolean).join(' • ') }));
+        else if (cat === 'joinRequests')
+          items = [...(s.joinRequests || [])].sort((a, b2) => String(b2.createdAt || '').localeCompare(String(a.createdAt || '')))
+            .map(r => ({ title: r.name, detail: [batchShift(r), r.designation || '', r.phone ? '+91 ' + phone10(r.phone) : '', 'Status: ' + (r.status || 'pending'), when(r.createdAt)].filter(Boolean).join(' • ') }));
+        else if (cat === 'notices')
+          items = (s.notices || []).map(n => ({ title: n.title, detail: ['By ' + (n.postedBy || n.by || 'Admin'), when(n.createdAt), n.pinned ? '📌 Pinned' : '', n.image ? 'Photo attached' : '', n.pdf ? 'PDF attached' : ''].filter(Boolean).join(' • ') }));
+        else if (cat === 'gallery')
+          items = (s.photos || []).map(ph => ({ title: ph.name, detail: [ph.caption || '', 'Posted: ' + when(ph.createdAt), '❤️ ' + ((ph.likedBy || []).length || ph.likes || 0), 'Deletes itself: ' + when(ph.expiresAt)].filter(Boolean).join(' • ') }));
+        else if (cat === 'chat') {
+          const pairs = {};
+          for (const m of (s.chats || [])) {
+            const k = chatPair(m.from, m.to);
+            const e = pairs[k] || (pairs[k] = { a: m.from, b: m.to, n: 0, last: '' });
+            e.n++; if (String(m.at) > e.last) e.last = m.at;
+          }
+          items = Object.values(pairs).sort((x, y) => String(y.last).localeCompare(String(x.last)))
+            .map(e => ({ title: nameOf(e.a) + ' ↔ ' + nameOf(e.b), detail: e.n + ' message' + (e.n === 1 ? '' : 's') + ' • Last: ' + when(e.last) }));
+        }
+        else if (cat === 'complaints')
+          items = (s.complaints || []).map(c => ({ title: (c.type === 'demand' ? 'Demand' : 'Complaint') + ': ' + (c.machine || ''), detail: [c.name || '', batchShift(c), c.detail || '', 'Status: ' + (c.status || 'pending'), c.phone ? '+91 ' + phone10(c.phone) : '', when(c.createdAt)].filter(Boolean).join(' • ') }));
+        else if (cat === 'feedback')
+          items = (s.feedbacks || []).map(f => ({ title: f.name, detail: ['⭐'.repeat(Math.max(1, Math.min(5, f.rating || 5))), f.message || '', when(f.createdAt)].filter(Boolean).join(' • ') }));
+        else if (cat === 'maintenance')
+          items = (s.maintenance || []).map(m => ({ title: m.title, detail: [m.status || '', m.date || '', m.description || '', m.reportedBy ? 'Reported by ' + m.reportedBy : '', m.cost ? 'Cost ₹' + m.cost : ''].filter(Boolean).join(' • ') }));
+        else if (cat === 'equipment')
+          items = (s.equipment || []).map(e => ({ title: e.name, detail: ['Qty ' + (e.quantity || 1), e.condition || '', e.note || ''].filter(Boolean).join(' • ') }));
+        else if (cat === 'notifications')
+          items = (s.notifications || []).map(n => ({ title: n.title, detail: [n.body || '', when(n.createdAt), n.read ? 'Seen' : 'New'].filter(Boolean).join(' • ') }));
+        else return res.status(400).json({ error: 'Please choose one thing to view.' });
+        const total = cat === 'chat' ? (s.chats || []).length : items.length;
+        return res.status(200).json({ ok: true, category: cat, total, shown: Math.min(items.length, 300),
+          truncated: items.length > 300, items: items.slice(0, 300) });
       }
       case 'dangerDelete': {
         if (needAdmin()) return;

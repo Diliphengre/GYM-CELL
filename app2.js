@@ -520,7 +520,7 @@ function renderAdmin(){
  <label>Confirm new PIN</label><input id="pinNew2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">
  <button class="btn" onclick="confirmPinChange()">Change Admin PIN</button>
  <h3>Danger zone</h3>
- <p class="muted">Delete one thing at a time. Everything else stays safe. Each delete asks for confirmation and your Admin PIN again.</p>
+ <p class="muted">Tap <b>View</b> first to see exactly what will be deleted. Delete one thing at a time — everything else stays safe. Each delete asks for confirmation and your Admin PIN again.</p>
  ${dangerZoneHtml()}
  <h3>Chat blocked members (${adminData.members.filter(m=>m.chatBlocked||m.chatWarnings).length})</h3>
  ${adminData.members.filter(m=>m.chatBlocked||m.chatWarnings).length?adminData.members.filter(m=>m.chatBlocked||m.chatWarnings).map(m=>`<div class="card"><b>${esc(m.name)}</b>
@@ -616,7 +616,7 @@ const DANGER_ITEMS=[
 ];
 function dangerZoneHtml(){
  const counts=(adminData&&adminData.dangerCounts)||{};
- return DANGER_ITEMS.map(([key,label])=>`<div class="danger-item"><span class="danger-label">${label}</span><span class="danger-count">${counts[key]??0}</span><button class="btn small danger-btn" onclick="dangerDelete('${key}')">Delete</button></div>`).join('');
+ return DANGER_ITEMS.map(([key,label])=>`<div class="danger-item"><span class="danger-label">${label}</span><span class="danger-count">${counts[key]??0}</span><button class="btn small grey danger-view-btn" onclick="dangerView('${key}')">👁️ View</button><button class="btn small danger-btn" onclick="dangerDelete('${key}')">Delete</button></div>`).join('');
 }
 const dangerDelete=(key)=>{
  const item=DANGER_ITEMS.find(x=>x[0]===key);if(!item)return;
@@ -626,6 +626,25 @@ const dangerDelete=(key)=>{
  if(!v.trim())return show('Admin PIN is required for the Danger Zone.',false);
  adminAct({action:'dangerDelete',category:key,confirmPin:v.trim()},'✅ Deleted: '+item[1].replace(/^\S+\s/,'')+'. Everything else is safe.');
 };
+// Danger Zone View (Dilip, 2026-12-30): delete se pehle dekho kya-kya
+// delete hoga. Sirf dekhne ke liye — yahan se kuch delete nahi hota.
+let dangerViewBusy=false;
+async function dangerView(key){
+ const item=DANGER_ITEMS.find(x=>x[0]===key);if(!item||dangerViewBusy)return;
+ if(!adminUnlocked||(!adminPin&&!adminToken)){show('🔒 Admin Panel is locked. Enter your PIN to open it.',false);return}
+ dangerViewBusy=true;
+ try{
+  const d=await api({action:'dangerView',category:key,pin:pin(),adminToken});
+  $('dangerViewTitle').textContent=item[1];
+  $('dangerViewSub').innerHTML='This is what will be deleted if you tap Delete for this. <b>Nothing is deleted from here.</b> Total: <b>'+esc(d.total)+'</b>'+(d.truncated?' • showing first '+esc(d.shown):'');
+  $('dangerViewList').innerHTML=(d.items||[]).length
+   ? d.items.map((x,i)=>`<div class="danger-view-row"><span class="danger-view-no">${i+1}</span><span class="danger-view-meta"><b>${esc(x.title)}</b>${x.detail?`<br><span class="muted">${esc(x.detail)}</span>`:''}</span></div>`).join('')
+   : '<p class="muted">Nothing here — this list is empty, so there is nothing to delete.</p>';
+  $('dangerViewOverlay').classList.add('open');
+ }catch(e){show(e.message,false)}
+ dangerViewBusy=false;
+}
+function closeDangerView(){$('dangerViewOverlay').classList.remove('open')}
 const saveWa=()=>adminAct({action:'setWhatsapp',link:$('waLink').value},'✅ WhatsApp link saved.');
 function saveMaintenance(){
  const body={action:editMaintId?'maintenanceEdit':'maintenanceAdd',id:editMaintId,
@@ -680,8 +699,11 @@ $('fBatch').onchange=render;$('fShift').onchange=render;
 $('rBatch').onchange=render;$('rSearch').oninput=render;
 (async()=>{try{S=await api();
  if(S.me)selected=S.me.id;
- render();
- if(location.hash){const t=location.hash.slice(1)==='join'?'profile':location.hash.slice(1);
+ render();if(window.ensureChatKey)ensureChatKey();
+ if(location.hash.startsWith('#chat-')&&S.me){
+  const peerId=location.hash.slice(6);showSection('chat');
+  if(S.members.some(m=>m.id===peerId))setTimeout(()=>openChatThread(peerId),80);
+ }else if(location.hash){const t=location.hash.slice(1)==='join'?'profile':location.hash.slice(1);
   if(document.querySelector('section#'+CSS.escape(t)))setTimeout(()=>$(t).scrollIntoView({block:'start'}),60)}
 }catch(e){show('Could not load app data: '+e.message,false)}})();
 // Live auto-refresh: every 25 seconds pull fresh data (stats, members,

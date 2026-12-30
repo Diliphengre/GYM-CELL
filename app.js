@@ -311,7 +311,7 @@ function renderProfile(){
    <div id="picMenu" class="pic-menu" role="menu" hidden>
     <button type="button" role="menuitem" onclick="closePicMenu();document.getElementById('picCamera').click()">📷 ${m.hasPic?'Change photo':'Add photo'}</button>
     <button type="button" role="menuitem" onclick="closePicMenu();document.getElementById('picGallery').click()">🖼️ Choose from Gallery</button>
-    ${m.hasPic?'<button type="button" class="pic-menu-delete" role="menuitem" onclick="closePicMenu();removeProfilePic()">🗑️ Delete photo</button>':''}
+    ${m.hasPic?'<button type="button" class="pic-menu-delete" role="menuitem" onclick="closePicMenu();removeProfilePic()">Delete photo</button>':''}
    </div>
   </div>
   <input id="picCamera" type="file" accept="image/*" capture="environment" style="display:none" onchange="profilePicChosen(this)">
@@ -343,8 +343,14 @@ function renderProfile(){
   <button class="btn" onclick="sendProfileUpdate()">${pending?'Update my request':'Send update request'}</button>
   <button class="btn grey" onclick="toggleProfileForm()">Close</button>
  </div>
+ <div class="card" id="chatNotifCard"><b>Chat notifications</b><p class="muted" style="margin:6px 0 0">Loading…</p></div>
+ ${(m.blockedIds||[]).length?`<div class="card"><b>Blocked students (${(m.blockedIds||[]).length})</b>
+  ${(m.blockedIds||[]).map(id=>{const bm=S.members.find(x=>x.id===id);return `<div class="profile-row"><span class="pr-label">${esc(bm?bm.name:'Student')}</span><button class="btn small grey" onclick="chatBlockToggle('${esc(id)}',false)">Unblock</button></div>`}).join('')}
+ </div>`:''}
  <button class="btn grey" onclick="doLogout()">Logout</button>`;
  if(window.loadProfilePics)loadProfilePics();
+ if(window.refreshChatNotifCard)refreshChatNotifCard();
+ if(window.ensureChatKey)ensureChatKey();
 }
 async function sendProfileUpdate(){
  if(!$('pName').value.trim())return show('Please enter your name.',false);
