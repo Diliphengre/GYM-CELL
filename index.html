@@ -47,10 +47,11 @@
 <div class="stat"><b id="inToday">–</b><span>Entries today</span></div>
 <div class="stat"><b id="outToday">–</b><span>Exits today</span></div></div>
 <button id="markBtn">✅ MARK ATTENDANCE</button>
-<p class="hint" id="markHint">Select your name below, then tap Mark Attendance. Attendance works only within 50 m of the gym.</p>
+<p class="hint" id="markHint">Login first, then mark IN at the gym (within 50 m). EXIT can be marked from anywhere.</p>
 <div class="banner" id="reminder"></div>
 
 <section id="attendance"><div class="lock-page"><div class="lock-ic">🔒</div><h3>Members Only</h3><p>Please join and login to mark attendance.</p><button class="btn" onclick="goJoinLogin()">Join / Login</button></div><h2>Mark Attendance (In / Out)</h2>
+<div id="myAttendance"></div>
 <label>Search your name</label><input id="search" placeholder="Type your name…">
 <div id="memberList"></div>
 <h2 style="margin-top:24px">Inside the gym now</h2><div id="insideList"></div>

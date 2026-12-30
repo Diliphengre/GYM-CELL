@@ -435,7 +435,10 @@ function publicState(s, me = null) {
     me: { id: me.id, name: me.name, batch: me.batch || '', shift: me.shift, chatBlocked: !!me.chatBlocked, chatWarnings: me.chatWarnings || 0 },
     counts: counts(s),
     members: s.members.map(({ phone, pinHash, pinSalt, deviceHash, chatWarnings, chatBlocked, ...m }) => m),
-    visits: s.visits.slice(-500),
+    // Always include still-open visits, even if older than the last 500,
+    // so an IN member always sees their EXIT button.
+    visits: (() => { const recent = s.visits.slice(-500); const ids = new Set(recent.map(v => v.id));
+      return [...s.visits.filter(v => !v.outAt && !ids.has(v.id)), ...recent]; })(),
     notices: s.notices.map(n => ({ ...n, by: n.by === 'NOIC Gym Cell' ? 'IC Gym Cell' : n.by })),
     maintenance: (s.maintenance || []).map(({ cost, phone, ...m }) => m),
     equipment: s.equipment || [],
@@ -563,16 +566,27 @@ export default async function handler(req, res) {
         const member = me; // attendance only for yourself
         if (b.memberId && b.memberId !== me.id)
           return res.status(403).json({ error: 'You can mark attendance only for yourself.' });
-        const lat = Number(b.lat), lng = Number(b.lng);
-        if (!isFinite(lat) || !isFinite(lng)) return res.status(400).json({ error: 'Location is required to mark attendance.' });
-        const d = Math.round(distM(lat, lng, GYM.lat, GYM.lng));
-        if (d > GYM.radius) return res.status(400).json({ error: `You are ${d} m from the gym. Attendance can be marked only within ${GYM.radius} m of the gym location.` });
         const open = s.visits.find(v => v.memberId === member.id && !v.outAt);
         const now = new Date().toISOString();
-        if (open) { open.outAt = now; open.outDistance = d; }
-        else s.visits.push({ id: uid(), memberId: member.id, inAt: now, outAt: null, inDistance: d });
+        const lat = Number(b.lat), lng = Number(b.lng);
+        const hasLoc = isFinite(lat) && isFinite(lng);
+        const d = hasLoc ? Math.round(distM(lat, lng, GYM.lat, GYM.lng)) : null;
+        if (open) {
+          // EXIT: no location condition at all (Dilip, 2026-12-30) — a
+          // member who has left can always mark out, from anywhere.
+          // b.auto marks the app's automatic exit on leaving the area.
+          open.outAt = now;
+          if (d !== null) open.outDistance = d;
+          if (b.auto) open.autoOut = true;
+          await save(s);
+          return res.status(200).json({ ok: true, type: b.auto ? 'auto-out' : 'out', member: member.name, distance: d, state: publicState(s, me) });
+        }
+        // IN: only within the gym radius, checked here on the server.
+        if (!hasLoc) return res.status(400).json({ error: 'Location is required to mark IN. Please allow location and try again.' });
+        if (d > GYM.radius) return res.status(400).json({ error: `You are ${d} m from the gym. IN can be marked only within ${GYM.radius} m of the gym location.` });
+        s.visits.push({ id: uid(), memberId: member.id, inAt: now, outAt: null, inDistance: d });
         await save(s);
-        return res.status(200).json({ ok: true, type: open ? 'out' : 'in', member: member.name, distance: d, state: publicState(s, me) });
+        return res.status(200).json({ ok: true, type: 'in', member: member.name, distance: d, state: publicState(s, me) });
       }
       case 'complaintAdd': {
         if (!Array.isArray(s.complaints)) s.complaints = [];

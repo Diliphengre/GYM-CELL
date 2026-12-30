@@ -575,3 +575,16 @@ transition:transform .16s ease,background .16s ease,border-color .16s ease}
 .notif-item .ni-ic{font-size:22px;line-height:1.2}
 .notif-item .ni-dot{width:10px;height:10px;border-radius:50%;background:#e11d2e;margin-top:7px;flex:none;box-shadow:0 0 8px rgba(225,29,46,.9)}
 .notif-item.read .ni-dot{background:transparent;box-shadow:none}
+
+/* Exit / Mark Out — big clear red button while member is IN (2026-12-30) */
+#markBtn.exit{background:linear-gradient(150deg,rgba(255,120,120,.95),rgba(225,29,46,.92) 48%,rgba(150,10,28,.95));box-shadow:0 10px 30px rgba(225,29,46,.45),inset 0 1px 0 rgba(255,255,255,.55)}
+.my-att{border:1px solid rgba(120,255,180,.45);background:linear-gradient(150deg,rgba(30,215,96,.16),rgba(255,255,255,.05));border-radius:20px;padding:16px 14px;margin:10px 0 16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 10px 26px rgba(0,0,0,.30)}
+.my-att.out{border-color:rgba(255,255,255,.22)}
+.my-att-status{font-size:19px;font-weight:900}
+.my-att-status .in-dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:#1ed760;box-shadow:0 0 10px #1ed760;margin-right:8px;animation:pulseBtn 1.9s ease-in-out infinite}
+.my-att-note{color:rgba(255,255,255,.78);font-size:13.5px;margin:8px 0 0;line-height:1.45}
+.exit-btn{width:100%;padding:19px 16px;margin-top:13px;font-size:clamp(19px,5.4vw,23px);font-weight:900;font-style:italic;letter-spacing:1px;border:1px solid rgba(255,255,255,.55);border-radius:999px;background:linear-gradient(150deg,rgba(255,120,120,.96),rgba(225,29,46,.93) 48%,rgba(150,10,28,.96));color:#fff;cursor:pointer;box-shadow:0 10px 30px rgba(225,29,46,.45),inset 0 1px 0 rgba(255,255,255,.55);animation:pulseBtn 1.9s ease-in-out infinite;-webkit-backdrop-filter:blur(14px) saturate(170%);backdrop-filter:blur(14px) saturate(170%)}
+.in-btn{width:100%;padding:19px 16px;margin-top:13px;font-size:clamp(19px,5.4vw,23px);font-weight:900;font-style:italic;letter-spacing:1px;border:1px solid rgba(255,255,255,.5);border-radius:999px;background:linear-gradient(150deg,rgba(120,255,180,.94),rgba(30,215,96,.9) 48%,rgba(8,140,66,.94));color:#fff;cursor:pointer;box-shadow:0 10px 30px rgba(30,215,96,.35),inset 0 1px 0 rgba(255,255,255,.55)}
+.exit-btn:active,.in-btn:active{transform:scale(.985)}
+.exit-btn:disabled,.in-btn:disabled{opacity:.65}
+@media (prefers-reduced-motion:reduce){.exit-btn,.my-att-status .in-dot{animation:none}}

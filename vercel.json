@@ -72,5 +72,8 @@
    "destination": "/api/poster",
    "source": "/poster.jpg"
   }
- ]
+ ],
+ "git": {
+  "deploymentEnabled": false
+ }
 }

@@ -255,7 +255,7 @@ function render(){
  list.forEach(m=>drawQr('qr-'+m.id,location.origin+'/?member='+m.id,130));
  const inside=S.visits.filter(v=>!v.outAt);
  $('insideList').innerHTML=inside.length?inside.map(v=>{const m=S.members.find(x=>x.id===v.memberId);return `<div class="card"><b>${esc(m?m.name:'Member')}</b><br><span class="muted">In at ${fmt(v.inAt)}</span></div>`}).join(''):'<p class="muted">Nobody is inside right now.</p>';
- $('history').innerHTML=tv.length?[...tv].reverse().map(v=>{const m=S.members.find(x=>x.id===v.memberId);return `<div class="card"><b>${esc(m?m.name:'Member')}</b><br><span class="muted">In: ${fmt(v.inAt)} &nbsp;•&nbsp; Out: ${fmt(v.outAt)}</span></div>`}).join(''):'<p class="muted">No entries today yet.</p>';
+ $('history').innerHTML=tv.length?[...tv].reverse().map(v=>{const m=S.members.find(x=>x.id===v.memberId);return `<div class="card"><b>${esc(m?m.name:'Member')}</b><br><span class="muted">In: ${fmt(v.inAt)} &nbsp;•&nbsp; Out: ${fmt(v.outAt)}${v.autoOut?' (auto)':''}</span></div>`}).join(''):'<p class="muted">No entries today yet.</p>';
  $('fBatch').innerHTML=batchOptions($('fBatch').value);
  const fm=S.members.filter(m=>batchMatch(m,$('fBatch').value)&&(!$('fShift').value||m.shift===$('fShift').value));
  $('membersHeading').textContent=`Members (${S.members.length})`;
@@ -264,9 +264,7 @@ function render(){
  $('noticeList').innerHTML=S.notices.length?S.notices.map(n=>`<div class="card"><b>${esc(n.title)}</b><p>${esc(n.message)}</p>${n.image?`<img class="notice-img" src="${esc(n.image)}" alt="${esc(n.title)}" loading="lazy" onclick="openNoticeImage(this.src)">`:''}<span class="muted">${esc(n.by)} • ${fmt(n.createdAt)}${n.image?' • Tap image to enlarge':''}</span></div>`).join(''):'<p class="muted">No notices yet.</p>';
  $('waBox').innerHTML=S.settings.whatsappLink?`<a class="btn green" style="display:block;text-align:center;text-decoration:none" href="${esc(S.settings.whatsappLink)}" target="_blank" rel="noopener">Join WhatsApp Group</a>`:'<p class="muted">WhatsApp group link coming soon.</p>';
  drawFancyAppQr();
- const sel=S.members.find(m=>m.id===selected);
- if(sel){const o=openVisit(sel.id);$('markHint').textContent=(o?'You are IN. Tap the button to mark OUT, ':'Tap the button to mark IN, ')+sel.name+'. Location must be within 50 m of the gym.'}
- else $('markHint').textContent='Members only — join and login first, then mark your attendance at the gym (within 50 m).';
+ renderMyAttendance();updateMarkBtn();syncAutoExit();
  renderWorkout();renderGallery();renderChatList();renderRecords();renderMaintenance();renderEquipment();updateAdminBadge();
  checkReminder();
 }
@@ -463,19 +461,132 @@ function checkReminder(){
  }else b.style.display='none';
 }
 setInterval(()=>{if(S)checkReminder()},60000);
-$('markBtn').onclick=()=>{
+// ---- Attendance In / Exit + auto exit (2026-12-30) ----
+// IN needs the gym location (within 50 m, checked on the server).
+// EXIT needs NO location — it can be marked from anywhere.
+// While the app is open and the member is IN, location is watched:
+// staying more than 80 m from the gym for about 90 seconds marks the
+// exit automatically (buffer so a GPS wobble inside cannot cut it).
+const myOpenVisit=()=>me()?openVisit(S.me.id):null;
+function fmtDuration(ms){const m=Math.max(0,Math.floor(ms/60000));const h=Math.floor(m/60);
+ return h?h+' h '+(m%60)+' min':m+' min'}
+function updateMarkBtn(){
+ const b=$('markBtn');if(!b)return;
+ const o=myOpenVisit();
+ b.classList.toggle('exit',!!o);
+ b.textContent=o?'🚪 EXIT / MARK OUT':'✅ MARK ATTENDANCE';
+ const hint=$('markHint');
+ if(hint)hint.textContent=!me()?'Members only — join and login first, then mark IN at the gym (within 50 m).'
+  :o?('You are IN since '+fmt(o.inAt)+', '+S.me.name+'. Tap EXIT / MARK OUT when you leave — exit works from anywhere, no location needed.')
+  :('Tap the button to mark IN, '+S.me.name+'. Location must be within 50 m of the gym.');
+}
+function renderMyAttendance(){
+ const box=$('myAttendance');if(!box)return;
+ if(!me()){box.innerHTML='';return}
+ const o=myOpenVisit();
+ if(o){
+  box.innerHTML=`<div class="my-att"><div class="my-att-status"><span class="in-dot"></span>You are IN</div>
+  <p class="my-att-note">${esc(S.me.name)} • In since ${fmt(o.inAt)} • ${fmtDuration(Date.now()-new Date(o.inAt))} in the gym</p>
+  <button class="exit-btn" id="exitBtn" onclick="markAttendance()">🚪 EXIT / MARK OUT</button>
+  <p class="my-att-note">Exit can be marked from anywhere — no location needed. If you leave the gym area with the app open, your exit is marked automatically.</p>
+  <p class="my-att-note" id="autoExitNote"></p></div>`;
+ }else{
+  box.innerHTML=`<div class="my-att out"><div class="my-att-status">You are not IN yet</div>
+  <p class="my-att-note">${esc(S.me.name)} • Mark IN when you reach the gym.</p>
+  <button class="in-btn" id="inBtn" onclick="markAttendance()">✅ MARK IN</button>
+  <p class="my-att-note">IN works only within 50 m of the gym. EXIT can be marked from anywhere.</p></div>`;
+ }
+}
+let markingAttendance=false;
+async function markAttendance(){
  if(!me()){show('Members only. Please join and login first to mark attendance.',false);goJoinLogin();return}
+ if(markingAttendance)return;
  selected=S.me.id;
- if(!navigator.geolocation)return show('Location is not available on this device. Attendance needs your location.',false);
+ const o=myOpenVisit();
+ if(o){ // EXIT — no location check, works from anywhere
+  markingAttendance=true;
+  const btn=$('exitBtn');if(btn){btn.disabled=true;btn.textContent='Marking exit…'}
+  try{const d=await api({action:'attendance',memberId:selected,out:true});
+   S=d.state;render();show(`✅ OUT marked for ${d.member}. See you again!`);
+  }catch(e){show(e.message,false);render()}
+  markingAttendance=false;return;
+ }
+ if(!navigator.geolocation)return show('Location is not available on this device. Marking IN needs your location.',false);
+ markingAttendance=true;
+ const btn=$('inBtn');if(btn){btn.disabled=true;btn.textContent='📍 Checking location…'}
  $('markBtn').textContent='📍 Checking location…';
  navigator.geolocation.getCurrentPosition(async pos=>{
    try{const d=await api({action:'attendance',memberId:selected,lat:pos.coords.latitude,lng:pos.coords.longitude});
-     S=d.state;render();show(d.type==='in'?`✅ IN marked for ${d.member}. Welcome to GYM CELL!`:`✅ OUT marked for ${d.member}. See you again!`);
-   }catch(e){show(e.message,false)}
-   $('markBtn').textContent='✅ MARK ATTENDANCE';
- },()=>{$('markBtn').textContent='✅ MARK ATTENDANCE';show('Location permission is needed. Please allow location and try again — attendance is marked only at the gym location.',false)},
+     S=d.state;render();show(`✅ IN marked for ${d.member}. Welcome to GYM CELL!`);
+   }catch(e){show(e.message,false);render()}
+   markingAttendance=false;
+ },()=>{markingAttendance=false;render();show('Location permission is needed to mark IN. Please allow location and try again — IN is marked only at the gym location.',false)},
  {enableHighAccuracy:true,timeout:15000});
-};
+}
+$('markBtn').onclick=()=>{markAttendance()};
+// Auto exit watcher (only while the app is open and the member is IN)
+const AUTO_EXIT_M=80,AUTO_EXIT_MS=90000;
+let geoWatchId=null,geoTimer=null,outsideSince=0,autoExitBusy=false,geoPermState='';
+function distClientM(lat,lng){
+ const g=(S&&S.gym)||{lat:25.8279574,lng:71.4003976};
+ const R=6371000,toRad=x=>x*Math.PI/180;
+ const dLat=toRad(g.lat-lat),dLng=toRad(g.lng-lng);
+ const a=Math.sin(dLat/2)**2+Math.cos(toRad(lat))*Math.cos(toRad(g.lat))*Math.sin(dLng/2)**2;
+ return 2*R*Math.asin(Math.sqrt(a));
+}
+function stopAutoExit(){
+ if(geoWatchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(geoWatchId);
+ geoWatchId=null;outsideSince=0;
+ if(geoTimer){clearInterval(geoTimer);geoTimer=null}
+}
+async function doAutoExit(){
+ if(autoExitBusy||!myOpenVisit())return;
+ autoExitBusy=true;stopAutoExit();
+ try{const d=await api({action:'attendance',memberId:S.me.id,out:true,auto:true});
+  S=d.state;render();show('You left the gym area — exit marked automatically.');
+ }catch(e){/* keep IN; the EXIT button still works from anywhere */}
+ autoExitBusy=false;
+}
+function onGeoPos(pos){
+ if(!myOpenVisit()){stopAutoExit();return}
+ const d=distClientM(pos.coords.latitude,pos.coords.longitude);
+ const acc=pos.coords.accuracy||0;
+ const note=$('autoExitNote');
+ if(d>AUTO_EXIT_M&&acc<=60){
+  if(!outsideSince)outsideSince=Date.now();
+  if(note)note.textContent='📍 You seem to be outside the gym area ('+Math.round(d)+' m). Your exit will be marked automatically if you stay out.';
+  if(Date.now()-outsideSince>=AUTO_EXIT_MS)doAutoExit();
+ }else if(d<=60){
+  outsideSince=0;
+  if(note)note.textContent='';
+ }
+}
+function startAutoExitWatch(){
+ if(geoWatchId!==null||!navigator.geolocation||!myOpenVisit())return;
+ geoWatchId=navigator.geolocation.watchPosition(onGeoPos,()=>{},
+  {enableHighAccuracy:true,maximumAge:10000,timeout:20000});
+ // watchPosition may stay silent while standing still outside, so a
+ // timer re-checks how long the member has been out.
+ geoTimer=setInterval(()=>{if(outsideSince&&Date.now()-outsideSince>=AUTO_EXIT_MS)doAutoExit()},15000);
+ // App reopened while still IN: check the current location right away.
+ navigator.geolocation.getCurrentPosition(onGeoPos,()=>{},
+  {enableHighAccuracy:true,maximumAge:10000,timeout:20000});
+}
+function syncAutoExit(){
+ if(!me()||!myOpenVisit()){stopAutoExit();return}
+ if(geoWatchId!==null)return;
+ // Do not surprise the member with a location prompt just for opening
+ // the app: watch only when location permission is already granted
+ // (it is, if they marked IN from this phone). The EXIT button itself
+ // never needs location.
+ if(navigator.permissions&&navigator.permissions.query){
+  navigator.permissions.query({name:'geolocation'}).then(p=>{
+   geoPermState=p.state;
+   if(p.state==='granted')startAutoExitWatch();
+   p.onchange=()=>{geoPermState=p.state;if(p.state==='granted')startAutoExitWatch();else stopAutoExit()};
+  }).catch(()=>startAutoExitWatch());
+ }else startAutoExitWatch();
+}
 async function sendJoin(){
  if(!/^\d{4}$/.test($('jPin').value.trim()))return show('Create a 4-digit PIN (numbers only). You will use it with your mobile number to login.',false);
  try{const d=await api({action:'join',name:$('jName').value,batch:$('jBatch').value,shift:$('jShift').value,designation:$('jDesig').value,phone:$('jPhone').value,memberPin:$('jPin').value.trim()});
