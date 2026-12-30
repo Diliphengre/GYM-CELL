@@ -27,7 +27,7 @@ function workoutPlan(s) {
   }
   return plan;
 }
-const empty = () => ({ adminPinHash: '', adminPinSalt: '', pinChange: null, pinForgot: null, members: [], visits: [], joinRequests: [], notices: [], maintenance: [], equipment: [], complaints: [], feedbacks: [], workout: {}, photos: [], pendingPhotos: [], settings: { whatsappLink: '' }, sessions: [], loginFails: {}, adminCreds: [], adminSessions: [], webauthnChallenges: [], notifications: [], pushSubs: [], profileRequests: [], adminLog: [], chats: [], memberPushSubs: [], chatRequests: [], chatAccepted: [] });
+const empty = () => ({ adminPinHash: '', adminPinSalt: '', pinChange: null, pinForgot: null, members: [], visits: [], joinRequests: [], notices: [], maintenance: [], equipment: [], complaints: [], feedbacks: [], workout: {}, photos: [], pendingPhotos: [], settings: { whatsappLink: '' }, sessions: [], loginFails: {}, adminCreds: [], adminSessions: [], webauthnChallenges: [], notifications: [], pushSubs: [], profileRequests: [], adminLog: [], chats: [], memberPushSubs: [], chatRequests: [], chatAccepted: [], trainer: {} });
 
 async function load() {
   // get() returns null only when the state file does not exist yet (first run).
@@ -532,6 +532,22 @@ function sortedNotices(s) {
         hasImage: !!image, pdf: pdf ? { name: pdf.name, size: pdf.size } : null }; });
 }
 const escHtml = v => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+// MY TRAINER (Dilip, 2026-12-30): member ka apna training record —
+// sets, BMI height/weight, paani. Sirf usi member ko jata hai, Admin
+// state mein kabhi nahi. Alag option hai, undo par ye hissa hat jayega.
+function trainerOf(s, memberId) {
+  if (!s.trainer || typeof s.trainer !== 'object') s.trainer = {};
+  const t = s.trainer[memberId] || (s.trainer[memberId] = { sets: [], body: null, water: { date: '', glasses: 0 } });
+  if (!Array.isArray(t.sets)) t.sets = [];
+  if (!t.water || typeof t.water !== 'object') t.water = { date: '', glasses: 0 };
+  return t;
+}
+function trainerPayload(s, me) {
+  if (!me) return null;
+  const t = (s.trainer || {})[me.id] || { sets: [], body: null, water: { date: '', glasses: 0 } };
+  return { sets: (t.sets || []).slice(-300), body: t.body || null,
+    water: t.water && t.water.date === dayIST(new Date().toISOString()) ? t.water : { date: dayIST(new Date().toISOString()), glasses: 0 } };
+}
 function publicState(s, me = null) {
   const stats = memberStats(s);
   if (!me) {
@@ -545,7 +561,7 @@ function publicState(s, me = null) {
       maintenance: (s.maintenance || []).map(({ cost, phone, reportedBy, image, ...m }) => ({ ...m, hasImage: false })),
       equipment: s.equipment || [],
       memberStats: {}, leaderboard: [], streakChampions: [],
-      workout: workoutPlan(s), photos: [],
+      workout: workoutPlan(s), photos: [], trainer: null,
       settings: s.settings, gym: GYM, pendingCount: 0, notifUnread: unreadCount(s)
     };
   }
@@ -574,7 +590,7 @@ function publicState(s, me = null) {
     photos: (s.photos || []).map(({ image, likedBy, ...ph }) => ({ ...ph,
       likes: (likedBy || []).length || ph.likes || 0, likedByMe: (likedBy || []).includes(me.id) })),
     settings: s.settings,
-    gym: GYM,
+    gym: GYM, trainer: trainerPayload(s, me),
     pendingCount: s.joinRequests.filter(r => r.status === 'pending').length,
     notifUnread: unreadCount(s)
   };
@@ -1388,6 +1404,7 @@ export default async function handler(req, res) {
         s.chats = (s.chats || []).filter(m => m.from !== b.id && m.to !== b.id);
         s.visits = (s.visits || []).filter(v => v.memberId !== b.id);
         s.photos = (s.photos || []).filter(ph => ph.memberId !== b.id);
+        if (s.trainer) delete s.trainer[b.id];
         if (goneMember && goneMember.profilePic && goneMember.profilePic.path)
           { try { await del(goneMember.profilePic.path); } catch {} }
         break;
@@ -1862,6 +1879,33 @@ export default async function handler(req, res) {
         s.adminLog = [{ id: uid(), text: label, by: adminName(), at: new Date().toISOString() }, ...(s.adminLog || [])].slice(0, 50);
         await save(s);
         return res.status(200).json({ ok: true, state: publicState(s) });
+      }
+      case 'trainerSetAdd': case 'trainerSetDelete': case 'trainerBodySave': case 'trainerWater': {
+        // MY TRAINER: login member ka apna record, dusre ka kabhi nahi.
+        if (needMember()) return;
+        const t = trainerOf(s, me.id);
+        if (b.action === 'trainerSetAdd') {
+          const ex = clean(b.ex, 80);
+          const weight = Number(b.weight), reps = Math.round(Number(b.reps));
+          if (!ex) return res.status(400).json({ error: 'Please choose an exercise first.' });
+          if (!(weight >= 0 && weight <= 500)) return res.status(400).json({ error: 'Enter the weight in kg (0 for bodyweight).' });
+          if (!(reps >= 1 && reps <= 200)) return res.status(400).json({ error: 'Enter how many reps you did.' });
+          t.sets.push({ id: uid(), ex, weight, reps, date: dayIST(new Date().toISOString()), at: new Date().toISOString() });
+          t.sets = t.sets.slice(-300);
+        } else if (b.action === 'trainerSetDelete') {
+          t.sets = t.sets.filter(x => x.id !== String(b.id || ''));
+        } else if (b.action === 'trainerBodySave') {
+          const height = Number(b.height), weight = Number(b.weight);
+          if (!(height >= 100 && height <= 250)) return res.status(400).json({ error: 'Enter your height in cm, like 170.' });
+          if (!(weight >= 25 && weight <= 300)) return res.status(400).json({ error: 'Enter your weight in kg, like 65.' });
+          t.body = { height, weight, updatedAt: new Date().toISOString() };
+        } else {
+          const today = dayIST(new Date().toISOString());
+          if (!t.water || t.water.date !== today) t.water = { date: today, glasses: 0 };
+          t.water.glasses = Math.max(0, Math.min(30, (t.water.glasses || 0) + (Number(b.delta) > 0 ? 1 : -1)));
+        }
+        await save(s);
+        return res.status(200).json({ ok: true, trainer: trainerPayload(s, me) });
       }
       default: return res.status(400).json({ error: 'Unknown action.' });
     }

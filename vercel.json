@@ -78,6 +78,33 @@
    ]
   },
   {
+   "source": "/trainer.js",
+   "headers": [
+    {
+     "key": "Cache-Control",
+     "value": "no-cache, no-store, must-revalidate"
+    }
+   ]
+  },
+  {
+   "source": "/i18n.js",
+   "headers": [
+    {
+     "key": "Cache-Control",
+     "value": "no-cache, no-store, must-revalidate"
+    }
+   ]
+  },
+  {
+   "source": "/app2.js",
+   "headers": [
+    {
+     "key": "Cache-Control",
+     "value": "no-cache, no-store, must-revalidate"
+    }
+   ]
+  },
+  {
    "source": "/(.*)",
    "headers": [
     {
@@ -91,15 +118,6 @@
     {
      "key": "Referrer-Policy",
      "value": "strict-origin-when-cross-origin"
-    }
-   ]
-  },
-  {
-   "source": "/app2.js",
-   "headers": [
-    {
-     "key": "Cache-Control",
-     "value": "no-cache, no-store, must-revalidate"
     }
    ]
   }

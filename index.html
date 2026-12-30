@@ -49,6 +49,10 @@
 <button id="markBtn">✅ MARK ATTENDANCE</button>
 <p class="hint" id="markHint">Login first, then mark IN at the gym (within 50 m). EXIT can be marked from anywhere.</p>
 <div class="banner" id="reminder"></div>
+<button class="trainer-card" onclick="openTrainer()" aria-label="Open My Trainer">
+<span class="tc-main"><span class="tc-title">MY TRAINER</span><span class="tc-sub">Today's plan • Exercise guide • Sets • Rest timer • BMI • Water</span></span>
+<span class="tc-open">Open</span>
+</button>
 
 <section id="attendance"><div class="lock-page"><div class="lock-ic">🔒</div><h3>Members Only</h3><p>Please join and login to mark attendance.</p><button class="btn" onclick="goJoinLogin()">Join / Login</button></div><h2>Mark Attendance (In / Out)</h2>
 <div id="myAttendance"></div>
@@ -58,6 +62,9 @@
 
 <section id="workout"><h2>💪 Today's Workout</h2>
 <div id="workoutBox"></div></section>
+
+<section id="trainer"><div class="sec-head"><button class="back-btn" onclick="goBack()" aria-label="Back">←</button><h2>My Trainer</h2></div>
+<div id="trainerBox"></div></section>
 
 <section id="gallery"><div class="lock-page"><div class="lock-ic">🔒</div><h3>Members Only</h3><p>Please join and login to see and post gym pics.</p><button class="btn" onclick="goJoinLogin()">Join / Login</button></div><div class="sec-head"><button class="back-btn" onclick="goBack()" aria-label="Back">←</button><h2>📸 Gallery</h2></div>
 <p class="muted">⏳ Pics disappear after 24 hours — Snapchat style! Your pic appears right away, then deletes itself automatically after 24 hours and is not stored.</p>
@@ -215,7 +222,16 @@
 <nav id="tabs" aria-label="GYM CELL menu">
 <button data-t="profile" class="on"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c.8-3.6 3.9-5.5 7.5-5.5s6.7 1.9 7.5 5.5"/></svg></span><span>Profile</span></button><button data-t="attendance"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="16" rx="3.5"/><path d="M3.5 10h17M8 2.8V6M16 2.8V6"/><path d="m8.8 15.2 2.3 2.3 4.2-4.4"/></svg></span><span>Attendance</span></button><button data-t="members"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.2" r="3.4"/><path d="M2.8 19.6c.7-3.2 3-4.9 6.2-4.9s5.5 1.7 6.2 4.9"/><path d="M15.5 5.4a3.4 3.4 0 0 1 0 5.9M17.8 14.9c1.9.6 3.1 2.1 3.5 4.7"/></svg></span><span>Members</span></button><button data-t="leaderboardTab"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 5H4.5a2.5 2.5 0 0 0 2.6 4.6M17 5h2.5a2.5 2.5 0 0 1-2.6 4.6"/><path d="M12 14v3.5M8.5 20.5h7M10 17.5h4l.6 3H9.4z"/></svg></span><span>Leaderboard</span></button><button data-t="records"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 20.5h17"/><path d="M7 20.5v-6M12 20.5V5M17 20.5v-9" stroke-width="2.7"/></svg></span><span>Records</span></button><button data-t="workout"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.8 6.8v10.4M3.8 9.3v5.4M17.2 6.8v10.4M20.2 9.3v5.4M6.8 12h10.4"/></svg></span><span>Workout</span></button><button data-t="maintenance"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.8 5.2a4.6 4.6 0 0 0-6.1 6.1L3.4 16.6a2.05 2.05 0 1 0 2.9 2.9l5.3-5.3a4.6 4.6 0 0 0 6.1-6.1l-3.1 3.1-2.9-.7-.7-2.9z"/></svg></span><span>Maintenance</span></button><button data-t="equipment"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12h3M18.5 12h3M8.5 12h7"/><path d="M5.5 8v8M8.5 5.5v13M15.5 5.5v13M18.5 8v8"/></svg></span><span>Equipment</span></button><button data-t="notices"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16.2v-4.7a6 6 0 1 1 12 0v4.7l1.6 3.1H4.4z"/><path d="M9.8 21a2.3 2.3 0 0 0 4.4 0"/></svg></span><span>Notices</span></button><button data-t="more"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.4C7.2 16.6 3.6 13.4 3.6 9.7A4.55 4.55 0 0 1 12 6.1a4.55 4.55 0 0 1 8.4 3.6c0 3.7-3.6 6.9-8.4 10.7z"/></svg></span><span>Feedback</span></button>
 </nav>
-<footer><button class="admin-login-btn" onclick="openAdmin()">🔒 Admin Login <span class="notif-bell">🔔<span class="notif-badge" id="adminBadge" style="display:none">0</span></span></button><br>GYM CELL • Government Medical College, Barmer<br><span style="display:inline-block;margin-top:6px;font-size:13px;line-height:1.55">Developed and Maintained by<br><b style="color:#ffb3ba;letter-spacing:.5px">DILIP HENGRE</b><br><span style="font-size:18px">🫶</span></span></footer>
+<footer><button class="admin-login-btn" onclick="openAdmin()">🔒 Admin Login <span class="notif-bell">🔔<span class="notif-badge" id="adminBadge" style="display:none">0</span></span></button><br>GYM CELL • Government Medical College, Barmer<br><span style="display:inline-block;margin-top:6px;font-size:13px;line-height:1.55">Developed and Maintained by<br><b style="color:#ffb3ba;letter-spacing:.5px">DILIP HENGRE</b><br><span style="font-size:18px">🫶</span></span>
+<div id="langWrap">
+<button id="langBtn" onclick="toggleLangMenu()" aria-label="Change language / भाषा बदलें" aria-haspopup="true">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg>
+<span class="lang-code">EN</span></button>
+<div id="langMenu" hidden>
+<button data-lang="en" onclick="setGymLang('en')">English</button>
+<button data-lang="hi" onclick="setGymLang('hi')">हिंदी</button>
+</div>
+</div></footer>
 
 <div id="whoOverlay" class="who-overlay" role="dialog" aria-label="Who is in the Admin Panel">
 <div class="who-sheet">
@@ -233,4 +249,4 @@
 <button class="btn grey" style="width:100%;margin-top:14px" onclick="closeDangerView()">Close — back to Danger Zone</button>
 </div></div>
 <div id="imgOverlay" onclick="closeNoticeImage()" role="dialog" aria-label="Notice image, tap to close"><img id="imgOverlayImg" alt="Notice image"></div>
-<script src="admin.js"></script><script src="app.js"></script><script src="app2.js"></script><script src="chat.js"></script></body></html>
+<script src="admin.js"></script><script src="app.js"></script><script src="app2.js"></script><script src="chat.js"></script><script src="trainer.js"></script><script src="i18n.js"></script></body></html>

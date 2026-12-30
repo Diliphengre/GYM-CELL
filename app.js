@@ -405,7 +405,7 @@ function render(){
  $('waBox').innerHTML=S.settings.whatsappLink?`<a class="btn green" style="display:block;text-align:center;text-decoration:none" href="${esc(S.settings.whatsappLink)}" target="_blank" rel="noopener">Join WhatsApp Group</a>`:'<p class="muted">WhatsApp group link coming soon.</p>';
  drawFancyAppQr();
  renderMyAttendance();updateMarkBtn();syncAutoExit();
- renderWorkout();renderGallery();renderChatList();renderRecords();renderMaintenance();renderEquipment();updateAdminBadge();
+ renderWorkout();renderGallery();renderChatList();renderRecords();renderMaintenance();renderEquipment();updateAdminBadge();if(window.renderTrainer)renderTrainer();
  // Profile pehle render karo, phir photo load karo — ulta karne par
  // profile ki nayi <img> bina src ke reh jati thi aur photo live nahi
  // dikhti thi (Dilip, 2026-12-30: "Photo add krne par live show nhi ho rha h").

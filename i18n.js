@@ -1,0 +1,390 @@
+// Language: English / हिंदी (Dilip, 2026-12-30).
+// Sabse neeche chhota globe icon; tap par English/हिंदी menu khulta hai.
+// App ke apne shabd badalte hain — member ke naam, notice ki asal
+// likhai aur chat message nahi badalte (exact shabd hi badalte hain,
+// chat bubble aur notice card ke andar ka text chhoda jata hai).
+let gymLang = 'en';
+try { gymLang = localStorage.getItem('gymcell-lang') || 'en'; } catch (e) {}
+if (!['en', 'hi'].includes(gymLang)) gymLang = 'en';
+
+const HI = {
+  // Tabs / header / stats
+  'Profile': 'प्रोफ़ाइल', 'Attendance': 'उपस्थिति', 'Members': 'सदस्य', 'Leaderboard': 'लीडरबोर्ड',
+  'Records': 'रिकॉर्ड', 'Workout': 'वर्कआउट', 'Maintenance': 'रखरखाव', 'Equipment': 'उपकरण',
+  'Notices': 'सूचनाएँ', 'Feedback': 'प्रतिक्रिया', 'Gallery': 'गैलरी', 'Chat': 'चैट',
+  'Total members': 'कुल सदस्य', 'Inside now': 'अभी अंदर', 'Entries today': 'आज की एंट्री',
+  'Exits today': 'आज के एग्ज़िट', '✅ MARK ATTENDANCE': '✅ उपस्थिति लगाएँ',
+  '✅ MARK IN': '✅ इन लगाएँ', '🚪 EXIT / MARK OUT': '🚪 बाहर / आउट लगाएँ',
+  'Login first, then mark IN at the gym (within 50 m). EXIT can be marked from anywhere.':
+    'पहले लॉगिन करें, फिर जिम में इन लगाएँ (50 मीटर के अंदर)। आउट कहीं से भी लगाया जा सकता है।',
+  'Members only — join and login first, then mark IN at the gym (within 50 m).':
+    'सिर्फ़ सदस्यों के लिए — पहले जुड़ें और लॉगिन करें, फिर जिम में इन लगाएँ (50 मीटर के अंदर)।',
+  'TAP TO SKIP': 'छोड़ने के लिए टैप करें', 'TODAY': 'आज',
+  'GOVERNMENT MEDICAL COLLEGE, BARMER': 'राजकीय चिकित्सा महाविद्यालय, बाड़मेर',
+  'GYM CELL • Government Medical College, Barmer': 'GYM CELL • राजकीय चिकित्सा महाविद्यालय, बाड़मेर',
+  'Contact Us': 'संपर्क करें', 'Developed and Maintained by': 'विकसित और संचालित',
+  '🔒 Admin Login': '🔒 एडमिन लॉगिन',
+  // Trainer
+  'MY TRAINER': 'मेरा ट्रेनर', 'My Trainer': 'मेरा ट्रेनर', 'Open': 'खोलें',
+  "Today's plan • Exercise guide • Sets • Rest timer • BMI • Water":
+    'आज का प्लान • एक्सरसाइज़ गाइड • सेट • रेस्ट टाइमर • BMI • पानी',
+  "Your personal training corner. Follow today's plan, write your sets, rest with the timer, and watch your own progress. Only you can see your record.":
+    'आपका अपना ट्रेनिंग कोना। आज का प्लान देखें, अपने सेट लिखें, टाइमर से आराम करें और अपनी प्रगति देखें। आपका रिकॉर्ड सिर्फ़ आप देख सकते हैं।',
+  "Today's workout": 'आज का वर्कआउट', 'Muscle:': 'मांसपेशी:', 'How to do it:': 'कैसे करें:',
+  'Save set': 'सेट सेव करें', 'Rest timer': 'रेस्ट टाइमर', '60 sec': '60 सेकंड', '90 sec': '90 सेकंड',
+  'Stop': 'रोकें',
+  'Rest 60–90 seconds between sets. The phone will buzz and beep when the rest is over.':
+    'सेट के बीच 60–90 सेकंड आराम करें। आराम पूरा होने पर फ़ोन बजेगा।',
+  'Water today': 'आज का पानी',
+  'Aim for about 8 glasses a day. Tap + after every glass.':
+    'रोज़ करीब 8 गिलास पानी पिएँ। हर गिलास के बाद + दबाएँ।',
+  'My BMI': 'मेरा BMI', 'Save': 'सेव करें',
+  'BMI is only a rough guide. For personal advice, talk to the IC Gym Cell.':
+    'BMI सिर्फ़ एक मोटा अंदाज़ा है। अपनी सलाह के लिए IC Gym Cell से बात करें।',
+  'My progress': 'मेरी प्रगति',
+  'No sets written yet. Open an exercise above and save your first set.':
+    'अभी कोई सेट नहीं लिखा है। ऊपर कोई एक्सरसाइज़ खोलकर अपना पहला सेट सेव करें।',
+  'Login from the Profile tab to write your sets and see your progress.':
+    'अपने सेट लिखने और प्रगति देखने के लिए प्रोफ़ाइल टैब से लॉगिन करें।',
+  'Login from the Profile tab to write sets, count water, save your BMI and see your progress. The exercise guide above is open for everyone.':
+    'सेट लिखने, पानी गिनने, BMI सेव करने और प्रगति देखने के लिए प्रोफ़ाइल टैब से लॉगिन करें। ऊपर की एक्सरसाइज़ गाइड सबके लिए खुली है।',
+  'Chest, shoulders, triceps': 'छाती, कंधे, ट्राइसेप्स',
+  'Upper chest, shoulders': 'ऊपरी छाती, कंधे', 'Chest': 'छाती', 'Triceps': 'ट्राइसेप्स',
+  'Back (lats), biceps': 'पीठ, बाइसेप्स', 'Back, biceps': 'पीठ, बाइसेप्स', 'Biceps': 'बाइसेप्स',
+  'Legs, glutes': 'टाँगें, ग्लूट्स', 'Legs, glutes, balance': 'टाँगें, ग्लूट्स, संतुलन',
+  'Front thigh (quads)': 'जाँघ का आगे का हिस्सा', 'Back thigh (hamstrings)': 'जाँघ का पीछे का हिस्सा',
+  'Calves': 'पिंडली', 'Shoulders, triceps': 'कंधे, ट्राइसेप्स', 'Shoulders': 'कंधे',
+  'Core, shoulders': 'पेट, कंधे', 'Abs': 'पेट की मांसपेशियाँ',
+  'Back, glutes, legs': 'पीठ, ग्लूट्स, टाँगें', 'Heart, legs, stamina': 'दिल, टाँगें, स्टैमिना',
+  'Recovery, flexibility': 'आराम, लचीलापन', 'Full body': 'पूरी बॉडी',
+  // Profile / join / login
+  '👤 Profile': '👤 प्रोफ़ाइल', 'Welcome to GYM CELL': 'GYM CELL में स्वागत है',
+  'Already a member? Login below. New here? Send a join request below — after approval your profile, streak and attendance will show here.':
+    'पहले से सदस्य हैं? नीचे लॉगिन करें। नए हैं? नीचे जुड़ने का अनुरोध भेजें — मंज़ूरी के बाद आपकी प्रोफ़ाइल, स्ट्रीक और उपस्थिति यहाँ दिखेगी।',
+  'Join GYM CELL': 'GYM CELL से जुड़ें',
+  'Fill this form to send a join request. The IC Gym Cell or the Principal will approve it. After approval you can mark attendance.':
+    'जुड़ने का अनुरोध भेजने के लिए यह फ़ॉर्म भरें। IC Gym Cell या प्राचार्य इसे मंज़ूर करेंगे। मंज़ूरी के बाद आप उपस्थिति लगा सकेंगे।',
+  'Full name': 'पूरा नाम', 'Batch': 'बैच', 'Shift': 'शिफ़्ट', 'Designation': 'पद',
+  'Mobile number': 'मोबाइल नंबर', 'Create a 4-digit PIN': '4 अंकों का PIN बनाएँ',
+  'Remember this PIN. After approval you will login with your mobile number and this PIN.':
+    'यह PIN याद रखें। मंज़ूरी के बाद आप अपने मोबाइल नंबर और इस PIN से लॉगिन करेंगे।',
+  'Send Join Request': 'जुड़ने का अनुरोध भेजें', 'Already a member? Login': 'पहले से सदस्य हैं? लॉगिन करें',
+  '4-digit PIN': '4 अंकों का PIN', 'Login': 'लॉगिन', 'Logout': 'लॉगआउट',
+  '🔑 Forgot PIN? Contact Dilip Hengre': '🔑 PIN भूल गए? दिलीप हेंगरे से संपर्क करें',
+  'Morning': 'सुबह', 'Evening': 'शाम', 'Morning shift': 'सुबह की शिफ़्ट', 'Evening shift': 'शाम की शिफ़्ट',
+  'No batch': 'कोई बैच नहीं', 'Joined': 'जुड़े', 'Streak': 'स्ट्रीक',
+  '✏️ Update profile': '✏️ प्रोफ़ाइल बदलें', 'Update profile': 'प्रोफ़ाइल बदलें',
+  'Change photo': 'फ़ोटो बदलें', 'Choose from Gallery': 'गैलरी से चुनें', 'Delete photo': 'फ़ोटो हटाएँ',
+  'Add photo': 'फ़ोटो लगाएँ', 'Remove photo': 'फ़ोटो हटाएँ', 'Save photo': 'फ़ोटो सेव करें',
+  'Crop profile photo': 'प्रोफ़ाइल फ़ोटो काटें', 'Zoom': 'ज़ूम', 'Cancel': 'रद्द करें',
+  'Chat notifications': 'चैट नोटिफ़िकेशन', 'Turn on chat notifications': 'चैट नोटिफ़िकेशन चालू करें',
+  'Turn off': 'बंद करें', '⏳ Profile update request pending': '⏳ प्रोफ़ाइल बदलाव का अनुरोध बाकी है',
+  'Cancel request': 'अनुरोध रद्द करें',
+  // Attendance / members / records
+  'Mark Attendance (In / Out)': 'उपस्थिति लगाएँ (इन / आउट)',
+  'Inside the gym now': 'अभी जिम के अंदर', "Today's history": 'आज का इतिहास',
+  'You are IN': 'आप अंदर हैं', 'You are not IN yet': 'आप अभी अंदर नहीं हैं',
+  'Nobody is inside right now.': 'अभी कोई अंदर नहीं है।',
+  'Nobody is inside the gym right now.': 'अभी जिम में कोई नहीं है।',
+  'No entries today yet.': 'आज अभी कोई एंट्री नहीं है।',
+  'Members Only': 'सिर्फ़ सदस्यों के लिए', 'Join / Login': 'जुड़ें / लॉगिन',
+  'Please join and login to mark attendance.': 'उपस्थिति लगाने के लिए जुड़ें और लॉगिन करें।',
+  'Please join and login to see the members list.': 'सदस्यों की सूची देखने के लिए जुड़ें और लॉगिन करें।',
+  'Please join and login to see member records, leaderboard and streaks.':
+    'सदस्य रिकॉर्ड, लीडरबोर्ड और स्ट्रीक देखने के लिए जुड़ें और लॉगिन करें।',
+  'Please join and login to see the leaderboard and streak champions.':
+    'लीडरबोर्ड और स्ट्रीक चैंपियन देखने के लिए जुड़ें और लॉगिन करें।',
+  'Please join and login to see and post gym pics.': 'जिम की फ़ोटो देखने और लगाने के लिए जुड़ें और लॉगिन करें।',
+  'Members only. Please join and login to chat.': 'सिर्फ़ सदस्यों के लिए। चैट के लिए जुड़ें और लॉगिन करें।',
+  'All batches': 'सभी बैच', 'All shifts': 'सभी शिफ़्ट',
+  'No members yet.': 'अभी कोई सदस्य नहीं है।', 'No members match this filter.': 'इस फ़िल्टर में कोई सदस्य नहीं है।',
+  'Member Records': 'सदस्य रिकॉर्ड', '🔥 My Streak': '🔥 मेरी स्ट्रीक',
+  '🔥 Streak Champions': '🔥 स्ट्रीक चैंपियन',
+  'Longest current streak — come every day and keep the flame burning!':
+    'सबसे लंबी चल रही स्ट्रीक — रोज़ आएँ और लौ जलाए रखें!',
+  'Batch-wise summary and each member\'s gym history.': 'बैच के हिसाब से सार और हर सदस्य का जिम इतिहास।',
+  'Batch-wise report': 'बैच के हिसाब से रिपोर्ट', 'Search member': 'सदस्य खोजें',
+  'Total visit days': 'कुल आने के दिन', 'Day': 'दिन', 'Date': 'तारीख़', 'Name': 'नाम',
+  'Best streak:': 'सबसे अच्छी स्ट्रीक:',
+  'This week — ✓ means you came to the gym that day': 'इस हफ़्ते — ✓ मतलब उस दिन आप जिम आए थे',
+  'Mark your attendance today and start a new streak 🔥': 'आज उपस्थिति लगाएँ और नई स्ट्रीक शुरू करें 🔥',
+  'No streaks yet. Mark your attendance today and become the first Streak Champion! 🔥':
+    'अभी कोई स्ट्रीक नहीं है। आज उपस्थिति लगाएँ और पहले स्ट्रीक चैंपियन बनें! 🔥',
+  'Regular Members — This Month': 'नियमित सदस्य — इस महीने',
+  'No visits yet this month. Be the first regular member!': 'इस महीने अभी कोई नहीं आया। पहले नियमित सदस्य बनें!',
+  'My Certificate': 'मेरा प्रमाणपत्र', 'Check My Certificate': 'मेरा प्रमाणपत्र देखें',
+  '⬇ Download My Certificate (PDF)': '⬇ मेरा प्रमाणपत्र डाउनलोड करें (PDF)',
+  'Month': 'महीना',
+  // Workout
+  "💪 Today's Workout": '💪 आज का वर्कआउट',
+  '🔥 Warm up first: 5 minutes of light walking/cycling + stretching, then start.':
+    '🔥 पहले वार्म अप करें: 5 मिनट हल्की चाल/साइकिल + स्ट्रेचिंग, फिर शुरू करें।',
+  "Tap a day above to see the full week plan. Today's workout opens automatically.":
+    'पूरे हफ़्ते का प्लान देखने के लिए ऊपर दिन चुनें। आज का वर्कआउट अपने आप खुलता है।',
+  'Monday': 'सोमवार', 'Tuesday': 'मंगलवार', 'Wednesday': 'बुधवार', 'Thursday': 'गुरुवार',
+  'Friday': 'शुक्रवार', 'Saturday': 'शनिवार', 'Sunday': 'रविवार',
+  'Chest + Triceps': 'छाती + ट्राइसेप्स', 'Back + Biceps': 'पीठ + बाइसेप्स', 'Legs': 'टाँगें',
+  'Shoulders + Abs': 'कंधे + पेट', 'Arms + Chest (Light)': 'बाँहें + छाती (हल्का)',
+  'Full Body + Cardio': 'पूरी बॉडी + कार्डियो', 'Rest / Recovery': 'आराम / रिकवरी',
+  // Gallery / chat
+  '📸 Gallery': '📸 गैलरी', 'Gym pics': 'जिम की फ़ोटो', 'Post your gym pic': 'अपनी जिम फ़ोटो लगाएँ',
+  'Add a photo': 'फ़ोटो जोड़ें', '📷 Take Photo': '📷 फ़ोटो खींचें',
+  '🖼️ Choose from Gallery': '🖼️ गैलरी से चुनें', 'Caption (optional)': 'कैप्शन (चाहें तो)',
+  'Post Photo': 'फ़ोटो लगाएँ',
+  'Only approved GYM CELL members can post a pic.': 'सिर्फ़ मंज़ूर GYM CELL सदस्य फ़ोटो लगा सकते हैं।',
+  'Your pic appears in the Gallery right away — no approval needed. It disappears automatically after 24 hours.':
+    'आपकी फ़ोटो तुरंत गैलरी में दिखेगी — मंज़ूरी की ज़रूरत नहीं। 24 घंटे बाद अपने आप हट जाएगी।',
+  'No pics yet. Be the first to post your gym pic! 📸': 'अभी कोई फ़ोटो नहीं है। अपनी जिम फ़ोटो सबसे पहले लगाएँ! 📸',
+  '💬 Chat': '💬 चैट',
+  'Pick a member and chat with them directly (1-to-1). Share workout ideas ❤️':
+    'किसी सदस्य को चुनकर सीधे चैट करें (1-से-1)। वर्कआउट के विचार साझा करें ❤️',
+  'End-to-end encrypted': 'एंड-टू-एंड एन्क्रिप्टेड',
+  'New messages': 'नए संदेश', 'Request sent': 'अनुरोध भेजा गया',
+  'Accept': 'स्वीकार करें', 'Block': 'ब्लॉक करें', 'Unblock': 'अनब्लॉक करें', 'Delete': 'हटाएँ',
+  'Loading messages…': 'संदेश आ रहे हैं…', 'Loading…': 'आ रहा है…',
+  'No messages yet. Say hello and share your workout idea ❤️':
+    'अभी कोई संदेश नहीं है। नमस्ते कहें और अपना वर्कआउट विचार साझा करें ❤️',
+  'Your chat is blocked. Please contact IC Gym Cell.': 'आपकी चैट बंद है। IC Gym Cell से संपर्क करें।',
+  '✓ Sent': '✓ भेजा गया', '✓✓ Delivered': '✓✓ पहुँच गया', '✓✓ Seen': '✓✓ देखा गया',
+  'Send photo': 'फ़ोटो भेजें',
+  // Maintenance / equipment / notices / feedback
+  'Complaint & Demand': 'शिकायत और माँग', 'Complaint': 'शिकायत', 'Demand': 'माँग',
+  'Type': 'प्रकार', 'Your name': 'आपका नाम',
+  'Machine / equipment / demand item': 'मशीन / उपकरण / माँग की चीज़',
+  'Detail': 'विवरण', 'Mobile number (optional)': 'मोबाइल नंबर (चाहें तो)',
+  'Photo (optional)': 'फ़ोटो (चाहें तो)', 'Send Complaint / Demand': 'शिकायत / माँग भेजें',
+  'Maintenance list': 'रखरखाव सूची', 'Pending': 'बाकी है', 'Done': 'हो गया',
+  'No maintenance entries yet.': 'अभी रखरखाव की कोई एंट्री नहीं है।',
+  'Equipment List': 'उपकरण सूची', 'Quantity': 'मात्रा', 'Condition': 'हालत',
+  'Good': 'ठीक है', 'Needs Repair': 'मरम्मत चाहिए', 'Out of Order': 'खराब है',
+  'No equipment added yet.': 'अभी कोई उपकरण नहीं जोड़ा गया है।',
+  'Important Notices': 'ज़रूरी सूचनाएँ', 'No notices yet.': 'अभी कोई सूचना नहीं है।',
+  '📌 Pinned': '📌 ऊपर लगी है', 'Posted by': 'भेजा गया:',
+  'How is your gym experience? Give stars and write your feedback — it goes straight to the IC Gym Cell.':
+    'आपका जिम का अनुभव कैसा है? स्टार दें और अपनी प्रतिक्रिया लिखें — यह सीधे IC Gym Cell को जाएगी।',
+  'Your rating': 'आपकी रेटिंग', 'Tap the stars': 'स्टार दबाएँ',
+  'Your feedback': 'आपकी प्रतिक्रिया', 'Send Feedback': 'प्रतिक्रिया भेजें',
+  'WhatsApp Group': 'WhatsApp समूह', 'Join WhatsApp Group': 'WhatsApp समूह से जुड़ें',
+  'WhatsApp group link coming soon.': 'WhatsApp समूह का लिंक जल्द आएगा।',
+  'App QR Code': 'ऐप QR कोड', 'Print or share this QR. Scanning it opens this app.':
+    'इस QR को छापें या साझा करें। स्कैन करने पर यह ऐप खुलेगा।',
+  '↗ Share QR': '↗ QR साझा करें', '⬇ Download QR': '⬇ QR डाउनलोड करें',
+  'Download gives the full HD print poster (A4, 300 DPI).':
+    'डाउनलोड से पूरा HD प्रिंट पोस्टर मिलेगा (A4, 300 DPI)।',
+  // Admin
+  '🔐 Admin Panel': '🔐 एडमिन पैनल', 'Admin Panel': 'एडमिन पैनल',
+  'IC Gym Cell / Principal only': 'सिर्फ़ IC Gym Cell / प्राचार्य के लिए',
+  'Biometrics': 'बायोमेट्रिक्स', 'Forgot PIN?': 'PIN भूल गए?',
+  '🔑 Reset Admin PIN': '🔑 एडमिन PIN बदलें',
+  '📧 Send code to my email': '📧 मेरे ईमेल पर कोड भेजें',
+  'Email code (6 digits)': 'ईमेल कोड (6 अंक)', 'New Admin PIN (6 digits)': 'नया एडमिन PIN (6 अंक)',
+  'Confirm new PIN': 'नया PIN फिर से लिखें', 'Set new Admin PIN': 'नया एडमिन PIN लगाएँ',
+  '🔒 Lock': '🔒 बंद करें', '🔓 Admin Panel is open': '🔓 एडमिन पैनल खुला है',
+  'It will lock automatically after 5 minutes of inactivity': '5 मिनट कुछ न करने पर अपने आप बंद हो जाएगा',
+  '👋 Who is in the Admin Panel?': '👋 एडमिन पैनल में कौन है?',
+  'Please choose your name. Every approval and action will show':
+    'अपना नाम चुनें। हर मंज़ूरी और काम पर दिखेगा',
+  'Notifications': 'नोटिफ़िकेशन', 'Mark all read': 'सभी पढ़ा हुआ करें',
+  'No notifications yet. New updates will appear here.': 'अभी कोई नोटिफ़िकेशन नहीं है। नए अपडेट यहाँ दिखेंगे।',
+  'Enable notifications': 'नोटिफ़िकेशन चालू करें', 'Send test': 'टेस्ट भेजें',
+  'Attendance Records': 'उपस्थिति रिकॉर्ड', 'Download Record': 'रिकॉर्ड डाउनलोड करें',
+  '⬇ Download PDF': '⬇ PDF डाउनलोड करें', '⬇ Download Excel (CSV)': '⬇ Excel डाउनलोड करें (CSV)',
+  'Monthly Certificate': 'महीने का प्रमाणपत्र',
+  '⬇ Download Certificate (PDF)': '⬇ प्रमाणपत्र डाउनलोड करें (PDF)',
+  '⬇ Download Application (PDF)': '⬇ आवेदन डाउनलोड करें (PDF)',
+  'Approve': 'मंज़ूर करें', 'Reject': 'अस्वीकार करें', 'Approve update': 'बदलाव मंज़ूर करें',
+  'Approved by': 'मंज़ूर किया:', 'Edit': 'बदलें', 'Edit mobile': 'मोबाइल बदलें',
+  'Reset PIN': 'PIN बदलें', 'Remove member': 'सदस्य हटाएँ', 'Add Member': 'सदस्य जोड़ें',
+  'Add member directly': 'सीधे सदस्य जोड़ें', 'Member PIN (optional, 4 digits)': 'सदस्य PIN (चाहें तो, 4 अंक)',
+  'Post a notice': 'सूचना लगाएँ', 'Post Notice': 'सूचना लगाएँ', 'Manage notices': 'सूचनाएँ संभालें',
+  'Title': 'शीर्षक', 'Message': 'संदेश', 'Notice image (optional)': 'सूचना फ़ोटो (चाहें तो)',
+  'Remove image': 'फ़ोटो हटाएँ', 'Remove PDF': 'PDF हटाएँ',
+  '📌 Pin this notice on top': '📌 इस सूचना को सबसे ऊपर रखें',
+  'Add Maintenance Entry': 'रखरखाव एंट्री जोड़ें', 'Add Equipment': 'उपकरण जोड़ें',
+  'Equipment name': 'उपकरण का नाम', 'Note (optional)': 'नोट (चाहें तो)',
+  'Cost (₹)': 'खर्च (₹)', 'Status': 'स्थिति', 'Details': 'विवरण',
+  'Workout plan (Today\'s Workout)': 'वर्कआउट प्लान (आज का वर्कआउट)',
+  'Workout title': 'वर्कआउट शीर्षक', 'Exercises (one per line)': 'एक्सरसाइज़ (एक लाइन में एक)',
+  'Save Workout': 'वर्कआउट सेव करें', 'Reset to Default': 'पहले जैसा करें',
+  'Change Admin PIN': 'एडमिन PIN बदलें', 'Old Admin PIN': 'पुराना एडमिन PIN',
+  'Send code to my email': 'मेरे ईमेल पर कोड भेजें', 'Send test email': 'टेस्ट ईमेल भेजें',
+  'Recent admin actions': 'हाल के एडमिन काम',
+  'Who approved or changed what, with the time.': 'किसने क्या मंज़ूर किया या बदला, समय के साथ।',
+  'Danger zone': 'ख़तरा क्षेत्र', '👁️ View': '👁️ देखें', 'View': 'देखें',
+  'Close — back to Danger Zone': 'बंद करें — ख़तरा क्षेत्र पर वापस', 'Close': 'बंद करें',
+  'Nothing is deleted from here.': 'यहाँ से कुछ नहीं हटता।',
+  'Nothing here — this list is empty, so there is nothing to delete.':
+    'यहाँ कुछ नहीं है — यह सूची खाली है, हटाने को कुछ नहीं है।',
+  'No pending requests.': 'कोई बाकी अनुरोध नहीं है।',
+  'No pending profile update requests.': 'प्रोफ़ाइल बदलाव का कोई बाकी अनुरोध नहीं है।',
+  'No complaints or demands yet.': 'अभी कोई शिकायत या माँग नहीं है।',
+  'No feedback yet. Members can send feedback from the Feedback tab.':
+    'अभी कोई प्रतिक्रिया नहीं है। सदस्य प्रतिक्रिया टैब से भेज सकते हैं।',
+  '🗑️ Delete': '🗑️ हटाएँ', '🗑️ Delete feedback': '🗑️ प्रतिक्रिया हटाएँ',
+  'Unblock chat': 'चैट खोलें', 'Chat blocked': 'चैट बंद है',
+  'No chat warnings or blocks.': 'चैट की कोई चेतावनी या बंदिश नहीं है।',
+  'WhatsApp group link': 'WhatsApp समूह लिंक', 'Save WhatsApp Link': 'WhatsApp लिंक सेव करें',
+  'Link': 'लिंक', 'Device name': 'डिवाइस का नाम', 'Remove this device': 'यह डिवाइस हटाएँ',
+  '● Active': '● चालू है', '● Not set up yet': '● अभी सेट नहीं है',
+  'No device set up yet.': 'अभी कोई डिवाइस सेट नहीं है।',
+  '✅ Email code is set up — the code will come to your email.':
+    '✅ ईमेल कोड सेट है — कोड आपके ईमेल पर आएगा।',
+  'Checking this device…': 'यह डिवाइस जाँच रहे हैं…',
+  'Compressing image…': 'फ़ोटो छोटी कर रहे हैं…', 'Compressing photo…': 'फ़ोटो छोटी कर रहे हैं…',
+  'Select shift': 'शिफ़्ट चुनें', 'Mobile': 'मोबाइल',
+  'No attendance records for this date.': 'इस तारीख़ का कोई उपस्थिति रिकॉर्ड नहीं है।',
+  'No member record found.': 'सदस्य रिकॉर्ड नहीं मिला।',
+  'No notices.': 'कोई सूचना नहीं है।', 'No photos in gallery.': 'गैलरी में कोई फ़ोटो नहीं है।',
+  'No equipment added.': 'कोई उपकरण नहीं जोड़ा गया है।',
+  'No maintenance entries.': 'रखरखाव की कोई एंट्री नहीं है।',
+  'Equipment list': 'उपकरण सूची', 'Maintenance record': 'रखरखाव रिकॉर्ड',
+  'Batch-wise report': 'बैच के हिसाब से रिपोर्ट',
+  'Total:': 'कुल:', 'Joined': 'जुड़े',
+  // Placeholders / labels
+  'e.g. 2024': 'जैसे 2024', 'e.g. MBBS / Faculty / Staff': 'जैसे MBBS / फ़ैकल्टी / स्टाफ़',
+  '10-digit mobile number': '10 अंकों का मोबाइल नंबर',
+  'e.g. Leg day done 💪': 'जैसे लेग डे हो गया 💪',
+  'e.g. Treadmill': 'जैसे ट्रेडमिल',
+  'What is wrong, or what do you need?': 'क्या खराब है, या आपको क्या चाहिए?',
+  'Type a name…': 'नाम लिखें…', 'Search member name': 'सदस्य का नाम खोजें',
+  'What do you like? What should improve?': 'आपको क्या अच्छा लगता है? क्या बेहतर होना चाहिए?',
+  '6-digit code': '6 अंकों का कोड', 'New 6-digit PIN': 'नया 6 अंकों का PIN',
+  'Type the new PIN again': 'नया PIN फिर से लिखें',
+  'Weight (kg)': 'वज़न (किलो)', 'Reps': 'रेप्स', 'Height (cm)': 'ऊँचाई (सेमी)',
+  'Message...': 'संदेश...', '🔍 Search member name…': '🔍 सदस्य का नाम खोजें…',
+};
+
+const HI_PATTERNS = [
+  [/^Members \((\d+)\)$/, 'सदस्य ($1)'],
+  [/^Showing (\d+) of (\d+) members$/, '$2 में से $1 सदस्य दिख रहे हैं'],
+  [/^Batch (\d+)$/, 'बैच $1'],
+  [/^(\d+) days?$/, '$1 दिन'], [/^(\d+) entr(?:y|ies)$/, '$1 एंट्री'],
+  [/^(\d+) sets? done today$/, 'आज $1 सेट हो गए'],
+  [/^Last time: ([\d.]+) kg × (\d+) reps \((.*)\)$/, 'पिछली बार: $1 किलो × $2 रेप्स ($3)'],
+  [/^(\d+) glasses? today$/, 'आज $1 गिलास'],
+  [/^In at (.*)$/, 'इन समय: $1'], [/^In: (.*)$/, 'इन: $1'],
+  [/^Posted by (.*) • (.*)$/, 'भेजा गया: $1 • $2'],
+  [/^Approved by (.*)$/, 'मंज़ूर किया: $1'],
+  [/^(\d+) new$/, '$1 नए'], [/^(\d+) pending$/, '$1 बाकी'],
+  [/^(\d+) inside now$/, 'अभी $1 अंदर'],
+];
+
+function hiTranslate(text) {
+  const t = text.trim();
+  if (!t) return text;
+  if (HI[t]) return text.replace(t, HI[t]);
+  for (const [re, rep] of HI_PATTERNS)
+    if (re.test(t)) return text.replace(t, t.replace(re, rep));
+  return text;
+}
+function langSkip(node) {
+  const el = node.nodeType === 1 ? node : node.parentElement;
+  if (!el) return true;
+  if (el.closest('.chat-msg, .chat-row-main, #noticeList .card, #langMenu, script, style')) return true;
+  return false;
+}
+function translateTree(root) {
+  if (gymLang !== 'hi' || !root) return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const n of nodes) {
+    if (langSkip(n)) continue;
+    const out = hiTranslate(n.nodeValue);
+    if (out !== n.nodeValue) n.nodeValue = out;
+  }
+  root.querySelectorAll && root.querySelectorAll('[placeholder],[title],[aria-label]').forEach(el => {
+    if (langSkip(el)) return;
+    for (const attr of ['placeholder', 'title', 'aria-label']) {
+      const v = el.getAttribute(attr);
+      if (v) { const out = hiTranslate(v); if (out !== v) el.setAttribute(attr, out); }
+    }
+  });
+}
+function setGymLang(lang) {
+  gymLang = lang === 'hi' ? 'hi' : 'en';
+  try { localStorage.setItem('gymcell-lang', gymLang); } catch (e) {}
+  document.documentElement.lang = gymLang;
+  const btn = document.getElementById('langBtn');
+  if (btn) btn.querySelector('.lang-code').textContent = gymLang === 'hi' ? 'हिं' : 'EN';
+  closeLangMenu();
+  if (gymLang === 'hi') translateTree(document.body);
+  else if (window.render) render(); // English wapas asal shabdon mein
+  if (gymLang === 'en') {
+    // Static HTML wale shabd render se nahi badalte — page dobara load
+    // karne se sab English ho jata hai, language yaad rehti hai.
+    location.reload();
+  }
+}
+function toggleLangMenu() {
+  const m = document.getElementById('langMenu');
+  if (!m) return;
+  m.hidden = !m.hidden;
+  m.querySelectorAll('button').forEach(b =>
+    b.classList.toggle('on', b.dataset.lang === gymLang));
+}
+function closeLangMenu() {
+  const m = document.getElementById('langMenu');
+  if (m) m.hidden = true;
+}
+document.addEventListener('click', e => {
+  const wrap = document.getElementById('langWrap');
+  if (wrap && !wrap.contains(e.target)) closeLangMenu();
+});
+// Naya content (render/refresh/toast) aate hi Hindi lag jaye.
+const langObserver = new MutationObserver(muts => {
+  if (gymLang !== 'hi') return;
+  for (const m of muts) {
+    if (m.type === 'childList')
+      m.addedNodes.forEach(n => { if (n.nodeType === 1) translateTree(n); });
+    else if (m.type === 'characterData' && !langSkip(m.target)) {
+      const out = hiTranslate(m.target.nodeValue);
+      if (out !== m.target.nodeValue) m.target.nodeValue = out;
+    }
+  }
+});
+document.addEventListener('DOMContentLoaded', () => {
+  document.documentElement.lang = gymLang;
+  const btn = document.getElementById('langBtn');
+  if (btn) btn.querySelector('.lang-code').textContent = gymLang === 'hi' ? 'हिं' : 'EN';
+  if (gymLang === 'hi') translateTree(document.body);
+  langObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
+});
+
+// Toast message bhi Hindi mein (aam wale).
+Object.assign(HI, {
+  'Set saved. Rest well, then next set.': 'सेट सेव हो गया। आराम करें, फिर अगला सेट।',
+  'BMI saved.': 'BMI सेव हो गया।',
+  'Rest over. Next set!': 'आराम पूरा। अगला सेट!',
+  'Enter the weight in kg (0 for bodyweight).': 'वज़न किलो में लिखें (बॉडीवेट के लिए 0)।',
+  'Enter how many reps you did.': 'बताएँ कितने रेप्स किए।',
+  'Enter your height in cm, like 170.': 'अपनी ऊँचाई सेमी में लिखें, जैसे 170।',
+  'Enter your weight in kg, like 65.': 'अपना वज़न किलो में लिखें, जैसे 65।',
+  'Members only. Please join and login first.': 'सिर्फ़ सदस्यों के लिए। पहले जुड़ें और लॉगिन करें।',
+  'Something went wrong. Please try again.': 'कुछ गड़बड़ हुई। फिर से कोशिश करें।',
+  '✅ Photo posted! It will disappear after 24 hours.': '✅ फ़ोटो लग गई! 24 घंटे बाद हट जाएगी।',
+  '✅ App link copied. Paste it anywhere to share.': '✅ ऐप लिंक कॉपी हो गया। कहीं भी चिपकाकर साझा करें।',
+  '✅ Poster downloading — full HD, A4 print ready.': '✅ पोस्टर डाउनलोड हो रहा है — पूरा HD, A4 प्रिंट के लिए तैयार।',
+});
+if (typeof show === 'function') {
+  const _show = show;
+  show = function (t, ok = true) { _show(gymLang === 'hi' ? hiTranslate(String(t)) : t, ok); };
+}
+Object.assign(HI, {
+  'Wednesday • Today\'s workout': 'बुधवार • आज का वर्कआउट',
+  'Monday • Today\'s workout': 'सोमवार • आज का वर्कआउट',
+  'Tuesday • Today\'s workout': 'मंगलवार • आज का वर्कआउट',
+  'Thursday • Today\'s workout': 'गुरुवार • आज का वर्कआउट',
+  'Friday • Today\'s workout': 'शुक्रवार • आज का वर्कआउट',
+  'Saturday • Today\'s workout': 'शनिवार • आज का वर्कआउट',
+  'Sunday • Today\'s workout': 'रविवार • आज का वर्कआउट',
+});
+HI_PATTERNS.push(
+  [/^Legs, glutes • (.*)$/, 'टाँगें, ग्लूट्स • $1'],
+  [/^Calves • (.*)$/, 'पिंडली • $1'],
+  [/^Chest, shoulders, triceps • (.*)$/, 'छाती, कंधे, ट्राइसेप्स • $1'],
+  [/^Back \(lats\), biceps • (.*)$/, 'पीठ, बाइसेप्स • $1'],
+  [/^Shoulders, triceps • (.*)$/, 'कंधे, ट्राइसेप्स • $1'],
+  [/^Core, shoulders • (.*)$/, 'पेट, कंधे • $1'],
+  [/^(.*) • Today$/, '$1 • आज'],
+);
