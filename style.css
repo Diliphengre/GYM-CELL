@@ -553,3 +553,10 @@ transition:transform .16s ease,background .16s ease,border-color .16s ease}
  transition:transform .15s ease}
 .forgot-pin-btn:active{transform:scale(.97)}
 
+
+/* Feedback App share QR — premium Instagram-style card */
+.qr.app-qr{padding:16px;border-radius:30px;background:linear-gradient(160deg,#ffffff,#fff7f7 55%,#fff1e6);
+ border:1px solid rgba(255,255,255,.85);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(122,16,32,.08),
+  0 22px 48px rgba(0,0,0,.5),0 0 0 1px rgba(225,29,46,.14),0 0 42px rgba(225,29,46,.30)}
+.app-qr-canvas{display:block;width:min(272px,74vw);height:auto;border-radius:18px}

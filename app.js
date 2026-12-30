@@ -143,6 +143,72 @@ function memberCard(m,clickable){const o=openVisit(m.id);return `<div class="car
 ${batchTag(m.batch)}<span class="tag">${esc(m.shift)} shift</span><span class="tag">${esc(m.designation)}</span>${streakTag(m.id)}
 ${clickable?`<div class="qr" id="qr-${m.id}"></div><p class="muted" style="text-align:center">Your QR — scan to open the app with your name selected</p>`:''}</div>`}
 function drawQr(id,text,size=150){const el=$(id);if(el&&window.QRCode&&!el.dataset.done){el.dataset.done=1;new QRCode(el,{text,width:size,height:size})}}
+// Feedback App share QR — Instagram nametag style: round dots, rounded
+// finder corners, maroon-red gradient and the GYM CELL logo in the middle.
+// Error correction stays at level H so it still scans with the logo.
+function drawFancyAppQr(){
+ const el=$('appQr');if(!el||el.dataset.done)return;
+ const text='https://gym-cell-gmc-barmer.vercel.app';
+ if(!window.QRCode){return}
+ let qr;
+ try{
+  const tmp=document.createElement('div');
+  tmp.style.display='none';document.body.appendChild(tmp);
+  const made=new QRCode(tmp,{text,width:10,height:10,correctLevel:QRCode.CorrectLevel.H});
+  qr=made&&made._oQRCode;
+  tmp.remove();
+ }catch(e){qr=null}
+ if(!qr||!qr.getModuleCount){drawQr('appQr',text,180);return}
+ el.dataset.done=1;
+ const n=qr.getModuleCount(),quiet=2,total=n+quiet*2;
+ const scale=3,css=272,size=css*scale,cell=size/total;
+ const canvas=document.createElement('canvas');
+ canvas.width=size;canvas.height=size;canvas.className='app-qr-canvas';
+ canvas.setAttribute('aria-label','Scan to open the GYM CELL app');
+ el.appendChild(canvas);
+ const ctx=canvas.getContext('2d');
+ const grad=ctx.createLinearGradient(0,size,size,0);
+ grad.addColorStop(0,'#5c0a18');grad.addColorStop(.38,'#a31224');
+ grad.addColorStop(.72,'#d61c30');grad.addColorStop(1,'#b45309');
+ const inFinder=(x,y)=>(x<7&&y<7)||(x>=n-7&&y<7)||(x<7&&y>=n-7);
+ const cx=size/2,cy=size/2,logoR=size*0.115,clearR=size*0.145;
+ const paint=logo=>{
+  ctx.clearRect(0,0,size,size);
+  ctx.fillStyle='#ffffff';ctx.fillRect(0,0,size,size);
+  ctx.fillStyle=grad;
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+   if(!qr.isDark(y,x)||inFinder(x,y))continue;
+   const px=(x+quiet+.5)*cell,py=(y+quiet+.5)*cell;
+   if(Math.hypot(px-cx,py-cy)<clearR)continue;
+   ctx.beginPath();ctx.arc(px,py,cell*.53,0,Math.PI*2);ctx.fill();
+  }
+  const finder=(fx,fy)=>{
+   const x=(fx+quiet)*cell,y=(fy+quiet)*cell,s=7*cell;
+   const rr=(rx,ry,rw,r)=>{ctx.beginPath();ctx.roundRect(rx,ry,rw,rw,r)};
+   ctx.fillStyle=grad;rr(x,y,s,s*.30);ctx.fill();
+   ctx.fillStyle='#ffffff';rr(x+cell,y+cell,5*cell,5*cell,5*cell*.30);ctx.fill();
+   ctx.fillStyle=grad;rr(x+2*cell,y+2*cell,3*cell,3*cell,3*cell*.34);ctx.fill();
+  };
+  finder(0,0);finder(n-7,0);finder(0,n-7);
+  // White halo, then the round GYM CELL logo with a soft ring + shadow.
+  ctx.save();
+  ctx.shadowColor='rgba(122,16,32,.35)';ctx.shadowBlur=18*scale/3;ctx.shadowOffsetY=4*scale/3;
+  ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(cx,cy,clearR,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+  if(logo){
+   ctx.save();ctx.beginPath();ctx.arc(cx,cy,logoR,0,Math.PI*2);ctx.clip();
+   ctx.drawImage(logo,cx-logoR,cy-logoR,logoR*2,logoR*2);ctx.restore();
+  }
+  ctx.strokeStyle='rgba(255,255,255,.95)';ctx.lineWidth=5*scale/3;
+  ctx.beginPath();ctx.arc(cx,cy,logoR,0,Math.PI*2);ctx.stroke();
+  ctx.strokeStyle='rgba(225,29,46,.28)';ctx.lineWidth=2*scale/3;
+  ctx.beginPath();ctx.arc(cx,cy,clearR,0,Math.PI*2);ctx.stroke();
+ };
+ paint(null);
+ const logo=new Image();
+ logo.onload=()=>paint(logo);
+ logo.src='logo.jpg';
+}
 
 // Member login (mobile + 4-digit PIN). Without login the server sends no
 // member data at all; locked sections show an English lock page.
@@ -197,7 +263,7 @@ function render(){
  $('allMembers').innerHTML=fm.length?fm.map(m=>memberCard(m,false)).join(''):(S.members.length?'<p class="muted">No members match this filter.</p>':'<p class="muted">No members yet.</p>');
  $('noticeList').innerHTML=S.notices.length?S.notices.map(n=>`<div class="card"><b>${esc(n.title)}</b><p>${esc(n.message)}</p>${n.image?`<img class="notice-img" src="${esc(n.image)}" alt="${esc(n.title)}" loading="lazy" onclick="openNoticeImage(this.src)">`:''}<span class="muted">${esc(n.by)} • ${fmt(n.createdAt)}${n.image?' • Tap image to enlarge':''}</span></div>`).join(''):'<p class="muted">No notices yet.</p>';
  $('waBox').innerHTML=S.settings.whatsappLink?`<a class="btn green" style="display:block;text-align:center;text-decoration:none" href="${esc(S.settings.whatsappLink)}" target="_blank" rel="noopener">Join WhatsApp Group</a>`:'<p class="muted">WhatsApp group link coming soon.</p>';
- drawQr('appQr',location.origin+'/',180);
+ drawFancyAppQr();
  const sel=S.members.find(m=>m.id===selected);
  if(sel){const o=openVisit(sel.id);$('markHint').textContent=(o?'You are IN. Tap the button to mark OUT, ':'Tap the button to mark IN, ')+sel.name+'. Location must be within 100 m of the gym.'}
  else $('markHint').textContent='Members only — join and login first, then mark your attendance at the gym (within 100 m).';
