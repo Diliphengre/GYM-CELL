@@ -239,7 +239,7 @@ async function doLogout(){
 }
 function applyLocks(){
  const locked=!me();
- ['attendance','gallery','chat','members','records'].forEach(id=>{const el=$(id);if(el)el.classList.toggle('locked',locked)});
+ ['attendance','gallery','chat','members','leaderboardTab','records'].forEach(id=>{const el=$(id);if(el)el.classList.toggle('locked',locked)});
  const jw=$('joinLoginWrap');if(jw)jw.style.display=me()?'none':'';
  const lb=$('loggedInBox'),lf=$('loginForm');
  if(lb&&lf){lb.style.display=me()?'':'none';lf.style.display=me()?'none':'';
@@ -421,14 +421,76 @@ function renderLeaderboard(){
  $('leaderboard').innerHTML=`<div class="card"><b>Regular Members — This Month</b>
  <br><span class="muted">${esc(month)} • Most visit days this month</span>
  ${list.length?list.map((x,i)=>`<div class="lb-row"><div class="lb-rank ${i<3?'r'+(i+1):''}">${i+1}</div>
-  <div class="lb-main"><b>${esc(x.name)}</b><br>${batchTag(x.batch)}<span class="tag">${esc(x.shift)} shift</span>${x.streak?`<span class="tag streak">${esc(x.streak)} 🔥</span>`:''}${badgeFor(x.streak||0)?`<span class="tag badge">${badgeFor(x.streak)}</span>`:''}</div>
+  <div class="lb-main"><b>${esc(x.name)}</b>${i<3?`<button class="cert-ic" title="Download certificate" aria-label="Download certificate for ${esc(x.name)}" onclick="downloadLeaderboardCertificate('${esc(x.memberId)}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="5.2"/><path d="M8.8 13.2 7 21l5-2.6L17 21l-1.8-7.8"/><path d="m9.6 9 1.7 1.7 3.1-3.2"/></svg></button>`:''}<br>${batchTag(x.batch)}<span class="tag">${esc(x.shift)} shift</span>${x.streak?`<span class="tag streak">${esc(x.streak)} 🔥</span>`:''}${badgeFor(x.streak||0)?`<span class="tag badge">${badgeFor(x.streak)}</span>`:''}</div>
   <div class="lb-days">${esc(x.days)} ${x.days===1?'day':'days'}<span>${esc(x.entries)} ${x.entries===1?'entry':'entries'}</span></div></div>`).join('')
  :'<p class="muted">No visits yet this month. Be the first regular member!</p>'}
  </div>`;
 }
+
+async function downloadLeaderboardCertificate(memberId){
+ if(!me())return show('Members only. Please join and login first.',false);
+ const ym=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'}).slice(0,7);
+ try{
+  const d=await api({action:'myCertificate',ym,memberId});
+  const c=d.certificate;
+  if(!c||!c.eligible)return show('Certificate is only for the top 3 most regular members of the month.',false);
+  const blob=await makeCertificateBlob({name:c.name,batch:c.batch,shift:c.shift,
+   designation:c.designation,ym:c.ym,days:c.days,entries:c.entries,streak:c.streak,rank:c.rank});
+  const safe=pdfClean(c.name).replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'')||'member';
+  downloadBlob(blob,'gym-cell-certificate-'+safe+'-'+c.ym+'.pdf');
+  show('🏆 Certificate downloading for '+c.name+' — '+rankOrdinal(c.rank)+' Place, '+monthLabel(c.ym)+'.');
+ }catch(e){show(e.message,false)}
+}
+
+// My Certificate (Dilip, 2026-12-30): sirf top 1st/2nd/3rd regular
+// member apna certificate khud download kar sakta hai; server check
+// karta hai ki member us mahine top 3 mein hai ya nahi.
+let myCertMonth='',myCertInfo=null,myCertBusy=false;
+function renderMyCertificate(){
+ const box=$('myCertificate');if(!box)return;
+ if(!me()){box.innerHTML='';return}
+ if(!myCertMonth)myCertMonth=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'}).slice(0,7);
+ const info=myCertInfo&&myCertInfo.ym===myCertMonth?myCertInfo:null;
+ let status='<p class="muted">Certificates are given to the top 3 most regular members of the month (1st, 2nd and 3rd). Choose a month — this month or a previous month — and check your certificate.</p>';
+ if(info){
+  if(info.eligible){
+   status=`<p><b>${rankOrdinal(info.rank)} Place — Most Regular Member of ${esc(monthLabel(info.ym))}</b><br>
+   <span class="muted">Achievement: attended on ${info.days} ${info.days===1?'day':'days'}, ${info.entries} ${info.entries===1?'entry':'entries'}${info.streak?', longest streak '+info.streak+' '+(info.streak===1?'day':'days'):''}${badgeFor(info.streak)?' • '+badgeFor(info.streak):''}.</span></p>
+   <button class="btn small green" onclick="downloadMyCertificate()">⬇ Download My Certificate (PDF)</button>`;
+  }else{
+   status=`<p class="muted">${info.days?`You attended on ${info.days} ${info.days===1?'day':'days'} in ${esc(monthLabel(info.ym))}${info.rank?' and your rank is '+rankOrdinal(info.rank):''}. `:''}Your certificate will be available when you come in the top 3 most regular members of the month. Keep coming regularly!</p>`;
+  }
+ }
+ box.innerHTML=`<div class="card"><b>My Certificate</b>
+ <label>Month</label><input type="month" id="myCertMonth" value="${myCertMonth}" onchange="myCertMonthChanged(this.value)">
+ ${status}
+ ${info&&info.eligible?'':'<button class="btn small green" onclick="checkMyCertificate()">Check My Certificate</button>'}
+ </div>`;
+}
+function myCertMonthChanged(v){if(v){myCertMonth=v;myCertInfo=null;renderMyCertificate()}}
+async function checkMyCertificate(){
+ if(myCertBusy||!me())return;
+ const el=$('myCertMonth');if(el&&el.value)myCertMonth=el.value;
+ myCertBusy=true;
+ try{const d=await api({action:'myCertificate',ym:myCertMonth});myCertInfo=d.certificate;renderMyCertificate();
+  if(myCertInfo.eligible)show('🏆 You are '+rankOrdinal(myCertInfo.rank)+' — your certificate is ready to download.');
+ }catch(e){show(e.message,false)}
+ myCertBusy=false;
+}
+async function downloadMyCertificate(){
+ if(!myCertInfo||!myCertInfo.eligible)return checkMyCertificate();
+ const c=myCertInfo;
+ const blob=await makeCertificateBlob({name:c.name,batch:c.batch,shift:c.shift,
+  designation:c.designation,ym:c.ym,days:c.days,entries:c.entries,streak:c.streak,rank:c.rank});
+ const safe=pdfClean(c.name).replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'')||'member';
+ downloadBlob(blob,'gym-cell-certificate-'+safe+'-'+c.ym+'.pdf');
+ show('🏆 Your certificate is downloading — '+rankOrdinal(c.rank)+' Place, '+monthLabel(c.ym)+'.');
+}
+
 function renderRecords(){
  renderMyStreak();
  renderLeaderboard();
+ renderMyCertificate();
  renderStreakChampions();
  const stats=S.memberStats||{};
  const batches=[...new Set(S.members.map(m=>m.batch).filter(Boolean))].sort();

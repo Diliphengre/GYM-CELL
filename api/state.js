@@ -854,6 +854,38 @@ export default async function handler(req, res) {
         await save(s);
         return res.status(200).json({ ok: true, type: 'in', member: member.name, distance: d, state: publicState(s, me) });
       }
+      case 'myCertificate': {
+        if (needMember()) return;
+        const ym = clean(b.ym, 7);
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym))
+          return res.status(400).json({ error: 'Please choose a month.' });
+        const curYm = dayIST(new Date().toISOString()).slice(0, 7);
+        if (ym > curYm) return res.status(400).json({ error: 'That month has not come yet. Please choose this month or a previous month.' });
+        const per = {};
+        for (const v of s.visits || []) {
+          const day = dayIST(v.inAt);
+          if (!day.startsWith(ym)) continue;
+          const e = per[v.memberId] || (per[v.memberId] = { days: new Set(), entries: 0 });
+          e.days.add(day); e.entries++;
+        }
+        const ranked = s.members
+          .map(m => ({ m, days: per[m.id] ? per[m.id].days : new Set(), entries: per[m.id] ? per[m.id].entries : 0 }))
+          .filter(x => x.days.size > 0)
+          .sort((a, b2) => b2.days.size - a.days.size || b2.entries - a.entries || String(a.m.name).localeCompare(String(b2.m.name)));
+        // Leaderboard certificate icon: a logged-in member may fetch a
+        // top-3 member's certificate data for that month; anyone outside
+        // the top 3 gets eligible:false and no certificate.
+        const targetId = clean(b.memberId, 60) || me.id;
+        const target = s.members.find(m => m.id === targetId);
+        if (!target) return res.status(404).json({ error: 'Member not found.' });
+        const idx = ranked.findIndex(x => x.m.id === target.id);
+        const mine = idx >= 0 ? ranked[idx] : null;
+        return res.json({ certificate: {
+          ym, eligible: idx >= 0 && idx < 3, rank: idx >= 0 ? idx + 1 : 0,
+          name: target.name, batch: target.batch || '', shift: target.shift || '', designation: target.designation || '',
+          days: mine ? mine.days.size : 0, entries: mine ? mine.entries : 0,
+          streak: mine ? bestStreakOf(mine.days) : 0 } });
+      }
       case 'complaintAdd': {
         if (!Array.isArray(s.complaints)) s.complaints = [];
         if (s.complaints.filter(c => c.status === 'pending').length >= 100)

@@ -492,7 +492,7 @@ function monthlyData(monthId){
   const p=per[v.memberId]=per[v.memberId]||{m:members[v.memberId]||{name:'Member'},days:new Set(),entries:0,exits:0};
   p.days.add(dayISTClient(v.inAt));p.entries++;if(v.outAt)p.exits++;
  });
- const summary=Object.values(per).sort((a,b)=>b.days.size-a.days.size||String(a.m.name).localeCompare(String(b.m.name)));
+ const summary=Object.values(per).sort((a,b)=>b.days.size-a.days.size||b.entries-a.entries||String(a.m.name).localeCompare(String(b.m.name)));
  return {ym,members,visits,summary};
 }
 function downloadMonthlyExcel(){
@@ -678,6 +678,7 @@ function monthStreak(daysSet){
   run=(prev&&y.toISOString().slice(0,10)===prev)?run+1:1;best=Math.max(best,run);prev=d}
  return best;
 }
+const rankOrdinal=r=>({1:'1st',2:'2nd',3:'3rd'}[r]||(r+'th'));
 function certTopMembers(){
  const {ym,summary}=monthlyData('certMonth');
  return {ym,top:summary.slice(0,3)};
@@ -689,10 +690,10 @@ function renderCertTop(){
  const medals=['🥇','🥈','🥉'];
  box.innerHTML=top.map((p,i)=>{
   const st=monthStreak(p.days);
-  return `<div class="card"><b>${medals[i]} ${esc(p.m.name||'Member')}</b>
-  <span class="tag">${p.days.size} visit ${p.days.size===1?'day':'days'}</span>${st?`<span class="tag streak">${st} 🔥</span>`:''}<br>
+  return `<div class="card"><b>${medals[i]} ${rankOrdinal(i+1)} — ${esc(p.m.name||'Member')}</b>
+  <span class="tag">${p.days.size} visit ${p.days.size===1?'day':'days'}</span><span class="tag">${p.entries} ${p.entries===1?'entry':'entries'}</span>${st?`<span class="tag streak">${st} 🔥</span>`:''}${badgeFor(st)?`<span class="tag badge">${badgeFor(st)}</span>`:''}<br>
   ${batchTag(p.m.batch)}<span class="tag">${esc(p.m.shift||'')} shift</span>
-  <span class="muted">${i===0?'Most Regular Member':'Rank '+(i+1)} of ${esc(monthLabel(ym))}</span>
+  <span class="muted">${rankOrdinal(i+1)} Place — Most Regular Member of ${esc(monthLabel(ym))}. Achieved: attended on ${p.days.size} ${p.days.size===1?'day':'days'}, ${p.entries} ${p.entries===1?'entry':'entries'}${st?', longest streak '+st+' '+(st===1?'day':'days'):''}.</span>
   <div style="margin-top:8px"><button class="btn small green" onclick="downloadCertificate(${i})">⬇ Download Certificate (PDF)</button></div></div>`;
  }).join('');
 }
@@ -727,14 +728,13 @@ async function makeCertificateBlob(cert){
  const batchLine=(cert.designation?pdfClean(cert.designation)+'  •  ':'')+
   'Batch: '+(cert.batch||'No batch')+(cert.shift?'  •  '+cert.shift+' shift':'');
  ops.push(center(batchLine.replace(/•/g,'-'),H-296,13,false,DARK));
- const rankLine=cert.rank===1
-  ?'Most Regular Member of '+monthLabel(cert.ym)
-  :'Rank '+cert.rank+' - Most Regular Members of '+monthLabel(cert.ym);
+ const rankLine=rankOrdinal(cert.rank)+' Place - Most Regular Member of '+monthLabel(cert.ym);
  ops.push(center(rankLine,H-330,17,true,MAROON));
  const badge=pdfClean(badgeFor(cert.streak||0));
- const detail='Attended the gym on '+cert.days+' '+(cert.days===1?'day':'days')+
-  ' in '+monthLabel(cert.ym)+
-  (cert.streak?'  -  '+cert.streak+'-day streak'+(badge?'  -  '+badge:''):'')+'.';
+ const detail='Achievement: attended the gym on '+cert.days+' '+(cert.days===1?'day':'days')+
+  ' with '+cert.entries+' '+(cert.entries===1?'entry':'entries')+' in '+monthLabel(cert.ym)+
+  (cert.streak?', longest streak '+cert.streak+' '+(cert.streak===1?'day':'days'):'')+
+  (badge?', earned the '+badge+' badge':'')+'.';
  pdfWrap(detail,92).forEach((l,i)=>ops.push(center(l,H-356-i*18,12.5,false,DARK)));
  ops.push(center('Your consistency and discipline inspire every member of GMC Barmer. Keep going!',H-402,12,false,GREY));
  // signatures

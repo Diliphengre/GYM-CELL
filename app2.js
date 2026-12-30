@@ -669,7 +669,7 @@ function editEquipment(id){const e=(adminData.equipment||[]).find(x=>x.id===id);
  $('eqCond').value=e.condition;$('eqNote').value=e.note||'';
  $('eqSave').textContent='Save Equipment';$('eqName').scrollIntoView({behavior:'smooth',block:'center'});}
 const delEquipment=id=>{if(confirm('Delete this equipment?'))adminAct({action:'equipmentDelete',id},'Equipment deleted.')};
-const BOTTOM_TABS=['profile','attendance','workout','members','records','maintenance','equipment','notices','more'];
+const BOTTOM_TABS=['profile','attendance','members','leaderboardTab','records','workout','maintenance','equipment','notices','more'];
 function showSection(id){
  document.querySelectorAll('section').forEach(s=>s.classList.remove('on'));
  $(id).classList.add('on');
