@@ -8,6 +8,27 @@ let trainerTimer = null;       // rest timer interval
 let trainerTimerLeft = 0;      // bache hue second
 let trainerTimerTotal = 0;
 
+// HD trainer animation (Dilip, 2026-12-30: "Gif proper nhi h kuchh hisse
+// gayab ho rhe h body se or clear and HD nhi h gif") — dobara saaf
+// chroma-key (body solid, kinare saaf, green fringe nahi), 336px animated
+// WebP 8fps transparent. Deploy connector badi binary nahi bhej sakta,
+// isliye file 10 static chunks (trainer-hd-*.bin) mein hai; yahan jod kar
+// blob se chalti hai. Poster pehle dikhta hai, HD aate hi badal jata hai.
+// Chunk fail ho to poster hi rahega, toota nishan kabhi nahi.
+(function loadTrainerHd(){
+  try{
+    var img=document.getElementById('trainerGif'); if(!img) return;
+    var parts=[]; for(var i=0;i<10;i++) parts.push('trainer-hd-'+i+'.bin?v=45');
+    Promise.all(parts.map(function(u){return fetch(u).then(function(r){if(!r.ok)throw 0;return r.arrayBuffer();});}))
+      .then(function(bufs){
+        var url=URL.createObjectURL(new Blob(bufs,{type:'image/webp'}));
+        var probe=new Image();
+        probe.onload=function(){ img.src=url; };
+        probe.src=url;
+      }).catch(function(){});
+  }catch(e){}
+})();
+
 const TRAINER_GUIDES = [
   [/push-?up/i, 'Chest, shoulders, triceps', 'Hands under your shoulders, body in one straight line. Bend the elbows to lower your chest towards the floor, then push the floor away. Keep your stomach tight and do not let your hips drop.'],
   [/bench press|chest press/i, 'Chest, shoulders, triceps', 'Lie flat with feet on the floor. Lower the weight slowly to chest level, elbows a little below the shoulders, then press it up without locking your elbows hard.'],

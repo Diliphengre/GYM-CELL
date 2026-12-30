@@ -2,10 +2,10 @@
 // PC Chrome/Edge and Android Chrome.
 // Network-first for everything so live updates are always fresh;
 // the cache is only an offline fallback. /api/ is NEVER cached.
-const CACHE = 'gym-cell-v44';
-const CORE = ['/', '/index.html', '/style.css?v=44', '/app.js', '/admin.js', '/app2.js', '/chat.js', '/trainer.js?v=44', '/i18n.js', '/manifest.json',
+const CACHE = 'gym-cell-v45';
+const CORE = ['/', '/index.html', '/style.css?v=45', '/app.js', '/admin.js', '/app2.js', '/chat.js', '/trainer.js?v=45', '/i18n.js', '/manifest.json',
   '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png',
-  '/trainer.gif?v=44', '/college-logo.jpg', '/hero.jpg', '/logo.jpg', '/principal.jpg', '/yog.jpg', '/dilip.jpg'];
+  '/trainer-poster.png?v=45', '/trainer-hd-0.bin?v=45', '/trainer-hd-1.bin?v=45', '/trainer-hd-2.bin?v=45', '/trainer-hd-3.bin?v=45', '/trainer-hd-4.bin?v=45', '/trainer-hd-5.bin?v=45', '/trainer-hd-6.bin?v=45', '/trainer-hd-7.bin?v=45', '/trainer-hd-8.bin?v=45', '/trainer-hd-9.bin?v=45', '/college-logo.jpg', '/hero.jpg', '/logo.jpg', '/principal.jpg', '/yog.jpg', '/dilip.jpg'];
 
 self.addEventListener('install', event => {
   event.waitUntil(
@@ -30,6 +30,14 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;      // CDN etc. untouched
   if (url.pathname.startsWith('/api/')) return;          // live data, never cached
+  if (/trainer-(hd-\d+\.bin|poster\.png)$/.test(url.pathname)) {
+    // HD trainer animation chunks: cache-first (version query badalne par naya)
+    event.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => {
+      if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {}); }
+      return res;
+    })));
+    return;
+  }
   event.respondWith(
     // cache:'reload' bypasses the browser HTTP cache so a broken/404
     // image or old page from an earlier moment can never stick.
