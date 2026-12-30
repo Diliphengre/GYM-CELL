@@ -2,8 +2,8 @@
 let S=null,selected=null,authToken='';try{authToken=localStorage.getItem('gymcell-token')||''}catch(e){}
 let adminData=null,editMaintId=null,editEquipId=null,pendingNoticeImage='',pendingComplaintImage='';
 let workoutDay=null,adminWorkoutDay=null,myStreakId=null,pendingGalleryImage='';
-let lastMainTab='join',chatThreadId=null;
-let adminPin='',adminToken='',pinEntry='',pinAttempts=0,pinLockUntil=0,pinLockTimer=null,adminIdleTimer=null,adminUnlocked=false;
+let lastMainTab='profile',chatThreadId=null;
+let adminPin='',adminToken='',pinEntry='',pinAttempts=0,pinLockUntil=0,pinLockTimer=null,adminIdleTimer=null,adminUnlocked=false,adminName='';
 const photoImages={},photoLoading={};
 let likedPhotos=[];try{likedPhotos=JSON.parse(localStorage.getItem('gymcell-photo-likes')||'[]')}catch(e){}
 try{myStreakId=localStorage.getItem('gymcell-my-streak')||null}catch(e){}
@@ -213,7 +213,7 @@ function drawFancyAppQr(){
 // Member login (mobile + 4-digit PIN). Without login the server sends no
 // member data at all; locked sections show an English lock page.
 const me=()=>S&&S.me;
-function goJoinLogin(){showSection('join');$('join').scrollIntoView({behavior:'smooth',block:'start'});
+function goJoinLogin(){showSection('profile');$('profile').scrollIntoView({behavior:'smooth',block:'start'});
  setTimeout(()=>{const el=me()?$('loggedInBox'):$('lPhone');if(el)el.scrollIntoView({behavior:'smooth',block:'center'})},350)}
 async function doLogin(){
  const phone=$('lPhone').value.trim(),memberPin=$('lPin').value.trim();
@@ -228,12 +228,13 @@ async function doLogin(){
 async function doLogout(){
  try{const d=await api({action:'logout'});if(d.state)S=d.state}catch(e){}
  authToken='';selected=null;profileFormDirty=false;try{localStorage.removeItem('gymcell-token')}catch(e){}
- if($('profile')&&$('profile').classList.contains('on'))showSection('join');
+ if($('profile'))showSection('profile');
  render();show('Logged out. Member data is now hidden on this device.');
 }
 function applyLocks(){
  const locked=!me();
  ['attendance','gallery','chat','members','records'].forEach(id=>{const el=$(id);if(el)el.classList.toggle('locked',locked)});
+ const jw=$('joinLoginWrap');if(jw)jw.style.display=me()?'none':'';
  const lb=$('loggedInBox'),lf=$('loginForm');
  if(lb&&lf){lb.style.display=me()?'':'none';lf.style.display=me()?'none':'';
   if(me())$('loggedInText').textContent='✅ Logged in as '+S.me.name+(S.me.batch?' • Batch '+S.me.batch:'')+' • '+S.me.shift+' shift. Your login stays saved on this device for 30 days.'}
@@ -264,7 +265,6 @@ function renderProfileTop(){
  btn.classList.toggle('on',!!($('profile')&&$('profile').classList.contains('on')));
 }
 function openProfile(){
- if(!me()){goJoinLogin();return}
  profileFormDirty=false;
  renderProfile();
  showSection('profile');
@@ -272,7 +272,7 @@ function openProfile(){
 }
 function renderProfile(){
  const box=$('profileBox');if(!box)return;
- if(!me()){box.innerHTML='<div class="lock-page"><div class="lock-ic">🔒</div><h3>Members Only</h3><p>Please join and login to see your profile.</p><button class="btn" onclick="goJoinLogin()">Join / Login</button></div>';return}
+ if(!me()){box.innerHTML='<div class="card profile-hero"><div class="profile-avatar">👤</div><div class="profile-name">Welcome to GYM CELL</div><p class="muted" style="margin:6px 0 0">Already a member? Login below. New here? Send a join request below — after approval your profile, streak and attendance will show here.</p></div>';return}
  const m=S.me,st=(S.studentStats||{})[m.id]||{};
  const req=m.profileRequest||null;
  const pending=req&&req.status==='pending'?req:null;
@@ -285,7 +285,7 @@ function renderProfile(){
   <div style="margin-top:12px"><button class="btn small grey" onclick="cancelProfileUpdate()">Cancel request</button></div></div>`;
  }else if(req&&(req.status==='approved'||req.status==='rejected')){
   reqHtml=`<div class="req-status ${req.status}"><b>${req.status==='approved'?'✅ Your last profile update was approved':'❌ Your last profile update was not approved'}</b>
-  <p class="muted" style="margin:6px 0 0">${fmt(req.decidedAt||req.createdAt)}${req.status==='rejected'?' — your details are unchanged. You can send a new request below.':''}</p></div>`;
+  <p class="muted" style="margin:6px 0 0">${req.decidedBy?(req.status==='approved'?'Approved by ':'Rejected by ')+esc(req.decidedBy)+' • ':''}${fmt(req.decidedAt||req.createdAt)}${req.status==='rejected'?' — your details are unchanged. You can send a new request below.':''}</p></div>`;
  }
  box.innerHTML=`
  <div class="card profile-hero">
@@ -299,6 +299,7 @@ function renderProfile(){
    <div class="profile-row"><span class="pr-label">Shift</span><span class="pr-value">${esc(m.shift)}</span></div>
    <div class="profile-row"><span class="pr-label">Designation</span><span class="pr-value">${esc(m.designation||'—')}</span></div>
    <div class="profile-row"><span class="pr-label">Joined</span><span class="pr-value">${fmtDate(m.createdAt)}</span></div>
+   ${m.approvedBy?`<div class="profile-row"><span class="pr-label">Approved by</span><span class="pr-value">${esc(m.approvedBy)}</span></div>`:''}
    <div class="profile-row"><span class="pr-label">Streak</span><span class="pr-value">${st.streak||0} 🔥 (best ${st.bestStreak||0})</span></div>
    <div class="profile-row"><span class="pr-label">Total visit days</span><span class="pr-value">${st.days||0}</span></div>
   </div>
@@ -340,7 +341,7 @@ function render(){
  setStat('inToday',cnt.entriesToday??tv.length);setStat('outToday',cnt.exitsToday??tv.filter(v=>v.outAt).length);
  const q=$('search').value.trim().toLowerCase();
  const list=me()?S.members.filter(m=>m.id===S.me.id):[];
- $('memberList').innerHTML=list.length?list.map(m=>memberCard(m,true)).join(''):'<p class="muted">No member found. New here? Use the Join tab first.</p>';
+ $('memberList').innerHTML=list.length?list.map(m=>memberCard(m,true)).join(''):'<p class="muted">No member found. New here? Join from the Profile tab first.</p>';
  list.forEach(m=>drawQr('qr-'+m.id,location.origin+'/?member='+m.id,130));
  const inside=S.visits.filter(v=>!v.outAt);
  $('insideList').innerHTML=inside.length?inside.map(v=>{const m=S.members.find(x=>x.id===v.memberId);return `<div class="card"><b>${esc(m?m.name:'Member')}</b><br><span class="muted">In at ${fmt(v.inAt)}</span></div>`}).join(''):'<p class="muted">Nobody is inside right now.</p>';
@@ -350,7 +351,7 @@ function render(){
  $('membersHeading').textContent=`Members (${S.members.length})`;
  $('membersShowing').textContent=`Showing ${fm.length} of ${S.members.length} members`;
  $('allMembers').innerHTML=fm.length?fm.map(m=>memberCard(m,false)).join(''):(S.members.length?'<p class="muted">No members match this filter.</p>':'<p class="muted">No members yet.</p>');
- $('noticeList').innerHTML=S.notices.length?S.notices.map(n=>`<div class="card"><b>${esc(n.title)}</b><p>${esc(n.message)}</p>${n.image?`<img class="notice-img" src="${esc(n.image)}" alt="${esc(n.title)}" loading="lazy" onclick="openNoticeImage(this.src)">`:''}<span class="muted">${esc(n.by)} • ${fmt(n.createdAt)}${n.image?' • Tap image to enlarge':''}</span></div>`).join(''):'<p class="muted">No notices yet.</p>';
+ $('noticeList').innerHTML=S.notices.length?S.notices.map(n=>`<div class="card"><b>${esc(n.title)}</b><p>${esc(n.message)}</p>${n.image?`<img class="notice-img" src="${esc(n.image)}" alt="${esc(n.title)}" loading="lazy" onclick="openNoticeImage(this.src)">`:''}<span class="muted">Posted by ${esc(n.postedBy||n.by)} • ${fmt(n.createdAt)}${n.image?' • Tap image to enlarge':''}</span></div>`).join(''):'<p class="muted">No notices yet.</p>';
  $('waBox').innerHTML=S.settings.whatsappLink?`<a class="btn green" style="display:block;text-align:center;text-decoration:none" href="${esc(S.settings.whatsappLink)}" target="_blank" rel="noopener">Join WhatsApp Group</a>`:'<p class="muted">WhatsApp group link coming soon.</p>';
  drawFancyAppQr();
  renderMyAttendance();updateMarkBtn();syncAutoExit();
@@ -738,8 +739,7 @@ async function submitPin(){
   adminData=await api({action:'adminState',pin:entered});
   adminPin=entered;adminToken='';pinEntry='';pinAttempts=0;adminUnlocked=true;
   $('adminLock').style.display='none';$('adminPanelWrap').style.display='';
-  renderPinDots();pinMsg('');renderAdmin();armAdminIdle();
-  show('🔓 Admin panel opened.');
+  renderPinDots();pinMsg('');renderAdmin();armAdminIdle();askAdminWho();
  }catch(e){
   pinEntry='';renderPinDots();
   const dots=$('pinDots');dots.classList.remove('shake');void dots.offsetWidth;dots.classList.add('shake');buzzErr();
@@ -754,14 +754,23 @@ async function submitPin(){
  }
 }
 function lockAdmin(manual){
- adminPin='';adminToken='';pinEntry='';adminData=null;adminUnlocked=false;
+ adminPin='';adminToken='';pinEntry='';adminData=null;adminUnlocked=false;adminName='';
+ const whoO=$('whoOverlay');if(whoO)whoO.classList.remove('open');updateAdminWhoLine();
  clearTimeout(adminIdleTimer);
  $('adminBox').innerHTML='';
  $('adminPanelWrap').style.display='none';$('adminLock').style.display='';
  bioAutoTried=false;
+ updateAdminBadge();
  renderPinDots();refreshPinPad();refreshWebauthnButton(true);
  if(manual)show('🔒 Admin Panel locked.');
 }
+function askAdminWho(){const o=$('whoOverlay');if(o)o.classList.add('open');const i=$('whoCustomName');if(i)i.value=''}
+function updateAdminWhoLine(){const el=$('adminWhoLine');if(el)el.textContent=adminName?('You are in as '+adminName+' • locks after 5 minutes of inactivity'):'It will lock automatically after 5 minutes of inactivity'}
+function chooseAdminWho(name){adminName=String(name||'').trim().slice(0,60);if(!adminName)return;
+ const o=$('whoOverlay');if(o)o.classList.remove('open');updateAdminWhoLine();buzzTick();
+ show('👋 Welcome, '+adminName+'. Approvals will show “Approved by '+adminName+'”.')}
+function chooseAdminWhoCustom(){const v=$('whoCustomName').value.trim();
+ if(!v)return show('Please write your name, or choose a name above.',false);chooseAdminWho(v)}
 function armAdminIdle(){
  clearTimeout(adminIdleTimer);
  if(!adminUnlocked)return;
@@ -881,8 +890,7 @@ function adminFingerprint(){
   adminData=out;adminToken=out.adminToken;adminPin='';pinEntry='';pinAttempts=0;adminUnlocked=true;
   bioSetBusy(false);
   $('adminLock').style.display='none';$('adminPanelWrap').style.display='';
-  renderPinDots();pinMsg('');renderAdmin();armAdminIdle();
-  show('✅ Admin panel opened with '+bioName()+'.');
+  renderPinDots();pinMsg('');renderAdmin();armAdminIdle();askAdminWho();
  }).catch(e=>{
   bioSetBusy(false);buzzErr();
   const msg=waError(e,false);
@@ -950,11 +958,36 @@ const delAdminCred=id=>{if(confirm('Remove '+bioNameFull()+' from that device?')
 
 // ---- Admin notifications + push alerts ----
 function updateAdminBadge(){
- const n=(adminData&&adminData.notifUnread!=null)?adminData.notifUnread:((S&&S.notifUnread)||0);
+ // S is refreshed every 25s, so a new notification (or one seen on
+ // another device) updates the badge without reopening the panel.
+ const n=(S&&S.notifUnread!=null)?S.notifUnread:((adminData&&adminData.notifUnread)||0);
  const b=$('adminBadge');if(!b)return;
  b.textContent=n>99?'99+':n;b.style.display=n>0?'':'none';
 }
-const NOTIF_ICONS={join:'🙋',complaint:'🛠️',photo:'📸',chat:'🚫',profile:'👤',test:'🔔'};
+// Seeing the Notifications section = seen: as soon as the Admin Panel
+// shows the list, those notifications are marked read on the server
+// and the badge goes away. Only the notifications actually shown are
+// marked, so one arriving a second later still badges. The items keep
+// their "new" highlight for this viewing so sir can spot them.
+let notifSeenBusy=false;
+async function markNotifsSeen(){
+ if(notifSeenBusy||!adminUnlocked||!adminData||!(adminData.notifUnread>0))return;
+ const ids=(adminData.notifications||[]).filter(n=>!n.read).map(n=>n.id);
+ if(!ids.length)return;
+ notifSeenBusy=true;
+ try{
+  const d=await api({action:'notifMarkRead',pin:pin(),adminToken,ids});
+  if(adminData)adminData.notifUnread=d.notifUnread;
+  if(S)S.notifUnread=d.notifUnread;
+  updateAdminBadge();
+  if(!(d.notifUnread>0)){
+   document.querySelectorAll('.notif-count').forEach(e=>e.remove());
+   document.querySelectorAll('button[onclick="markAllNotifRead()"]').forEach(e=>e.remove());
+  }
+ }catch(e){/* badge stays; next panel open retries */}
+ notifSeenBusy=false;
+}
+const NOTIF_ICONS={join:'🙋',complaint:'🛠️',photo:'📸',chat:'🚫',profile:'👤',test:'🔔',admin:'✅'};
 function notifCardHtml(){
  const list=(adminData&&adminData.notifications)||[];
  const unread=(adminData&&adminData.notifUnread)||0;
@@ -1065,6 +1098,9 @@ function renderAdmin(){
  const reqs=adminData.joinRequests;
  $('adminBox').innerHTML=`
  ${notifCardHtml()}
+ ${(adminData.adminLog||[]).length?`<div class="notif-card"><div class="notif-head"><span class="notif-big">🧾</span><div><h3 style="margin:0">Recent admin actions</h3>
+ <p class="muted" style="margin:2px 0 0">Who approved or changed what, with the time.</p></div></div>
+ ${(adminData.adminLog||[]).slice(0,15).map(l=>`<div class="admin-log-item"><span style="flex:1"><b>${esc(l.text)}</b><br><span class="muted">By ${esc(l.by||'Admin')} • ${fmt(l.at)}</span></span></div>`).join('')}</div>`:''}
  <div class="bio-card">
  <div class="bio-card-head">${bioIcons()}<div><h3 style="margin:0">${bioNameFull()}</h3>
  <p class="muted" style="margin:2px 0 0">Open the Admin Panel with your ${isAppleDevice()?'face or fingerprint':'fingerprint or face'} — no PIN typing. Your PIN always keeps working as backup.</p></div></div>
@@ -1106,7 +1142,7 @@ function renderAdmin(){
  <div class="img-preview" id="nImagePreview"></div>
  <button class="btn" onclick="addNotice()">Post Notice</button>
  <h3>Manage notices</h3>
- ${S.notices.map(n=>`<div class="card"><b>${esc(n.title)}</b><br><span class="muted">${esc(n.by)} • ${fmt(n.createdAt)}</span>
+ ${S.notices.map(n=>`<div class="card"><b>${esc(n.title)}</b><br><span class="muted">Posted by ${esc(n.postedBy||n.by)} • ${fmt(n.createdAt)}${n.updatedBy?' • Updated by '+esc(n.updatedBy)+' • '+fmt(n.updatedAt):''}</span>
  ${n.image?`<img class="notice-thumb" src="${esc(n.image)}" alt="${esc(n.title)}" loading="lazy" onclick="openNoticeImage(this.src)">`:''}
  <input id="chgImg-${n.id}" type="file" accept="image/*" style="display:none" onchange="changeNoticeImage('${n.id}',this)">
  <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="editNotice('${n.id}')">Edit</button><button class="btn small" onclick="delNotice('${n.id}')">Delete</button></div>
@@ -1141,7 +1177,7 @@ function renderAdmin(){
  <span class="tag ${m.status==='Done'?'green':'amber'}">${esc(m.status)}</span>
  ${m.description?`<p>${esc(m.description)}</p>`:''}
  ${m.image?`<img class="notice-thumb" src="${esc(m.image)}" alt="${esc(m.title)}" loading="lazy" onclick="openNoticeImage(this.src)">`:''}
- <span class="muted">Date: ${esc(m.date||'')} • Cost: ₹${esc(m.cost||0)}${m.reportedBy?' • Reported by '+esc(m.reportedBy):''}</span>
+ <span class="muted">Date: ${esc(m.date||'')} • Cost: ₹${esc(m.cost||0)}${m.reportedBy?' • Reported by '+esc(m.reportedBy):''}</span>${m.approvedBy?`<div class="by-line">✅ Approved by ${esc(m.approvedBy)} • ${fmt(m.approvedAt)}</div>`:''}${m.addedBy?`<div class="by-line">Added by ${esc(m.addedBy)} • ${fmt(m.addedAt)}</div>`:''}
  <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="editMaintenance('${m.id}')">Edit</button>
  <button class="btn small" onclick="delMaintenance('${m.id}')">Delete</button></div></div>`).join('')||'<p class="muted">No maintenance entries.</p>'}
  <p class="muted"><b>Total maintenance cost: ₹${(adminData.maintenance||[]).reduce((a,m)=>a+(Number(m.cost)||0),0)}</b> (cost is visible only in admin panel)</p>
@@ -1165,13 +1201,16 @@ function renderAdmin(){
  :'<p class="muted">No chat warnings or blocks.</p>'}
  <h3>Members (${adminData.members.length})</h3>
  ${adminData.members.map(m=>`<div class="card"><b>${esc(m.name)}</b> <span class="muted">${esc(m.phone)}</span><br>${batchTag(m.batch)}<span class="tag">${esc(m.shift)}</span><span class="tag">${esc(m.designation)}</span><span class="tag ${m.hasPin?'green':'amber'}">${m.hasPin?'PIN set':'No PIN yet'}</span>${m.chatBlocked?'<span class="tag red">Chat blocked</span>':(m.chatWarnings?'<span class="tag amber">Chat warning '+esc(m.chatWarnings)+'</span>':'')}
+ ${m.approvedBy?`<div class="by-line">✅ Approved by ${esc(m.approvedBy)} • ${fmt(m.approvedAt)}</div>`:''}${m.addedBy?`<div class="by-line">Added by ${esc(m.addedBy)} • ${fmt(m.addedAt)}</div>`:''}${m.pinResetBy?`<div class="by-line">🔑 PIN reset by ${esc(m.pinResetBy)} • ${fmt(m.pinResetAt)}</div>`:''}${m.chatUnblockedBy?`<div class="by-line">Chat unblocked by ${esc(m.chatUnblockedBy)} • ${fmt(m.chatUnblockedAt)}</div>`:''}
  <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="resetMemberPin('${m.id}','${esc(m.name)}')">Reset PIN</button></div>
  <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="editMemberPhone('${m.id}','${esc(m.name)}','${esc(m.phone)}')">Edit mobile</button><button class="btn small" onclick="delMember('${m.id}')">Remove member</button></div></div>`).join('')}`;
  fillAdminWorkout();
  loadPhotoImages();
  updateBioPanelCard();
  updateNotifCard();
+ if(S&&adminData&&adminData.notifUnread!=null)S.notifUnread=adminData.notifUnread;
  updateAdminBadge();
+ markNotifsSeen();
 }
 const delPhoto=id=>{if(confirm('Remove this gallery photo?')){delete photoImages[id];adminAct({action:'photoDelete',id},'Photo removed.')}};
 function fillAdminWorkout(){
@@ -1187,10 +1226,10 @@ function saveWorkout(){adminWorkoutDay=$('woDay').value;
  adminAct({action:'workoutSave',day:adminWorkoutDay,title:$('woTitle').value,exercises:$('woExercises').value},'✅ Workout plan saved.')}
 function resetWorkout(){adminWorkoutDay=$('woDay').value;
  if(confirm('Reset this day to the default workout plan?'))adminAct({action:'workoutReset',day:adminWorkoutDay},'Workout reset to default.')}
-async function adminAct(body,msg){if(!adminUnlocked||(!adminPin&&!adminToken)){show('🔒 Admin Panel is locked. Enter your PIN to open it.',false);return}try{const d=await api({...body,pin:pin(),adminToken});if(d.state){S=d.state;if(body.image&&(body.action==='noticeAdd'||body.action==='noticeEdit')){const n=S.notices.find(x=>x.id===(body.clientId||body.id));if(n)n.image=body.image}}try{adminData=await api({action:'adminState',pin:pin(),adminToken})}catch(e){render();show(msg+' (Admin list could not refresh — please lock and reopen the Admin Panel.)');return}render();renderAdmin();show(msg)}catch(e){if(/Wrong admin PIN/i.test(e.message))lockAdmin(false);show(e.message,false)}}
-const decide=(id,a)=>adminAct({action:a,id},a==='approve'?'✅ Member approved and added.':'Request rejected.');
-const decideProfile=(id,decision)=>adminAct({action:'profileUpdateDecide',id,decision},decision==='approve'?'✅ Profile updated.':'Profile update request rejected.');
-const decideComplaint=(id,a)=>adminAct({action:a,id},a==='complaintApprove'?'✅ Complaint approved and added to Maintenance list.':'Complaint rejected.');
+async function adminAct(body,msg){if(!adminUnlocked||(!adminPin&&!adminToken)){show('🔒 Admin Panel is locked. Enter your PIN to open it.',false);return}if(!adminName){askAdminWho();show('👋 Please choose who is in the Admin Panel first.',false);return}try{const d=await api({...body,pin:pin(),adminToken,adminName});if(d.state){S=d.state;if(body.image&&(body.action==='noticeAdd'||body.action==='noticeEdit')){const n=S.notices.find(x=>x.id===(body.clientId||body.id));if(n)n.image=body.image}}try{adminData=await api({action:'adminState',pin:pin(),adminToken})}catch(e){render();show(msg+' (Admin list could not refresh — please lock and reopen the Admin Panel.)');return}render();renderAdmin();show(msg)}catch(e){if(/Wrong admin PIN/i.test(e.message))lockAdmin(false);show(e.message,false)}}
+const decide=(id,a)=>adminAct({action:a,id},a==='approve'?('✅ Approved by '+adminName+' — member added.'):('❌ Rejected by '+adminName+'.'));
+const decideProfile=(id,decision)=>adminAct({action:'profileUpdateDecide',id,decision},decision==='approve'?('✅ Profile update approved by '+adminName+'.'):('❌ Profile update rejected by '+adminName+'.'));
+const decideComplaint=(id,a)=>adminAct({action:a,id},a==='complaintApprove'?('✅ Complaint approved by '+adminName+'.'):('❌ Complaint rejected by '+adminName+'.'));
 const addMember=()=>adminAct({action:'addMember',name:$('aName').value,batch:$('aBatch').value,shift:$('aShift').value,designation:$('aDesig').value,phone:$('aPhone').value,memberPin:$('aMemberPin').value.trim()},'✅ Member added.');
 const resetMemberPin=(id,name)=>{const v=prompt('Set a new 4-digit PIN for '+name+'. Tell the student this PIN — they will login with it. They will be logged out everywhere.');
  if(v===null)return;
@@ -1283,7 +1322,7 @@ function editEquipment(id){const e=(adminData.equipment||[]).find(x=>x.id===id);
  $('eqCond').value=e.condition;$('eqNote').value=e.note||'';
  $('eqSave').textContent='Save Equipment';$('eqName').scrollIntoView({behavior:'smooth',block:'center'});}
 const delEquipment=id=>{if(confirm('Delete this equipment?'))adminAct({action:'equipmentDelete',id},'Equipment deleted.')};
-const BOTTOM_TABS=['join','attendance','workout','members','records','maintenance','equipment','notices','more'];
+const BOTTOM_TABS=['profile','attendance','workout','members','records','maintenance','equipment','notices','more'];
 function showSection(id){
  document.querySelectorAll('section').forEach(s=>s.classList.remove('on'));
  $(id).classList.add('on');
@@ -1303,8 +1342,8 @@ function openAdmin(){
  if(!adminUnlocked){renderPinDots();refreshPinPad();refreshWebauthnButton(true)}
  $('admin').scrollIntoView({behavior:'smooth',block:'start'});
 }
-function goBack(){showSection(lastMainTab||'join');
- $(lastMainTab||'join').scrollIntoView({behavior:'smooth',block:'start'})}
+function goBack(){showSection(lastMainTab||'profile');
+ $(lastMainTab||'profile').scrollIntoView({behavior:'smooth',block:'start'})}
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
  b.classList.remove('tap');void b.offsetWidth;b.classList.add('tap');setTimeout(()=>b.classList.remove('tap'),560);
  showSection(b.dataset.t);
@@ -1347,9 +1386,9 @@ if('serviceWorker' in navigator){
   navigator.serviceWorker.register('/sw.js').catch(()=>{});
  });
 }
-// Home-screen shortcut links (/#attendance, /#join) open that section.
+// Home-screen shortcut links (/#attendance, /#profile) open that section. Old /#join opens Profile.
 if(location.hash){
- const target=location.hash.slice(1);
+ const target=location.hash.slice(1)==='join'?'profile':location.hash.slice(1);
  if(document.getElementById(target)&&document.querySelector('section#'+CSS.escape(target)))showSection(target);
 }
 

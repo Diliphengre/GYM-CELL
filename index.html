@@ -124,7 +124,10 @@
 <p class="muted">Machines and equipment in the gym with their condition. Admin can add or update entries from Admin Login (at the bottom of the page).</p>
 <div id="equipmentList"></div></section>
 
-<section id="join" class="on"><h2>Join GYM CELL</h2>
+<section id="profile" class="on"><h2>👤 Profile</h2>
+<div id="profileBox"></div>
+<div id="joinLoginWrap">
+<h2 style="margin-top:6px">Join GYM CELL</h2>
 <p class="muted">Fill this form to send a join request. The IC Gym Cell or the Principal will approve it. After approval you can mark attendance.</p>
 <label>Full name</label><input id="jName" autocomplete="name">
 <label>Batch</label><input id="jBatch" inputmode="numeric" placeholder="e.g. 2024">
@@ -146,6 +149,7 @@
 <button class="btn" onclick="doLogin()">Login</button>
 <a class="forgot-pin-btn" href="https://wa.me/918094751121?text=Hello%20Sir%2C%20I%20am%20a%20GYM%20CELL%20member.%20I%20forgot%20my%20login%20PIN.%20Please%20reset%20my%20PIN.%20My%20name%20is%20___%20and%20my%20mobile%20number%20is%20___." target="_blank" rel="noopener" onclick="buzzTick()">🔑 Forgot PIN? Contact Dilip Hengre</a>
 </div>
+</div>
 </div></section>
 
 <section id="notices"><h2>Important Notices</h2><div id="noticeList"></div></section>
@@ -157,9 +161,6 @@
 <div class="qr-actions"><button class="btn qr-share-btn" onclick="shareQr()">↗ Share QR</button><button class="btn grey qr-download-btn" onclick="downloadPoster()">⬇ Download QR</button></div>
 <p class="muted" style="text-align:center">Download gives the full HD print poster (A4, 300 DPI).</p>
 </section>
-
-<section id="profile"><div class="sec-head"><button class="back-btn" onclick="goBack()" aria-label="Back">←</button><h2>👤 My Profile</h2></div>
-<div id="profileBox"></div></section>
 
 <section id="admin"><div class="sec-head"><button class="back-btn" onclick="goBack()" aria-label="Back">←</button><h2>🔐 Admin Panel</h2></div>
 <div id="adminLock" class="pin-screen">
@@ -177,7 +178,7 @@
 </div>
 </div>
 <div id="adminPanelWrap" style="display:none">
-<div class="admin-topbar"><div class="at-main">🔓 Admin Panel is open<br><span class="muted" style="font-weight:700">It will lock automatically after 5 minutes of inactivity</span></div>
+<div class="admin-topbar"><div class="at-main">🔓 Admin Panel is open<br><span class="muted" style="font-weight:700" id="adminWhoLine">It will lock automatically after 5 minutes of inactivity</span></div>
 <button class="lock-btn" onclick="lockAdmin(true)">🔒 Lock</button></div>
 <div id="adminBox"></div>
 </div></section>
@@ -189,11 +190,23 @@
 </div>
 </main>
 <nav id="tabs" aria-label="GYM CELL menu">
-<button data-t="join" class="on"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="8" r="3.6"/><path d="M3.8 20c.6-3.4 3-5.2 6.2-5.2s5.6 1.8 6.2 5.2"/><path d="M18.5 4.5v6M15.5 7.5h6"/></svg></span><span>Join</span></button><button data-t="attendance"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="16" rx="3.5"/><path d="M3.5 10h17M8 2.8V6M16 2.8V6"/><path d="m8.8 15.2 2.3 2.3 4.2-4.4"/></svg></span><span>Attendance</span></button><button data-t="workout"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.8 6.8v10.4M3.8 9.3v5.4M17.2 6.8v10.4M20.2 9.3v5.4M6.8 12h10.4"/></svg></span><span>Workout</span></button><button data-t="members"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.2" r="3.4"/><path d="M2.8 19.6c.7-3.2 3-4.9 6.2-4.9s5.5 1.7 6.2 4.9"/><path d="M15.5 5.4a3.4 3.4 0 0 1 0 5.9M17.8 14.9c1.9.6 3.1 2.1 3.5 4.7"/></svg></span><span>Members</span></button>
+<button data-t="profile" class="on"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c.8-3.6 3.9-5.5 7.5-5.5s6.7 1.9 7.5 5.5"/></svg></span><span>Profile</span></button><button data-t="attendance"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="16" rx="3.5"/><path d="M3.5 10h17M8 2.8V6M16 2.8V6"/><path d="m8.8 15.2 2.3 2.3 4.2-4.4"/></svg></span><span>Attendance</span></button><button data-t="workout"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.8 6.8v10.4M3.8 9.3v5.4M17.2 6.8v10.4M20.2 9.3v5.4M6.8 12h10.4"/></svg></span><span>Workout</span></button><button data-t="members"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.2" r="3.4"/><path d="M2.8 19.6c.7-3.2 3-4.9 6.2-4.9s5.5 1.7 6.2 4.9"/><path d="M15.5 5.4a3.4 3.4 0 0 1 0 5.9M17.8 14.9c1.9.6 3.1 2.1 3.5 4.7"/></svg></span><span>Members</span></button>
 <button data-t="records"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 20.5h17"/><path d="M7 20.5v-6M12 20.5V5M17 20.5v-9" stroke-width="2.7"/></svg></span><span>Records</span></button><button data-t="maintenance"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.8 5.2a4.6 4.6 0 0 0-6.1 6.1L3.4 16.6a2.05 2.05 0 1 0 2.9 2.9l5.3-5.3a4.6 4.6 0 0 0 6.1-6.1l-3.1 3.1-2.9-.7-.7-2.9z"/></svg></span><span>Maintenance</span></button>
 <button data-t="equipment"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12h3M18.5 12h3M8.5 12h7"/><path d="M5.5 8v8M8.5 5.5v13M15.5 5.5v13M18.5 8v8"/></svg></span><span>Equipment</span></button>
 <button data-t="notices"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16.2v-4.7a6 6 0 1 1 12 0v4.7l1.6 3.1H4.4z"/><path d="M9.8 21a2.3 2.3 0 0 0 4.4 0"/></svg></span><span>Notices</span></button><button data-t="more"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.4C7.2 16.6 3.6 13.4 3.6 9.7A4.55 4.55 0 0 1 12 6.1a4.55 4.55 0 0 1 8.4 3.6c0 3.7-3.6 6.9-8.4 10.7z"/></svg></span><span>Feedback</span></button>
 </nav>
 <footer><button class="admin-login-btn" onclick="openAdmin()">🔒 Admin Login <span class="notif-bell">🔔<span class="notif-badge" id="adminBadge" style="display:none">0</span></span></button><br>GYM CELL • Government Medical College, Barmer<br><span style="display:inline-block;margin-top:6px;font-size:13px;line-height:1.55">Developed and Maintained by<br><b style="color:#ffb3ba;letter-spacing:.5px">DILIP HENGRE</b><br><span style="font-size:18px">🫶</span></span></footer>
+
+<div id="whoOverlay" class="who-overlay" role="dialog" aria-label="Who is in the Admin Panel">
+<div class="who-sheet">
+<h3>👋 Who is in the Admin Panel?</h3>
+<p class="muted" style="margin:7px 0 4px">Please choose your name. Every approval and action will show <b>“Approved by your name”</b> with the time.</p>
+<button class="who-opt" onclick="chooseAdminWho('Dilip Hengre')"><img src="dilip.jpg" alt="Dilip Hengre"><span><span class="wo-name">Dilip Hengre</span><div class="wo-role">Nursing Officer / IC Gym Cell</div></span></button>
+<button class="who-opt" onclick="chooseAdminWho('Dr. Anoop Singh Gurjar')"><img src="principal.jpg" alt="Dr. Anoop Singh Gurjar"><span><span class="wo-name">Dr. Anoop Singh Gurjar</span><div class="wo-role">Principal and Controller, GMC Barmer</div></span></button>
+<button class="who-opt" onclick="chooseAdminWho('Dr. Yog Prakash Bairwa')"><img src="yog.jpg" alt="Dr. Yog Prakash Bairwa"><span><span class="wo-name">Dr. Yog Prakash Bairwa</span><div class="wo-role">Assistant Professor &amp; Sports Incharge, GMC, Barmer</div></span></button>
+<label style="margin-top:16px">Or write your name</label>
+<input id="whoCustomName" maxlength="60" placeholder="Your name">
+<button class="btn" onclick="chooseAdminWhoCustom()">Continue</button>
+</div></div>
 <div id="imgOverlay" onclick="closeNoticeImage()" role="dialog" aria-label="Notice image, tap to close"><img id="imgOverlayImg" alt="Notice image"></div>
 <script src="app.js"></script></body></html>

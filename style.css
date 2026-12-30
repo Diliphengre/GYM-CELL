@@ -630,3 +630,26 @@ background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.10);align-it
 .diff-new{color:#ffe9a8}
 .diff-same{color:rgba(255,255,255,.78)}
 @media (max-width:380px){.diff-row{grid-template-columns:76px 1fr;padding:8px}}
+
+/* Who is in the Admin Panel sheet + approved-by lines */
+.who-overlay{position:fixed;inset:0;z-index:120;display:none;align-items:flex-end;justify-content:center;background:rgba(5,2,4,.66);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.who-overlay.open{display:flex}
+.who-sheet{width:min(480px,100%);max-height:92vh;overflow:auto;border-radius:30px 30px 0 0;padding:24px 20px calc(20px + env(safe-area-inset-bottom));
+background:linear-gradient(165deg,rgba(60,14,24,.96),rgba(18,8,14,.98));border:1px solid rgba(255,215,130,.5);border-bottom:0;
+box-shadow:0 -18px 60px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.35);animation:sectionIn .35s ease}
+@media(min-width:560px){.who-overlay{align-items:center}.who-sheet{border-radius:30px;border-bottom:1px solid rgba(255,215,130,.5)}}
+.who-sheet h3{margin:0;font-size:22px}
+.who-opt{display:flex;align-items:center;gap:14px;width:100%;text-align:left;margin-top:12px;padding:13px 15px;border-radius:20px;cursor:pointer;color:#fff;
+background:linear-gradient(150deg,rgba(255,255,255,.13),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+.who-opt:active{transform:scale(.985)}
+.who-opt img{width:54px;height:54px;border-radius:50%;object-fit:cover;border:2px solid rgba(255,215,130,.85);flex:none}
+.who-opt .wo-name{font-weight:900;font-size:16.5px}
+.who-opt .wo-role{color:rgba(255,255,255,.72);font-weight:700;font-size:13px;margin-top:2px}
+.by-line{margin-top:8px;font-size:13px;font-weight:800;color:#ffe9a8}
+.admin-log-item{display:flex;gap:10px;align-items:flex-start;padding:11px 13px;margin-top:9px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}
+
+/* Double-tap zoom OFF, pinch zoom ON (Dilip, 2026-12-30):
+   manipulation = pan + pinch-zoom, but no double-tap zoom delay/zoom.
+   user-scalable is NOT disabled, so two-finger pinch always works. */
+html,body,button,a,input,select,textarea,label{touch-action:manipulation}
+#imgOverlay,#imgOverlay img{touch-action:pinch-zoom pan-x pan-y}

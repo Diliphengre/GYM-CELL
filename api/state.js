@@ -26,7 +26,7 @@ function workoutPlan(s) {
   }
   return plan;
 }
-const empty = () => ({ members: [], visits: [], joinRequests: [], notices: [], maintenance: [], equipment: [], complaints: [], workout: {}, photos: [], pendingPhotos: [], settings: { whatsappLink: '' }, sessions: [], loginFails: {}, adminCreds: [], adminSessions: [], webauthnChallenges: [], notifications: [], pushSubs: [], profileRequests: [] });
+const empty = () => ({ members: [], visits: [], joinRequests: [], notices: [], maintenance: [], equipment: [], complaints: [], workout: {}, photos: [], pendingPhotos: [], settings: { whatsappLink: '' }, sessions: [], loginFails: {}, adminCreds: [], adminSessions: [], webauthnChallenges: [], notifications: [], pushSubs: [], profileRequests: [], adminLog: [] });
 
 async function load() {
   // get() returns null only when the state file does not exist yet (first run).
@@ -405,6 +405,7 @@ function adminStatePayload(s) {
     workout: workoutPlan(s),
     photos: (s.photos || []).map(({ image, ...ph }) => ph),
     notifications: (s.notifications || []).slice(0, 50),
+    adminLog: (s.adminLog || []).slice(0, 50),
     notifUnread: unreadCount(s),
     push: { vapidPublicKey: process.env.VAPID_PUBLIC_KEY || '', devices: (s.pushSubs || []).length },
     studentStats: studentStats(s)
@@ -435,7 +436,7 @@ function publicState(s, me = null) {
   }
   return {
     me: { id: me.id, name: me.name, batch: me.batch || '', shift: me.shift, designation: me.designation || '',
-      phone: me.phone || '', createdAt: me.createdAt || null,
+      phone: me.phone || '', createdAt: me.createdAt || null, approvedBy: me.approvedBy || me.addedBy || '',
       chatBlocked: !!me.chatBlocked, chatWarnings: me.chatWarnings || 0,
       profileRequest: (() => { const mine = (s.profileRequests || []).filter(r => r.memberId === me.id);
         return mine.length ? mine[mine.length - 1] : null; })() },
@@ -512,6 +513,19 @@ export default async function handler(req, res) {
     let stripEchoImageId = '';
     const pendingPush = [];
     const notify = (type, title, body) => pendingPush.push(addNotification(s, type, title, body));
+    // Who is in the Admin Panel (asked at every admin login, Dilip
+    // 2026-12-30): every approve/reject/action is stamped with that
+    // name + time on the item itself, in Recent admin actions, and in
+    // Notifications (no push for your own action).
+    const adminName = () => clean(b.adminName, 60) || 'Admin';
+    const logAdmin = (text) => {
+      if (!Array.isArray(s.adminLog)) s.adminLog = [];
+      const at = new Date().toISOString();
+      s.adminLog.unshift({ id: uid(), text, by: adminName(), at });
+      s.adminLog = s.adminLog.slice(0, 50);
+      addNotification(s, 'admin', text, 'By ' + adminName() + '.');
+      return at;
+    };
 
     switch (b.action) {
       case 'join': {
@@ -626,10 +640,12 @@ export default async function handler(req, res) {
         const c = s.complaints.find(x => x.id === b.id && x.status === 'pending');
         if (!c) return res.status(400).json({ error: 'Complaint not found.' });
         s.complaints = s.complaints.filter(x => x.id !== c.id);
+        const decidedAt = logAdmin((b.action === 'complaintApprove' ? 'Complaint approved: ' : 'Complaint rejected: ') + c.machine);
         if (b.action === 'complaintApprove') {
           if (!Array.isArray(s.maintenance)) s.maintenance = [];
           const entry = { id: uid(), title: c.machine, description: c.detail, status: 'Pending', cost: 0,
-            date: dayIST(c.createdAt), createdAt: c.createdAt, reportedBy: c.name };
+            date: dayIST(c.createdAt), createdAt: c.createdAt, reportedBy: c.name,
+            approvedBy: adminName(), approvedAt: decidedAt };
           if (c.image) entry.image = c.image;
           s.maintenance.unshift(entry);
         }
@@ -737,6 +753,7 @@ export default async function handler(req, res) {
       case 'adminCredDelete': {
         if (needAdmin()) return;
         s.adminCreds = (s.adminCreds || []).filter(c => c.id !== b.id);
+        logAdmin('Biometric device removed');
         break;
       }
       case 'chatSend': {
@@ -793,7 +810,7 @@ export default async function handler(req, res) {
         const r = (s.profileRequests || []).find(x => x.id === b.id && x.status === 'pending');
         if (!r) return res.status(400).json({ error: 'Profile update request not found.' });
         const m = s.members.find(x => x.id === r.memberId);
-        if (!m) { r.status = 'rejected'; r.decidedAt = new Date().toISOString(); break; }
+        if (!m) { r.status = 'rejected'; r.decidedBy = adminName(); r.decidedAt = logAdmin('Profile update rejected: ' + ((r.old && r.old.name) || 'Member')); break; }
         if (b.decision === 'approve') {
           const { p, error } = validPerson(r.new || {});
           if (error) return res.status(400).json({ error });
@@ -806,7 +823,8 @@ export default async function handler(req, res) {
           for (const ph of (s.photos || [])) if (ph.memberId === m.id) ph.name = m.name;
           r.status = 'approved';
         } else r.status = 'rejected';
-        r.decidedAt = new Date().toISOString();
+        r.decidedBy = adminName();
+        r.decidedAt = logAdmin('Profile update ' + r.status + ': ' + m.name);
         // Keep the list small: pending requests + last 50 decided.
         const pending = s.profileRequests.filter(x => x.status === 'pending');
         const decided = s.profileRequests.filter(x => x.status !== 'pending').slice(-50);
@@ -818,6 +836,7 @@ export default async function handler(req, res) {
         const m = s.members.find(x => x.id === b.id);
         if (!m) return res.status(400).json({ error: 'Member not found.' });
         m.chatWarnings = 0; m.chatBlocked = false;
+        m.chatUnblockedBy = adminName(); m.chatUnblockedAt = logAdmin('Chat unblocked: ' + m.name);
         break;
       }
       case 'editMemberPhone': {
@@ -829,6 +848,7 @@ export default async function handler(req, res) {
         if (phoneTaken(s, ph, m.id))
           return res.status(400).json({ error: 'This mobile number is already registered.' });
         m.phone = ph;
+        m.phoneEditedBy = adminName(); m.phoneEditedAt = logAdmin('Mobile number updated: ' + m.name);
         break;
       }
       case 'approve': case 'reject': {
@@ -836,11 +856,14 @@ export default async function handler(req, res) {
         const r = s.joinRequests.find(x => x.id === b.id && x.status === 'pending');
         if (!r) return res.status(400).json({ error: 'Request not found.' });
         r.status = b.action === 'approve' ? 'approved' : 'rejected';
+        r.decidedBy = adminName();
         r.decidedAt = new Date().toISOString();
         if (b.action === 'approve' && s.members.some(m => phone10(m.phone) === phone10(r.phone)))
           return res.status(400).json({ error: 'This mobile number is already registered.' });
+        r.decidedAt = logAdmin('Join request ' + r.status + ': ' + r.name);
         if (b.action === 'approve') s.members.push({ id: uid(), name: r.name, batch: r.batch, shift: r.shift, designation: r.designation, phone: r.phone,
-          ...(r.pinHash ? { pinHash: r.pinHash, pinSalt: r.pinSalt } : {}), createdAt: new Date().toISOString() });
+          ...(r.pinHash ? { pinHash: r.pinHash, pinSalt: r.pinSalt } : {}), createdAt: new Date().toISOString(),
+          approvedBy: adminName(), approvedAt: r.decidedAt });
         break;
       }
       case 'addMember': {
@@ -850,12 +873,15 @@ export default async function handler(req, res) {
         if (phoneTaken(s, p.phone))
           return res.status(400).json({ error: 'This mobile number is already registered.' });
         if (b.memberPin && !validPin(b.memberPin)) return res.status(400).json({ error: 'Member PIN must be 4 digits, or leave it blank.' });
-        s.members.push({ id: uid(), ...p, ...(b.memberPin ? pinFields(String(b.memberPin)) : {}), createdAt: new Date().toISOString() });
+        s.members.push({ id: uid(), ...p, ...(b.memberPin ? pinFields(String(b.memberPin)) : {}), createdAt: new Date().toISOString(),
+          addedBy: adminName(), addedAt: logAdmin('Member added: ' + p.name) });
         break;
       }
       case 'deleteMember': {
         if (needAdmin()) return;
+        const goneMember = s.members.find(m => m.id === b.id);
         s.members = s.members.filter(m => m.id !== b.id);
+        if (goneMember) logAdmin('Member removed: ' + goneMember.name);
         s.profileRequests = (s.profileRequests || []).filter(r => r.memberId !== b.id);
         s.sessions = (s.sessions || []).filter(x => x.memberId !== b.id);
         break;
@@ -869,11 +895,12 @@ export default async function handler(req, res) {
         if (!validPin(b.newPin)) return res.status(400).json({ error: 'Set a new 4-digit PIN for this member.' });
         Object.assign(m, pinFields(String(b.newPin)));
         s.sessions = (s.sessions || []).filter(x => x.memberId !== m.id);
+        m.pinResetBy = adminName(); m.pinResetAt = logAdmin('PIN reset: ' + m.name);
         break;
       }
       case 'noticeAdd': case 'noticeEdit': {
         if (needAdmin()) return;
-        const title = clean(b.title, 140), message = clean(b.message, 2000), by = clean(b.by, 60);
+        const title = clean(b.title, 140), message = clean(b.message, 2000), by = clean(b.adminName, 60) || clean(b.by, 60);
         if (!title || !message || !by) return res.status(400).json({ error: 'Title, message and posted-by are required.' });
         const hasImage = Object.prototype.hasOwnProperty.call(b, 'image');
         const { image, error: imageError } = validNoticeImage(hasImage ? b.image : undefined);
@@ -882,14 +909,16 @@ export default async function handler(req, res) {
           // Client sends a stable id so a network retry cannot post the same notice twice.
           const clientId = clean(b.clientId, 60);
           if (!clientId || !s.notices.some(n => n.id === clientId)) {
-            const notice = { id: clientId || uid(), title, message, by, createdAt: new Date().toISOString() };
+            const notice = { id: clientId || uid(), title, message, by, postedBy: by,
+              createdAt: logAdmin('Notice posted: ' + title) };
             if (image) notice.image = image;
             s.notices.unshift(notice);
           }
         } else {
           const n = s.notices.find(x => x.id === b.id);
           if (!n) return res.status(400).json({ error: 'Notice not found.' });
-          Object.assign(n, { title, message, by });
+          Object.assign(n, { title, message, by: n.by || by, updatedBy: adminName(),
+            updatedAt: logAdmin('Notice updated: ' + title) });
           // image field present = change (new image) or remove (empty); absent = keep existing image
           if (hasImage) { if (image) n.image = image; else delete n.image; }
         }
@@ -900,7 +929,9 @@ export default async function handler(req, res) {
       }
       case 'noticeDelete': {
         if (needAdmin()) return;
+        const goneNotice = s.notices.find(n => n.id === b.id);
         s.notices = s.notices.filter(n => n.id !== b.id);
+        if (goneNotice) logAdmin('Notice deleted: ' + goneNotice.title);
         break;
       }
       case 'maintenanceAdd': case 'maintenanceEdit': {
@@ -912,17 +943,21 @@ export default async function handler(req, res) {
         const date = /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') ? b.date : dayIST(new Date().toISOString());
         if (!title) return res.status(400).json({ error: 'Equipment / problem name is required.' });
         if (b.action === 'maintenanceAdd') {
-          s.maintenance.unshift({ id: uid(), title, description, status, cost, date, createdAt: new Date().toISOString() });
+          s.maintenance.unshift({ id: uid(), title, description, status, cost, date, createdAt: new Date().toISOString(),
+            addedBy: adminName(), addedAt: logAdmin('Maintenance added: ' + title) });
         } else {
           const m = s.maintenance.find(x => x.id === b.id);
           if (!m) return res.status(400).json({ error: 'Maintenance entry not found.' });
-          Object.assign(m, { title, description, status, cost, date });
+          Object.assign(m, { title, description, status, cost, date, updatedBy: adminName(),
+            updatedAt: logAdmin('Maintenance updated: ' + title) });
         }
         break;
       }
       case 'maintenanceDelete': {
         if (needAdmin()) return;
+        const goneMaint = (s.maintenance || []).find(m => m.id === b.id);
         s.maintenance = (s.maintenance || []).filter(m => m.id !== b.id);
+        if (goneMaint) logAdmin('Maintenance deleted: ' + goneMaint.title);
         break;
       }
       case 'equipmentAdd': case 'equipmentEdit': {
@@ -933,17 +968,21 @@ export default async function handler(req, res) {
         const condition = ['Good', 'Needs Repair', 'Out of Order'].includes(b.condition) ? b.condition : 'Good';
         if (!name) return res.status(400).json({ error: 'Equipment name is required.' });
         if (b.action === 'equipmentAdd') {
-          s.equipment.push({ id: uid(), name, quantity, condition, note, createdAt: new Date().toISOString() });
+          s.equipment.push({ id: uid(), name, quantity, condition, note, createdAt: new Date().toISOString(),
+            addedBy: adminName(), addedAt: logAdmin('Equipment added: ' + name) });
         } else {
           const e = s.equipment.find(x => x.id === b.id);
           if (!e) return res.status(400).json({ error: 'Equipment not found.' });
-          Object.assign(e, { name, quantity, condition, note });
+          Object.assign(e, { name, quantity, condition, note, updatedBy: adminName(),
+            updatedAt: logAdmin('Equipment updated: ' + name) });
         }
         break;
       }
       case 'equipmentDelete': {
         if (needAdmin()) return;
+        const goneEquip = (s.equipment || []).find(e => e.id === b.id);
         s.equipment = (s.equipment || []).filter(e => e.id !== b.id);
+        if (goneEquip) logAdmin('Equipment deleted: ' + goneEquip.name);
         break;
       }
       case 'workoutSave': {
@@ -958,6 +997,7 @@ export default async function handler(req, res) {
         if (exercises.length > 12) return res.status(400).json({ error: 'Please keep at most 12 exercises for one day.' });
         if (!s.workout || typeof s.workout !== 'object') s.workout = {};
         s.workout[day] = { title, exercises };
+        logAdmin('Workout plan saved: ' + day);
         break;
       }
       case 'workoutReset': {
@@ -965,6 +1005,7 @@ export default async function handler(req, res) {
         const day = clean(b.day, 10);
         if (!WORKOUT_DAYS.includes(day)) return res.status(400).json({ error: 'Select a valid day.' });
         if (s.workout) delete s.workout[day];
+        logAdmin('Workout plan reset: ' + day);
         break;
       }
       case 'photoAdd': {
@@ -994,8 +1035,10 @@ export default async function handler(req, res) {
       }
       case 'photoDelete': {
         if (needAdmin()) return;
+        const gonePhoto = (s.photos || []).find(x => x.id === b.id);
         s.photos = (s.photos || []).filter(x => x.id !== b.id);
         s.pendingPhotos = (s.pendingPhotos || []).filter(x => x.id !== b.id);
+        if (gonePhoto) logAdmin('Gallery photo removed: ' + gonePhoto.name);
         break;
       }
       case 'photoGet': {
@@ -1017,12 +1060,17 @@ export default async function handler(req, res) {
         const link = clean(b.link, 300);
         if (link && !/^https:\/\/(chat\.whatsapp\.com|wa\.me)\//.test(link)) return res.status(400).json({ error: 'Enter a valid WhatsApp group link.' });
         s.settings.whatsappLink = link;
+        logAdmin('WhatsApp group link updated');
         break;
       }
       case 'notifMarkRead': {
         if (needAdmin()) return;
         if (!Array.isArray(s.notifications)) s.notifications = [];
-        if (b.id) { const n = s.notifications.find(x => x.id === b.id); if (n) n.read = true; }
+        if (Array.isArray(b.ids)) { // seen on opening the Notifications section
+          const ids = new Set(b.ids.slice(0, 50).map(x => clean(x, 60)));
+          for (const n of s.notifications) if (ids.has(n.id)) n.read = true;
+        }
+        else if (b.id) { const n = s.notifications.find(x => x.id === b.id); if (n) n.read = true; }
         else for (const n of s.notifications) n.read = true;
         await save(s);
         return res.status(200).json({ ok: true, notifUnread: unreadCount(s), notifications: s.notifications.slice(0, 50) });
@@ -1062,6 +1110,7 @@ export default async function handler(req, res) {
       case 'resetData': {
         if (needAdmin()) return;
         const fresh = empty(); fresh.settings = s.settings; fresh.adminCreds = s.adminCreds || []; fresh.pushSubs = s.pushSubs || [];
+        fresh.adminLog = [{ id: uid(), text: 'All data deleted', by: adminName(), at: new Date().toISOString() }, ...(s.adminLog || [])].slice(0, 50);
         await save(fresh);
         return res.status(200).json({ ok: true, state: publicState(fresh) });
       }
