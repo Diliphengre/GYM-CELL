@@ -1027,3 +1027,35 @@ if(location.hash){
  const target=location.hash.slice(1);
  if(document.getElementById(target)&&document.querySelector('section#'+CSS.escape(target)))showSection(target);
 }
+
+// Feedback QR: Share (poster image via share sheet, link fallback) and
+// Download (the full HD A4 print poster itself).
+async function shareQr(){
+ buzzTick();
+ const url='https://gym-cell-gmc-barmer.vercel.app';
+ const text='GYM CELL — Government Medical College, Barmer. Scan the QR or open the app: '+url;
+ try{
+  const r=await fetch('poster.jpg');
+  if(r.ok){
+   const blob=await r.blob();
+   const file=new File([blob],'gym-cell-poster.jpg',{type:'image/jpeg'});
+   if(navigator.canShare&&navigator.canShare({files:[file]})){
+    await navigator.share({title:'GYM CELL',text,files:[file]});return;
+   }
+  }
+ }catch(e){if(e&&e.name==='AbortError')return}
+ try{
+  if(navigator.share){await navigator.share({title:'GYM CELL',text,url});return}
+ }catch(e){if(e&&e.name==='AbortError')return}
+ try{
+  await navigator.clipboard.writeText(url);
+  show('✅ App link copied. Paste it anywhere to share.');
+ }catch(e){show('Copy this link to share: '+url)}
+}
+function downloadPoster(){
+ buzzTick();
+ const a=document.createElement('a');
+ a.href='poster.jpg';a.download='gym-cell-poster.jpg';
+ document.body.appendChild(a);a.click();a.remove();
+ show('✅ Poster downloading — full HD, A4 print ready.');
+}

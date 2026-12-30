@@ -2,7 +2,7 @@
 // PC Chrome/Edge and Android Chrome.
 // Network-first for everything so live updates are always fresh;
 // the cache is only an offline fallback. /api/ is NEVER cached.
-const CACHE = 'gym-cell-v3';
+const CACHE = 'gym-cell-v4';
 const CORE = ['/', '/index.html', '/style.css', '/app.js', '/manifest.json',
   '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png',
   '/college-logo.jpg', '/hero.jpg', '/logo.jpg', '/principal.jpg', '/dilip.jpg'];

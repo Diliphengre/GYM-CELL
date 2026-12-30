@@ -67,6 +67,10 @@
   {
    "destination": "/api/icon-1024",
    "source": "/icon-1024.png"
+  },
+  {
+   "destination": "/api/poster",
+   "source": "/poster.jpg"
   }
  ]
 }
