@@ -235,7 +235,8 @@ let trainerAnim = null; // {canvas, type, playing, raf, t0}
 function trainerDrawFigure(ctx, type, phase) {
   const P = TR_POSES[type] || TR_POSES.squat;
   const W = 320, H = 190;
-  const e = phase < 0.5 ? 2 * phase * phase : 1 - Math.pow(-2 * phase + 2, 2) / 2;
+  const raw = Math.min(1, Math.max(0, (phase - 0.08) / 0.84));
+  const e = raw * raw * raw * (raw * (raw * 6 - 15) + 10); // smootherstep, dono sire par halka rukna
   const J = {};
   for (const k of ['head', 'sho', 'elb', 'hand', 'hip', 'knee', 'foot'])
     J[k] = [P.a[k][0] + (P.b[k][0] - P.a[k][0]) * e, P.a[k][1] + (P.b[k][1] - P.a[k][1]) * e];
@@ -248,8 +249,9 @@ function trainerDrawFigure(ctx, type, phase) {
   ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
   ctx.strokeStyle = 'rgba(255,217,122,0.35)'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(14, 168); ctx.lineTo(306, 168); ctx.stroke();
-  ctx.fillStyle = 'rgba(0,0,0,0.45)';
-  ctx.beginPath(); ctx.ellipse(168, 172, 86, 7, 0, 0, Math.PI * 2); ctx.fill();
+  const liftH = Math.max(0, 168 - J.foot[1]);
+  ctx.fillStyle = 'rgba(0,0,0,' + Math.max(0.18, 0.5 - liftH * 0.004) + ')';
+  ctx.beginPath(); ctx.ellipse(J.hip[0] + 8, 172, Math.max(46, 88 - liftH * 0.35), 7, 0, 0, Math.PI * 2); ctx.fill();
   if (P.bench === 1) { // letne wali bench
     ctx.fillStyle = '#3d2430'; ctx.fillRect(58, 106, 128, 10);
     ctx.fillRect(70, 116, 8, 50); ctx.fillRect(164, 116, 8, 50);
@@ -272,23 +274,50 @@ function trainerDrawFigure(ctx, type, phase) {
     ctx.fillStyle = '#57404c'; ctx.fillRect(96, 0, 128, 8);
   }
   const limb = (pts, width, style) => {
-    ctx.strokeStyle = style; ctx.lineWidth = width;
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
-    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-    ctx.stroke();
+    for (let i = 0; i < pts.length - 1; i++) {
+      const w1 = width * (1 - i * 0.22), w2 = width * (1 - (i + 1) * 0.22);
+      const steps = 7;
+      for (let k = 0; k < steps; k++) {
+        const t0 = k / steps, t1 = (k + 1) / steps;
+        ctx.strokeStyle = style;
+        ctx.lineWidth = w1 + (w2 - w1) * t0;
+        ctx.beginPath();
+        ctx.moveTo(pts[i][0] + (pts[i+1][0] - pts[i][0]) * t0, pts[i][1] + (pts[i+1][1] - pts[i][1]) * t0);
+        ctx.lineTo(pts[i][0] + (pts[i+1][0] - pts[i][0]) * t1, pts[i][1] + (pts[i+1][1] - pts[i][1]) * t1);
+        ctx.stroke();
+      }
+      // Upar ki roshni wali patli line — muscle par chamak
+      ctx.strokeStyle = 'rgba(255,255,255,0.20)';
+      ctx.lineWidth = Math.max(2, w1 * 0.28);
+      ctx.beginPath();
+      ctx.moveTo(pts[i][0] - w1 * 0.16, pts[i][1] - w1 * 0.16);
+      ctx.lineTo(pts[i+1][0] - w2 * 0.16, pts[i+1][1] - w2 * 0.16);
+      ctx.stroke();
+    }
+    // Jod (joint) gol
+    ctx.fillStyle = style;
+    for (const pt of pts) { ctx.beginPath(); ctx.arc(pt[0], pt[1], width * 0.34, 0, Math.PI * 2); ctx.fill(); }
   };
   const off = p => [p[0] + 8, p[1] - 2]; // peeche wala haath-pair (depth)
   // Peeche ke ang halke, aage ke saaf — isse 3D jaisi gehrai dikhti hai.
   limb([off(J.hip), off(J.knee), off(J.foot)], 11, 'rgba(201,138,44,0.45)');
   limb([off(J.sho), off(J.elb), off(J.hand)], 10, 'rgba(201,138,44,0.45)');
-  limb([J.hip, J.knee, J.foot], 13, '#e8a83e');
+  limb([J.knee, J.foot], 11.5, '#e8b08a');
+  limb([J.hip, J.knee], 15, '#23232e'); // shorts wali jaangh
   const torso = ctx.createLinearGradient(J.sho[0], J.sho[1], J.hip[0], J.hip[1]);
   torso.addColorStop(0, '#e11d2e'); torso.addColorStop(1, '#7a1020');
   limb([J.sho, J.hip], 19, torso);
-  limb([J.sho, J.elb, J.hand], 12, '#f0b84a');
-  // Sir
-  ctx.fillStyle = '#e8b08a';
+  limb([J.sho, J.elb, J.hand], 12, '#e8b08a');
+  // Juta
+  ctx.fillStyle = '#e11d2e';
+  ctx.beginPath(); ctx.ellipse(J.foot[0] + 5, J.foot[1] + 3, 11, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.fillRect(J.foot[0] - 6, J.foot[1] + 6, 22, 2.5);
+  // Gardan + sir
+  limb([[J.sho[0], J.sho[1] - 2], [J.head[0], J.head[1] + 8]], 9, '#e8b08a');
+  const headG = ctx.createRadialGradient(J.head[0] - 4, J.head[1] - 5, 3, J.head[0], J.head[1], 14);
+  headG.addColorStop(0, '#f4c9a4'); headG.addColorStop(1, '#d99a6c');
+  ctx.fillStyle = headG;
   ctx.beginPath(); ctx.arc(J.head[0], J.head[1], 13, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#2b1a12';
   ctx.beginPath(); ctx.arc(J.head[0], J.head[1] - 3, 13, Math.PI * 1.02, Math.PI * 2.02); ctx.fill();
@@ -319,7 +348,7 @@ function trainerStartAnim(canvas, type) {
   trainerAnim = { canvas, type, playing: !reduced, t0: performance.now() };
   const frame = now => {
     if (!trainerAnim || trainerAnim.canvas !== canvas || !document.body.contains(canvas)) return;
-    const period = type === 'walk' ? 1100 : type === 'plank' ? 2600 : 1900;
+    const period = type === 'walk' ? 1200 : type === 'plank' ? 3000 : 2400;
     const phase = trainerAnim.playing ? ((now - trainerAnim.t0) % period) / period : 0.25;
     const tri = phase < 0.5 ? phase * 2 : 2 - phase * 2;
     trainerDrawFigure(ctx, type, tri);
@@ -371,7 +400,7 @@ function renderTrainer() {
   <p class="muted">Your personal training corner. Follow today's plan, write your sets, rest with the timer, and watch your own progress. Only you can see your record.</p>
   <div class="card tr-plan">
     <div class="tr-head">
-      <span class="tr-face-wrap"><video class="tr-face" src="trainer-face.mp4" poster="trainer-face.jpg" autoplay muted loop playsinline preload="metadata" aria-label="Live trainer"></video><span class="tr-lift" aria-hidden="true"><svg viewBox="0 0 120 34"><rect x="14" y="15" width="92" height="4" rx="2" fill="#d9d9d9"/><rect x="2" y="4" width="10" height="26" rx="3" fill="#2e2e38"/><rect x="108" y="4" width="10" height="26" rx="3" fill="#2e2e38"/><rect x="2" y="4" width="10" height="5" rx="2" fill="#e11d2e"/><rect x="108" y="4" width="10" height="5" rx="2" fill="#e11d2e"/><rect x="14" y="8" width="6" height="18" rx="2" fill="#e0a52e"/><rect x="100" y="8" width="6" height="18" rx="2" fill="#e0a52e"/></svg></span><span class="tr-live-dot"></span></span>
+      <span class="tr-body-wrap"><img class="tr-body" src="trainer-body.png" alt="Live trainer"><span class="tr-bar" aria-hidden="true"><svg viewBox="0 0 140 40"><rect x="16" y="18" width="108" height="5" rx="2.5" fill="#d9d9d9"/><rect x="2" y="4" width="12" height="32" rx="4" fill="#e11d2e"/><rect x="126" y="4" width="12" height="32" rx="4" fill="#e11d2e"/><rect x="2" y="4" width="12" height="6" rx="3" fill="#ffd97a"/><rect x="126" y="4" width="12" height="6" rx="3" fill="#ffd97a"/><rect x="16" y="9" width="7" height="22" rx="2" fill="#e0a52e"/><rect x="117" y="9" width="7" height="22" rx="2" fill="#e0a52e"/></svg></span><span class="tr-live-dot"></span></span>
       <span class="tr-head-text">
         <span class="wo-day">${esc(dayName)} • Today's tasks</span>
         <span class="wo-title">${esc(day.title)}</span>
