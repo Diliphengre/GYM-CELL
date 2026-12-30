@@ -426,6 +426,12 @@ function adminStatePayload(s) {
     notifUnread: unreadCount(s),
     push: { vapidPublicKey: process.env.VAPID_PUBLIC_KEY || '', devices: (s.pushSubs || []).length },
     studentStats: studentStats(s),
+    dangerCounts: { attendance: (s.visits||[]).length, members: (s.members||[]).length,
+      joinRequests: (s.joinRequests||[]).length, notices: (s.notices||[]).length,
+      gallery: (s.photos||[]).length, chat: (s.chats||[]).length,
+      complaints: (s.complaints||[]).length, feedback: (s.feedbacks||[]).length,
+      maintenance: (s.maintenance||[]).length, equipment: (s.equipment||[]).length,
+      notifications: (s.notifications||[]).length },
     emailSetup: { configured: !!emailProvider(), provider: emailProvider(), to: PIN_CODE_TO }
   };
 }
@@ -683,7 +689,7 @@ export default async function handler(req, res) {
       'noticeEdit','noticePin','noticeDelete','maintenanceAdd','maintenanceEdit','maintenanceDelete',
       'equipmentAdd','equipmentEdit','equipmentDelete','workoutSave','workoutReset','photoDelete',
       'setWhatsapp','notifMarkRead','pushSubscribe','pushUnsubscribe','pushTest','adminEmailTest',
-      'adminPinChangeRequest','adminPinChangeConfirm','resetData','photoGet','complaintDelete','feedbackDelete']);
+      'adminPinChangeRequest','adminPinChangeConfirm','dangerDelete','photoGet','complaintDelete','feedbackDelete']);
     if (ADMIN_ACTIONS.has(b.action) && b.pin && !adminTokenOk(s, b.adminToken)) {
       const left = adminLockLeft();
       if (left) return res.status(429).json({ error: 'Too many wrong PIN tries. Please wait ' + left + ' seconds and try again.' });
@@ -1566,19 +1572,39 @@ export default async function handler(req, res) {
         await save(s);
         return res.status(200).json({ ok: true });
       }
-      case 'resetData': {
+      case 'dangerDelete': {
         if (needAdmin()) return;
-        // Danger Zone needs the Admin PIN entered again (Dilip,
-        // 2026-12-30) — a Face ID admin session alone is not enough.
+        // Danger Zone: ONE category at a time only (Dilip, 2026-12-30:
+        // "jo delete krna h ek ek ka option aaye sab ek sath delete na ho").
+        // There is no delete-everything action any more. The Admin PIN
+        // must be entered again; a Face ID session alone is not enough.
         if (!adminPinOk(s, b.confirmPin))
           return res.status(403).json({ error: 'Incorrect Admin PIN. Danger Zone action cancelled — nothing was deleted.' });
-        for (const m of (s.members || []))
-          if (m.profilePic && m.profilePic.path) { try { await del(m.profilePic.path); } catch {} }
-        for (const n of (s.notices || [])) await deleteNoticePdf(n);
-        const fresh = empty(); fresh.adminPinHash = s.adminPinHash || ''; fresh.adminPinSalt = s.adminPinSalt || ''; fresh.settings = s.settings; fresh.adminCreds = s.adminCreds || []; fresh.pushSubs = s.pushSubs || [];
-        fresh.adminLog = [{ id: uid(), text: 'All data deleted', by: adminName(), at: new Date().toISOString() }, ...(s.adminLog || [])].slice(0, 50);
-        await save(fresh);
-        return res.status(200).json({ ok: true, state: publicState(fresh) });
+        const cat = String(b.category || '');
+        let label = '';
+        if (cat === 'attendance') { s.visits = []; label = 'Attendance records deleted'; }
+        else if (cat === 'members') {
+          for (const m of (s.members || []))
+            if (m.profilePic && m.profilePic.path) { try { await del(m.profilePic.path); } catch {} }
+          s.members = []; s.sessions = []; s.profileRequests = [];
+          label = 'All members deleted';
+        }
+        else if (cat === 'joinRequests') { s.joinRequests = []; label = 'Join requests deleted'; }
+        else if (cat === 'notices') {
+          for (const n of (s.notices || [])) await deleteNoticePdf(n);
+          s.notices = []; label = 'All notices deleted';
+        }
+        else if (cat === 'gallery') { s.photos = []; s.pendingPhotos = []; label = 'Gallery photos deleted'; }
+        else if (cat === 'chat') { s.chats = []; label = 'Chat messages deleted'; }
+        else if (cat === 'complaints') { s.complaints = []; label = 'Complaints & demands deleted'; }
+        else if (cat === 'feedback') { s.feedbacks = []; label = 'Feedback deleted'; }
+        else if (cat === 'maintenance') { s.maintenance = []; label = 'Maintenance entries deleted'; }
+        else if (cat === 'equipment') { s.equipment = []; label = 'Equipment list deleted'; }
+        else if (cat === 'notifications') { s.notifications = []; label = 'Admin notifications deleted'; }
+        else return res.status(400).json({ error: 'Please choose one thing to delete.' });
+        s.adminLog = [{ id: uid(), text: label, by: adminName(), at: new Date().toISOString() }, ...(s.adminLog || [])].slice(0, 50);
+        await save(s);
+        return res.status(200).json({ ok: true, state: publicState(s) });
       }
       default: return res.status(400).json({ error: 'Unknown action.' });
     }

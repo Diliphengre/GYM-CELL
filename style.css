@@ -733,3 +733,10 @@ html,body,button,a,input,select,textarea,label{touch-action:manipulation}
 .pic-menu button:active{background:rgba(255,255,255,.12)}
 .pic-menu button+button{border-top:1px solid rgba(255,255,255,.10)}
 .pic-menu .pic-menu-delete{color:#ffb3ba}
+
+/* Danger Zone: one-by-one delete (Dilip, 2026-12-30) */
+.danger-item{display:flex;align-items:center;gap:10px;padding:11px 4px;border-bottom:1px solid rgba(255,150,160,.18)}
+.danger-item:last-child{border-bottom:0}
+.danger-label{flex:1;min-width:0;font-weight:800;overflow-wrap:anywhere}
+.danger-count{flex:none;min-width:34px;text-align:center;padding:3px 9px;border-radius:999px;background:rgba(225,29,46,.22);border:1px solid rgba(255,150,160,.5);color:#ffb3ba;font-weight:900;font-size:13px}
+.danger-btn{flex:none;background:linear-gradient(150deg,#ff5a66,#c21427 60%,#7a1020)!important;color:#fff!important;border:1px solid rgba(255,255,255,.4)}

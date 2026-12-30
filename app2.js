@@ -519,7 +519,9 @@ function renderAdmin(){
  <label>New Admin PIN (6 digits)</label><input id="pinNew" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">
  <label>Confirm new PIN</label><input id="pinNew2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">
  <button class="btn" onclick="confirmPinChange()">Change Admin PIN</button>
- <h3>Danger zone</h3><button class="btn" onclick="resetData()">Delete all members, attendance, requests, notices, maintenance, complaints & equipment</button>
+ <h3>Danger zone</h3>
+ <p class="muted">Delete one thing at a time. Everything else stays safe. Each delete asks for confirmation and your Admin PIN again.</p>
+ ${dangerZoneHtml()}
  <h3>Chat blocked members (${adminData.members.filter(m=>m.chatBlocked||m.chatWarnings).length})</h3>
  ${adminData.members.filter(m=>m.chatBlocked||m.chatWarnings).length?adminData.members.filter(m=>m.chatBlocked||m.chatWarnings).map(m=>`<div class="card"><b>${esc(m.name)}</b>
  <span class="tag ${m.chatBlocked?'red':'amber'}">${m.chatBlocked?'Chat blocked':'Warning '+esc(m.chatWarnings||0)}</span><br>
@@ -599,12 +601,30 @@ async function fileToNoticeImage(file,maxDim=1080,targetChars=520000){
 }
 const pdfSizeText=sz=>sz>=1048576?(sz/1048576).toFixed(1)+' MB':Math.max(1,Math.round(sz/1024))+' KB';
 const pdfCardHtml=n=>`<a class="pdf-card" href="/api/state?pdf=${encodeURIComponent(n.id)}" target="_blank" rel="noopener"><span class="pdf-ic">📄</span><span class="pdf-meta"><b>${esc(n.pdf.name||'Notice PDF')}</b><small>PDF • ${pdfSizeText(n.pdf.size||0)} • Tap to open / download</small></span><span class="pdf-dl">⬇️</span></a>`;
-const resetData=()=>{
- if(!confirm('⚠️ DANGER: Delete ALL app data?\n\nThis will permanently delete all members, attendance, join requests, notices, maintenance, complaints and equipment.\n\nThis cannot be undone.'))return;
- const v=prompt('Enter the Admin PIN again to confirm this Danger Zone action:');
+const DANGER_ITEMS=[
+ ['attendance','🗓️ Attendance records','All In/Out attendance history and streaks will be deleted. Members, notices and everything else will stay.'],
+ ['members','👥 Members','All members, their profile photos and logins will be deleted. Attendance history, notices and everything else will stay.'],
+ ['joinRequests','📨 Join requests','All pending and old join requests will be deleted. Members will stay.'],
+ ['notices','📢 Notices','All notices with their images and PDFs will be deleted. Everything else will stay.'],
+ ['gallery','📸 Gallery photos','All live gallery photos will be deleted. Everything else will stay.'],
+ ['chat','💬 Chat messages','All 1-to-1 chat messages will be deleted. Members will stay.'],
+ ['complaints','🛠️ Complaints & demands','All student complaints and demands will be deleted. Maintenance entries will stay.'],
+ ['feedback','⭐ Feedback','All feedback messages will be deleted. Everything else will stay.'],
+ ['maintenance','🔧 Maintenance entries','All maintenance entries will be deleted. Complaints and equipment will stay.'],
+ ['equipment','🏋️ Equipment list','The full equipment list will be deleted. Everything else will stay.'],
+ ['notifications','🔔 Admin notifications','All admin notifications will be deleted. Everything else will stay.']
+];
+function dangerZoneHtml(){
+ const counts=(adminData&&adminData.dangerCounts)||{};
+ return DANGER_ITEMS.map(([key,label])=>`<div class="danger-item"><span class="danger-label">${label}</span><span class="danger-count">${counts[key]??0}</span><button class="btn small danger-btn" onclick="dangerDelete('${key}')">Delete</button></div>`).join('');
+}
+const dangerDelete=(key)=>{
+ const item=DANGER_ITEMS.find(x=>x[0]===key);if(!item)return;
+ if(!confirm('⚠️ DANGER: Delete '+item[1].replace(/^\S+\s/,'')+'?\n\n'+item[2]+'\n\nThis cannot be undone.'))return;
+ const v=prompt('Enter the Admin PIN again to confirm deleting only this:');
  if(v===null)return;
  if(!v.trim())return show('Admin PIN is required for the Danger Zone.',false);
- adminAct({action:'resetData',confirmPin:v.trim()},'All data deleted.');
+ adminAct({action:'dangerDelete',category:key,confirmPin:v.trim()},'✅ Deleted: '+item[1].replace(/^\S+\s/,'')+'. Everything else is safe.');
 };
 const saveWa=()=>adminAct({action:'setWhatsapp',link:$('waLink').value},'✅ WhatsApp link saved.');
 function saveMaintenance(){
