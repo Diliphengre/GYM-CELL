@@ -9,6 +9,11 @@ let likedPhotos=[];try{likedPhotos=JSON.parse(localStorage.getItem('gymcell-phot
 try{myStreakId=localStorage.getItem('gymcell-my-streak')||null}catch(e){}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Mobile boxes: +91 is fixed inside the box, student types only the
+// 10-digit number (Dilip, 2026-12-30). Paste of +91/0 number is cleaned.
+const phoneDigits=v=>{let d=String(v||'').replace(/\D/g,'');if(d.length>10&&d.startsWith('91'))d=d.slice(2);if(d.length===11&&d.startsWith('0'))d=d.slice(1);return d.slice(0,10)};
+const phoneError=(v,optional=false)=>{const d=phoneDigits(v);if(!d)return optional?'':'Enter your 10-digit mobile number.';if(d.length!==10)return 'Enter your 10-digit mobile number after +91.';if(!/^[6-9]/.test(d))return 'Mobile number must start with 6, 7, 8 or 9. Please check your number.';return ''};
+document.addEventListener('input',e=>{const el=e.target;if(el&&el.classList&&el.classList.contains('phone-input')){const d=phoneDigits(el.value);if(el.value!==d)el.value=d}});
 // Haptic feedback: short and sweet; silent where unsupported (iPhone
 // browsers do not allow website vibration) and with reduced motion.
 function buzz(pattern){
@@ -216,8 +221,8 @@ const me=()=>S&&S.me;
 function goJoinLogin(){showSection('profile');$('profile').scrollIntoView({behavior:'smooth',block:'start'});
  setTimeout(()=>{const el=me()?$('loggedInBox'):$('lPhone');if(el)el.scrollIntoView({behavior:'smooth',block:'center'})},350)}
 async function doLogin(){
- const phone=$('lPhone').value.trim(),memberPin=$('lPin').value.trim();
- if(phone.replace(/\D/g,'').length<10)return show('Enter your 10-digit mobile number.',false);
+ const phone=phoneDigits($('lPhone').value),memberPin=$('lPin').value.trim();
+ if(phone.length!==10)return show('Enter your 10-digit mobile number after +91.',false);
  if(!/^\d{4}$/.test(memberPin))return show('Enter your 4-digit PIN.',false);
  try{const d=await api({action:'login',phone,memberPin});
   authToken=d.token;try{localStorage.setItem('gymcell-token',authToken)}catch(e){}
@@ -249,7 +254,7 @@ function applyLocks(){
 let profileFormDirty=false;
 const avatarHtml=(m,cls)=>m&&m.hasPic?`<span class="${cls} has-pic"><img data-pic-id="${esc(m.id)}" data-pic-v="${esc(m.picUpdatedAt||'')}" alt=""></span>`:`<span class="${cls}">${esc(initialOf(m?m.name:'?'))}</span>`;
 const initialOf=name=>(String(name||'?').trim().charAt(0)||'?').toUpperCase();
-const PROFILE_FIELDS=[['name','Name'],['phone','Mobile'],['email','Email'],['batch','Batch'],['shift','Shift'],['designation','Designation']];
+const PROFILE_FIELDS=[['name','Name'],['phone','Mobile'],['batch','Batch'],['shift','Shift'],['designation','Designation']];
 const profileFieldVal=(o,k)=>{const v=o?o[k]:'';return v?String(v):(k==='batch'?'No batch':'—')};
 function diffRowsHtml(oldD,newD){
  return PROFILE_FIELDS.map(([k,label])=>{
@@ -265,7 +270,7 @@ function openProfile(){
 }
 function renderProfile(){
  const box=$('profileBox');if(!box)return;
- if(!me()){box.innerHTML='<div class="card profile-hero"><div class="profile-avatar">👤</div><div class="profile-name">Welcome to GYM CELL</div><p class="muted" style="margin:6px 0 0">Already a member? Login below. New here? Send a join request below — after approval your profile, streak and attendance will show here.</p></div>';return}
+ if(!me()){box.innerHTML='<div class="card profile-hero"><div class="profile-avatar"><img src="logo.jpg" alt="GYM CELL logo"></div><div class="profile-name">Welcome to GYM CELL</div><p class="muted" style="margin:6px 0 0">Already a member? Login below. New here? Send a join request below — after approval your profile, streak and attendance will show here.</p></div>';return}
  const m=S.me,st=(S.studentStats||{})[m.id]||{};
  const req=m.profileRequest||null;
  const pending=req&&req.status==='pending'?req:null;
@@ -295,7 +300,6 @@ function renderProfile(){
   ${batchTag(m.batch)}<span class="tag">${esc(m.shift)} shift</span>${streakTag(m.id)}
   <div class="profile-rows">
    <div class="profile-row"><span class="pr-label">Mobile number</span><span class="pr-value">${esc(m.phone||'—')}</span></div>
-   <div class="profile-row"><span class="pr-label">Email</span><span class="pr-value">${esc(m.email||'Not added — add email in Update profile to get notices on email')}</span></div>
    <div class="profile-row"><span class="pr-label">Batch</span><span class="pr-value">${esc(m.batch||'No batch')}</span></div>
    <div class="profile-row"><span class="pr-label">Shift</span><span class="pr-value">${esc(m.shift)}</span></div>
    <div class="profile-row"><span class="pr-label">Designation</span><span class="pr-value">${esc(m.designation||'—')}</span></div>
@@ -311,9 +315,7 @@ function renderProfile(){
   <h3 style="margin-top:0">✏️ Update profile</h3>
   <p class="muted">Change any detail below and send the request. It goes to the Admin Panel with your old and new details — your profile changes only after the admin approves it. If your mobile number changes, you will be logged out and must login with the new number.</p>
   <label>Full name</label><input id="pName" autocomplete="name" value="${esc(form.name||'')}" oninput="profileFormDirty=true">
-  <label>Mobile number</label><input id="pPhone" inputmode="tel" autocomplete="tel" value="${esc(form.phone||'')}" oninput="profileFormDirty=true">
-  <label>Email (optional)</label><input id="pEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" value="${esc(form.email||'')}" oninput="profileFormDirty=true">
-  <p class="muted">Give your email to get gym notices on email.</p>
+  <label>Mobile number</label><div class="phone-wrap"><span class="phone-prefix">+91</span><input id="pPhone" class="phone-input" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit mobile number" value="${esc(phoneDigits(form.phone||''))}" oninput="profileFormDirty=true"></div>
   <label>Batch</label><input id="pBatch" inputmode="numeric" placeholder="e.g. 2024" value="${esc(form.batch||'')}" oninput="profileFormDirty=true">
   <label>Shift</label><select id="pShift" onchange="profileFormDirty=true"><option ${form.shift==='Morning'?'selected':''}>Morning</option><option ${form.shift==='Evening'?'selected':''}>Evening</option></select>
   <label>Designation</label><input id="pDesig" value="${esc(form.designation||'')}" oninput="profileFormDirty=true">
@@ -324,8 +326,9 @@ function renderProfile(){
  if(window.loadProfilePics)loadProfilePics();
 }
 async function sendProfileUpdate(){
- const body={action:'profileUpdateRequest',name:$('pName').value.trim(),phone:$('pPhone').value.trim(),
-  batch:$('pBatch').value.trim(),shift:$('pShift').value,designation:$('pDesig').value.trim(),email:$('pEmail').value.trim()};
+ const pe=phoneError($('pPhone').value);if(pe)return show(pe,false);
+ const body={action:'profileUpdateRequest',name:$('pName').value.trim(),phone:phoneDigits($('pPhone').value),
+  batch:$('pBatch').value.trim(),shift:$('pShift').value,designation:$('pDesig').value.trim()};
  try{const d=await api(body);if(d.state)S=d.state;profileFormDirty=false;render();renderProfile();
   show('✅ Update request sent to the Admin Panel. Your details will change after approval.');
  }catch(e){show(e.message,false)}
@@ -639,8 +642,9 @@ function syncAutoExit(){
  }else startAutoExitWatch();
 }
 async function sendJoin(){
+ const pe=phoneError($('jPhone').value);if(pe)return show(pe,false);
  if(!/^\d{4}$/.test($('jPin').value.trim()))return show('Create a 4-digit PIN (numbers only). You will use it with your mobile number to login.',false);
- try{const d=await api({action:'join',name:$('jName').value,batch:$('jBatch').value,shift:$('jShift').value,designation:$('jDesig').value,phone:$('jPhone').value,email:$('jEmail').value.trim(),memberPin:$('jPin').value.trim()});
+ try{const d=await api({action:'join',name:$('jName').value,batch:$('jBatch').value,shift:$('jShift').value,designation:$('jDesig').value,phone:phoneDigits($('jPhone').value),memberPin:$('jPin').value.trim()});
   S=d.state;render();$('jPin').value='';show('✅ Join request sent. The IC Gym Cell or the Principal will approve it. After approval, login with your mobile number and PIN.');
  }catch(e){show(e.message,false)}
 }
@@ -1038,7 +1042,7 @@ function renderAdmin(){
  <p class="muted" style="margin:2px 0 0">Who approved or changed what, with the time.</p></div></div>
  ${(adminData.adminLog||[]).slice(0,15).map(l=>`<div class="admin-log-item"><span style="flex:1"><b>${esc(l.text)}</b><br><span class="muted">By ${esc(l.by||'Admin')} • ${fmt(l.at)}</span></span></div>`).join('')}</div>`:''}
  <h3>Pending join requests (${reqs.length})</h3>
- ${reqs.length?reqs.map(r=>`<div class="card"><b>${esc(r.name)}</b><br>${batchTag(r.batch)}<span class="tag">${esc(r.shift)}</span><span class="tag">${esc(r.designation)}</span><br><span class="muted">${esc(r.phone)}${r.email?' • ✉️ '+esc(r.email):''} • ${fmt(r.createdAt)}</span>
+ ${reqs.length?reqs.map(r=>`<div class="card"><b>${esc(r.name)}</b><br>${batchTag(r.batch)}<span class="tag">${esc(r.shift)}</span><span class="tag">${esc(r.designation)}</span><br><span class="muted">+91 ${esc(phoneDigits(r.phone))} • ${fmt(r.createdAt)}</span>
  <div class="row" style="margin-top:10px"><button class="btn small green" onclick="decide('${r.id}','approve')">Approve</button><button class="btn small" onclick="decide('${r.id}','reject')">Reject</button></div></div>`).join(''):'<p class="muted">No pending requests.</p>'}
  <h3>Profile update requests (${(adminData.profileRequests||[]).length})</h3>
  ${(adminData.profileRequests||[]).length?(adminData.profileRequests||[]).map(r=>`<div class="card"><b>👤 ${esc(r.old&&r.old.name||'Member')}</b><br>
@@ -1048,7 +1052,7 @@ function renderAdmin(){
  <h3>Complaint &amp; Demand (${(adminData.complaints||[]).filter(c=>c.status==='pending').length})</h3>
  ${(adminData.complaints||[]).length?(adminData.complaints||[]).map(c=>`<div class="card"><b>${esc(c.machine)}</b>
  <span class="tag ${c.type==='demand'?'':'red'}">${c.type==='demand'?'Demand':'Complaint'}</span><span class="tag ${c.status==='approved'?'green':c.status==='rejected'?'red':'amber'}">${esc(c.status||'pending')}</span><br>
- <span class="muted">${esc(c.name)}${c.batch?' • Batch '+esc(c.batch):''}${c.shift?' • '+esc(c.shift)+' shift':''} • ${fmt(c.createdAt)}${c.phone?' • 📞 '+esc(c.phone):''}</span>
+ <span class="muted">${esc(c.name)}${c.batch?' • Batch '+esc(c.batch):''}${c.shift?' • '+esc(c.shift)+' shift':''} • ${fmt(c.createdAt)}${c.phone?' • 📞 +91 '+esc(phoneDigits(c.phone)):''}</span>
  <p>${esc(c.detail)}</p>
  ${c.image?`<img class="notice-thumb" src="${esc(c.image)}" alt="${esc(c.machine)}" loading="lazy" onclick="openNoticeImage(this.src)">`:''}
  ${c.decidedBy?`<div class="by-line">${c.status==='approved'?'✅ Approved':'❌ Rejected'} by ${esc(c.decidedBy)} • ${fmt(c.decidedAt)}</div>`:''}
@@ -1061,8 +1065,7 @@ function renderAdmin(){
  <h3>Add member directly</h3>
  <label>Name</label><input id="aName"><label>Batch</label><input id="aBatch" inputmode="numeric" placeholder="e.g. 2024">
  <label>Shift</label><select id="aShift"><option>Morning</option><option>Evening</option></select>
- <label>Designation</label><input id="aDesig"><label>Mobile</label><input id="aPhone" inputmode="tel">
- <label>Email (optional)</label><input id="aEmail" type="email" inputmode="email" placeholder="you@example.com">
+ <label>Designation</label><input id="aDesig"><label>Mobile</label><div class="phone-wrap"><span class="phone-prefix">+91</span><input id="aPhone" class="phone-input" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit mobile number"></div>
  <label>Member PIN (optional, 4 digits)</label><input id="aMemberPin" inputmode="numeric" type="password" maxlength="4" placeholder="Leave blank — member can set it first time">
  <button class="btn" onclick="addMember()">Add Member</button>
  <h3>Post a notice</h3>
@@ -1149,10 +1152,10 @@ function renderAdmin(){
  <div style="margin-top:8px"><button class="btn small green" onclick="unblockChat('${m.id}','${esc(m.name)}')">Unblock chat</button></div></div>`).join('')
  :'<p class="muted">No chat warnings or blocks.</p>'}
  <h3>Members (${adminData.members.length})</h3>
- ${adminData.members.map(m=>`<div class="card"><b>${esc(m.name)}</b> <span class="muted">${esc(m.phone)}${m.email?' • ✉️ '+esc(m.email):' • No email'}</span><br>${batchTag(m.batch)}<span class="tag">${esc(m.shift)}</span><span class="tag">${esc(m.designation)}</span><span class="tag ${m.hasPin?'green':'amber'}">${m.hasPin?'PIN set':'No PIN yet'}</span>${m.chatBlocked?'<span class="tag red">Chat blocked</span>':(m.chatWarnings?'<span class="tag amber">Chat warning '+esc(m.chatWarnings)+'</span>':'')}
+ ${adminData.members.map(m=>`<div class="card"><b>${esc(m.name)}</b> <span class="muted">+91 ${esc(phoneDigits(m.phone))}</span><br>${batchTag(m.batch)}<span class="tag">${esc(m.shift)}</span><span class="tag">${esc(m.designation)}</span><span class="tag ${m.hasPin?'green':'amber'}">${m.hasPin?'PIN set':'No PIN yet'}</span>${m.chatBlocked?'<span class="tag red">Chat blocked</span>':(m.chatWarnings?'<span class="tag amber">Chat warning '+esc(m.chatWarnings)+'</span>':'')}
  ${m.approvedBy?`<div class="by-line">✅ Approved by ${esc(m.approvedBy)} • ${fmt(m.approvedAt)}</div>`:''}${m.addedBy?`<div class="by-line">Added by ${esc(m.addedBy)} • ${fmt(m.addedAt)}</div>`:''}${m.pinResetBy?`<div class="by-line">🔑 PIN reset by ${esc(m.pinResetBy)} • ${fmt(m.pinResetAt)}</div>`:''}${m.chatUnblockedBy?`<div class="by-line">Chat unblocked by ${esc(m.chatUnblockedBy)} • ${fmt(m.chatUnblockedAt)}</div>`:''}
  <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="resetMemberPin('${m.id}','${esc(m.name)}')">Reset PIN</button></div>
- <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="editMemberPhone('${m.id}','${esc(m.name)}','${esc(m.phone)}')">Edit mobile</button><button class="btn small grey" onclick="editMemberEmail('${m.id}','${esc(m.name)}','${esc(m.email||'')}')">Edit email</button><button class="btn small" onclick="delMember('${m.id}')">Remove member</button></div></div>`).join('')}
+ <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="editMemberPhone('${m.id}','${esc(m.name)}','${esc(m.phone)}')">Edit mobile</button><button class="btn small" onclick="delMember('${m.id}')">Remove member</button></div></div>`).join('')}
  ${adminBottomHtml()}`;
  organiseAdminPanel();
  fillAdminAttendance();
@@ -1178,23 +1181,20 @@ function saveWorkout(){adminWorkoutDay=$('woDay').value;
  adminAct({action:'workoutSave',day:adminWorkoutDay,title:$('woTitle').value,exercises:$('woExercises').value},'✅ Workout plan saved.')}
 function resetWorkout(){adminWorkoutDay=$('woDay').value;
  if(confirm('Reset this day to the default workout plan?'))adminAct({action:'workoutReset',day:adminWorkoutDay},'Workout reset to default.')}
-async function adminAct(body,msg){if(!adminUnlocked||(!adminPin&&!adminToken)){show('🔒 Admin Panel is locked. Enter your PIN to open it.',false);return}if(!adminName){askAdminWho();show('👋 Please choose who is in the Admin Panel first.',false);return}try{const d=await api({...body,pin:pin(),adminToken,adminName});if(d.state){S=d.state;if(body.image&&(body.action==='noticeAdd'||body.action==='noticeEdit')){const n=S.notices.find(x=>x.id===(body.clientId||body.id));if(n)n.image=body.image}}try{adminData=await api({action:'adminState',pin:pin(),adminToken})}catch(e){render();show(msg+' (Admin list could not refresh — please lock and reopen the Admin Panel.)');return}render();renderAdmin();show(d.noticeMail?msg+' 📧 Notice email sent to '+d.noticeMail.sent+' member(s)'+(d.noticeMail.failed?', '+d.noticeMail.failed+' failed (check email setup)':'')+'.':msg)}catch(e){if(/Wrong admin PIN/i.test(e.message))lockAdmin(false);show(e.message,false)}}
+async function adminAct(body,msg){if(!adminUnlocked||(!adminPin&&!adminToken)){show('🔒 Admin Panel is locked. Enter your PIN to open it.',false);return}if(!adminName){askAdminWho();show('👋 Please choose who is in the Admin Panel first.',false);return}try{const d=await api({...body,pin:pin(),adminToken,adminName});if(d.state){S=d.state;if(body.image&&(body.action==='noticeAdd'||body.action==='noticeEdit')){const n=S.notices.find(x=>x.id===(body.clientId||body.id));if(n)n.image=body.image}}try{adminData=await api({action:'adminState',pin:pin(),adminToken})}catch(e){render();show(msg+' (Admin list could not refresh — please lock and reopen the Admin Panel.)');return}render();renderAdmin();show(msg)}catch(e){if(/Wrong admin PIN/i.test(e.message))lockAdmin(false);show(e.message,false)}}
 const decide=(id,a)=>adminAct({action:a,id},a==='approve'?('✅ Approved by '+adminName+' — member added.'):('❌ Rejected by '+adminName+'.'));
 const decideProfile=(id,decision)=>adminAct({action:'profileUpdateDecide',id,decision},decision==='approve'?('✅ Profile update approved by '+adminName+'.'):('❌ Profile update rejected by '+adminName+'.'));
 const decideComplaint=(id,a)=>adminAct({action:a,id},a==='complaintApprove'?('✅ Approved by '+adminName+'.'):('❌ Rejected by '+adminName+'.'));
-const addMember=()=>adminAct({action:'addMember',name:$('aName').value,batch:$('aBatch').value,shift:$('aShift').value,designation:$('aDesig').value,phone:$('aPhone').value,email:$('aEmail').value.trim(),memberPin:$('aMemberPin').value.trim()},'✅ Member added.');
+const addMember=()=>{const pe=phoneError($('aPhone').value);if(pe)return show(pe,false);adminAct({action:'addMember',name:$('aName').value,batch:$('aBatch').value,shift:$('aShift').value,designation:$('aDesig').value,phone:phoneDigits($('aPhone').value),memberPin:$('aMemberPin').value.trim()},'✅ Member added.')};
 const resetMemberPin=(id,name)=>{const v=prompt('Set a new 4-digit PIN for '+name+'. Tell the student this PIN — they will login with it. They will be logged out everywhere.');
  if(v===null)return;
  if(!/^\d{4}$/.test(v.trim()))return show('PIN must be exactly 4 digits.',false);
  adminAct({action:'memberPinReset',id,newPin:v.trim()},'✅ New PIN set for '+name+'. Please tell the student their new PIN.')}
 const delMember=id=>{if(confirm('Remove this member?'))adminAct({action:'deleteMember',id},'Member removed.')};
 const unblockChat=(id,name)=>{if(confirm('Unblock chat for '+name+'? Their warning count will be cleared.'))adminAct({action:'chatUnblock',id},'✅ Chat unblocked for '+name+'.')};
-const editMemberPhone=(id,name,phone)=>{const v=prompt('Mobile number for '+name,phone);if(v===null)return;
- if(v.replace(/\D/g,'').length<10)return show('Enter a valid mobile number.',false);
- adminAct({action:'editMemberPhone',id,phone:v},'✅ Mobile number updated.')};
-const editMemberEmail=(id,name,email)=>{const v=prompt('Email for '+name+' (notices will go to this email; blank = no email)',email||'');if(v===null)return;
- if(v.trim()&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()))return show('Enter a valid email address, or leave it blank.',false);
- adminAct({action:'editMemberEmail',id,email:v.trim()},'✅ Email updated.')};
+const editMemberPhone=(id,name,phone)=>{const v=prompt('Mobile number for '+name+' — type the 10-digit number after +91',phoneDigits(phone));if(v===null)return;
+ const pe=phoneError(v);if(pe)return show(pe,false);
+ adminAct({action:'editMemberPhone',id,phone:phoneDigits(v)},'✅ Mobile number updated.')};
 function openNoticeImage(src){$('imgOverlayImg').src=src;$('imgOverlay').classList.add('open')}
 function closeNoticeImage(){$('imgOverlay').classList.remove('open');$('imgOverlayImg').removeAttribute('src')}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeNoticeImage()});

@@ -113,7 +113,7 @@
 <label>Machine / equipment / demand item</label><input id="cMachine" list="equipmentOptions" maxlength="120" placeholder="e.g. Treadmill">
 <datalist id="equipmentOptions"></datalist>
 <label>Detail</label><textarea id="cDetail" rows="3" maxlength="1000" placeholder="What is wrong, or what do you need?"></textarea>
-<label>Mobile number (optional)</label><input id="cPhone" inputmode="tel" autocomplete="tel" placeholder="10-digit mobile number">
+<label>Mobile number (optional)</label><div class="phone-wrap"><span class="phone-prefix">+91</span><input id="cPhone" class="phone-input" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit mobile number"></div>
 <label>Photo (optional)</label><input id="cPhoto" type="file" accept="image/*" onchange="complaintPhotoChosen(this)">
 <p class="muted">Choose a photo from gallery or camera. It is compressed automatically before sending.</p>
 <div class="img-preview" id="cPhotoPreview"></div>
@@ -135,9 +135,7 @@
 <label>Batch</label><input id="jBatch" inputmode="numeric" placeholder="e.g. 2024">
 <label>Shift</label><select id="jShift"><option>Morning</option><option>Evening</option></select>
 <label>Designation</label><input id="jDesig" placeholder="e.g. MBBS Student / Faculty / Staff">
-<label>Mobile number</label><input id="jPhone" inputmode="tel" autocomplete="tel" placeholder="+91 …">
-<label>Email (optional)</label><input id="jEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com">
-<p class="muted">Give your email to get gym notices on email.</p>
+<label>Mobile number</label><div class="phone-wrap"><span class="phone-prefix">+91</span><input id="jPhone" class="phone-input" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit mobile number"></div>
 <label>Create a 4-digit PIN</label><input id="jPin" inputmode="numeric" autocomplete="new-password" type="password" maxlength="4" placeholder="4-digit PIN">
 <p class="muted">Remember this PIN. After approval you will login with your mobile number and this PIN.</p>
 <button class="btn" onclick="sendJoin()">Send Join Request</button>
@@ -148,7 +146,7 @@
 <button class="btn grey" onclick="doLogout()">Logout</button>
 </div>
 <div id="loginForm">
-<label>Mobile number</label><input id="lPhone" inputmode="tel" autocomplete="tel" placeholder="+91 …">
+<label>Mobile number</label><div class="phone-wrap"><span class="phone-prefix">+91</span><input id="lPhone" class="phone-input" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit mobile number"></div>
 <label>4-digit PIN</label><input id="lPin" inputmode="numeric" autocomplete="current-password" type="password" maxlength="4" placeholder="4-digit PIN">
 <button class="btn" onclick="doLogin()">Login</button>
 <a class="forgot-pin-btn" href="https://wa.me/918094751121?text=Hello%20Sir%2C%20I%20am%20a%20GYM%20CELL%20member.%20I%20forgot%20my%20login%20PIN.%20Please%20reset%20my%20PIN.%20My%20name%20is%20___%20and%20my%20mobile%20number%20is%20___." target="_blank" rel="noopener" onclick="buzzTick()">🔑 Forgot PIN? Contact Dilip Hengre</a>
@@ -179,6 +177,17 @@
 <button class="pin-key" onclick="pinKey('4')">4</button><button class="pin-key" onclick="pinKey('5')">5</button><button class="pin-key" onclick="pinKey('6')">6</button>
 <button class="pin-key" onclick="pinKey('7')">7</button><button class="pin-key" onclick="pinKey('8')">8</button><button class="pin-key" onclick="pinKey('9')">9</button>
 <button class="pin-key fn" onclick="pinBack()" aria-label="Delete last digit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.2 5.5h9.3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9.2L3.5 12z"/><path d="m12 9.6 4.8 4.8M16.8 9.6 12 14.4"/></svg></button><button class="pin-key" onclick="pinKey('0')">0</button><span class="pin-key" style="visibility:hidden" aria-hidden="true"></span>
+</div>
+<button class="forgot-admin-pin" onclick="toggleForgotPin()">Forgot PIN?</button>
+<div id="forgotPinBox" class="forgot-pin-box" style="display:none">
+<h3 style="margin:0 0 6px">🔑 Reset Admin PIN</h3>
+<p class="muted" style="margin:0">A 6-digit code will be sent to <b>heydiliphengre@gmail.com</b>. Enter the code and set a new 6-digit PIN. The old PIN will stop working. Face ID will keep working.</p>
+<button class="btn small green" id="forgotSendBtn" onclick="requestForgotPinCode()">📧 Send code to my email</button>
+<label>Email code (6 digits)</label><input id="forgotCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6-digit code">
+<label>New Admin PIN (6 digits)</label><input id="forgotNewPin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" placeholder="New 6-digit PIN">
+<label>Confirm new PIN</label><input id="forgotNewPin2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" placeholder="Type the new PIN again">
+<button class="btn" onclick="confirmForgotPin()">Set new Admin PIN</button>
+<button class="btn grey" onclick="toggleForgotPin()">Cancel</button>
 </div>
 </div>
 <div id="adminPanelWrap" style="display:none">

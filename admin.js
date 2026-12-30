@@ -150,6 +150,42 @@ async function confirmPinChange(){
  }catch(e){show(e.message,false)}
 }
 
+// Forgot Admin PIN (Dilip, 2026-12-30): code sir ke mail par, phir naya PIN.
+function toggleForgotPin(){
+ buzzTick();
+ const box=$('forgotPinBox');if(!box)return;
+ const open=box.style.display==='none';
+ box.style.display=open?'':'none';
+ if(open)box.scrollIntoView({behavior:'smooth',block:'center'});
+}
+async function requestForgotPinCode(){
+ buzzTick();
+ const btn=$('forgotSendBtn');if(btn)btn.disabled=true;
+ try{
+  await api({action:'adminPinForgotRequest'});
+  show('📧 Code sent to heydiliphengre@gmail.com. It is valid for 10 minutes.');
+  const c=$('forgotCode');if(c)c.focus();
+ }catch(e){show(e.message,false)}
+ if(btn)btn.disabled=false;
+}
+async function confirmForgotPin(){
+ buzzTick();
+ const code=(($('forgotCode')||{}).value||'').trim();
+ const newPin=(($('forgotNewPin')||{}).value||'').trim();
+ const confirmNewPin=(($('forgotNewPin2')||{}).value||'').trim();
+ if(!/^\d{6}$/.test(code))return show('Please enter the 6-digit email code.',false);
+ if(!/^\d{6}$/.test(newPin))return show('New Admin PIN must be exactly 6 digits.',false);
+ if(newPin!==confirmNewPin)return show('New PIN and confirm PIN do not match.',false);
+ if(!confirm('Set this as the new Admin PIN? The old PIN will stop working. Face ID will keep working.'))return;
+ try{
+  await api({action:'adminPinForgotConfirm',code,newPin,confirmNewPin});
+  show('✅ New Admin PIN set. Please login with the new PIN.');
+  ['forgotCode','forgotNewPin','forgotNewPin2'].forEach(id=>{const el=$(id);if(el)el.value=''});
+  const box=$('forgotPinBox');if(box)box.style.display='none';
+  pinEntry='';renderPinDots();
+ }catch(e){show(e.message,false)}
+}
+
 // Attendance Records in Admin Panel (Dilip, 2026-12-30): pehle panel
 // mein attendance record dikhta hi nahi tha (sirf Records tab mein tha).
 let adminAttDate='',adminAttSearch='';
@@ -635,9 +671,10 @@ async function complaintPhotoChosen(input){
 function clearComplaintPhoto(){pendingComplaintImage='';const input=$('cPhoto');if(input)input.value='';const p=$('cPhotoPreview');if(p)p.innerHTML=''}
 async function sendComplaint(){
  const type=$('cType')?$('cType').value:'complaint';
+ const pe=phoneError($('cPhone').value,true);if(pe&&!me())return show(pe,false);
  try{const d=await api({action:'complaintAdd',type,name:$('cName').value,batch:$('cBatch')?$('cBatch').value:'',
    shift:$('cShift')?$('cShift').value:'',machine:$('cMachine').value,
-   detail:$('cDetail').value,phone:$('cPhone').value,image:pendingComplaintImage});
+   detail:$('cDetail').value,phone:phoneDigits($('cPhone').value),image:pendingComplaintImage});
   S=d.state;render();
   $('cMachine').value='';$('cDetail').value='';clearComplaintPhoto();
   if(!me()){$('cName').value='';if($('cBatch'))$('cBatch').value='';if($('cShift'))$('cShift').value='';$('cPhone').value=''}
@@ -649,5 +686,5 @@ async function sendComplaint(){
 function fillComplaintForm(){
  if(!me())return;
  const set=(id,v)=>{const el=$(id);if(el&&v&&!el.value)el.value=v};
- set('cName',S.me.name);set('cBatch',S.me.batch);set('cShift',S.me.shift);set('cPhone',S.me.phone);
+ set('cName',S.me.name);set('cBatch',S.me.batch);set('cShift',S.me.shift);set('cPhone',phoneDigits(S.me.phone));
 }
