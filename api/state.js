@@ -1,4 +1,4 @@
-import { get, put } from '@vercel/blob';
+import { get, put, del } from '@vercel/blob';
 import crypto from 'node:crypto';
 
 const PATH = 'gym-cell/state.json';
@@ -26,7 +26,7 @@ function workoutPlan(s) {
   }
   return plan;
 }
-const empty = () => ({ members: [], visits: [], joinRequests: [], notices: [], maintenance: [], equipment: [], complaints: [], workout: {}, photos: [], pendingPhotos: [], settings: { whatsappLink: '' }, sessions: [], loginFails: {}, adminCreds: [], adminSessions: [], webauthnChallenges: [], notifications: [], pushSubs: [], profileRequests: [], adminLog: [] });
+const empty = () => ({ adminPinHash: '', adminPinSalt: '', pinChange: null, members: [], visits: [], joinRequests: [], notices: [], maintenance: [], equipment: [], complaints: [], workout: {}, photos: [], pendingPhotos: [], settings: { whatsappLink: '' }, sessions: [], loginFails: {}, adminCreds: [], adminSessions: [], webauthnChallenges: [], notifications: [], pushSubs: [], profileRequests: [], adminLog: [] });
 
 async function load() {
   // get() returns null only when the state file does not exist yet (first run).
@@ -187,6 +187,13 @@ function pinOk(person, pin) {
   const a = Buffer.from(hashPin(String(pin || ''), person.pinSalt));
   const b = Buffer.from(person.pinHash);
   return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+// Admin PIN: env var until changed in-app, then salted hash in state
+// (Dilip, 2026-12-30 — change needs old PIN + emailed code).
+function adminPinOk(s, pin) {
+  if (s && s.adminPinHash && s.adminPinSalt)
+    return pinOk({ pinHash: s.adminPinHash, pinSalt: s.adminPinSalt }, pin);
+  return !!(process.env.ADMIN_PIN && String(pin || '') === process.env.ADMIN_PIN);
 }
 const validPin = pin => /^\d{4}$/.test(String(pin || ''));
 function authMember(s, token) {
@@ -396,7 +403,7 @@ function adminStatePayload(s) {
     joinRequests: s.joinRequests.filter(r => r.status === 'pending').map(({ pinHash, pinSalt, ...r }) => r),
     complaints: (s.complaints || []).filter(c => c.status === 'pending'),
     profileRequests: (s.profileRequests || []).filter(r => r.status === 'pending'),
-    members: s.members.map(({ pinHash, pinSalt, deviceHash, ...m }) => ({ ...m, hasPin: !!pinHash,
+    members: s.members.map(({ pinHash, pinSalt, deviceHash, profilePic, ...m }) => ({ ...m, hasPin: !!pinHash, hasPic: !!profilePic,
       chatWarnings: m.chatWarnings || 0, chatBlocked: !!m.chatBlocked })),
     adminCreds: (s.adminCreds || []).map(c => ({ id: c.id, label: c.label, createdAt: c.createdAt })),
     maintenance: s.maintenance || [],
@@ -437,11 +444,11 @@ function publicState(s, me = null) {
   return {
     me: { id: me.id, name: me.name, batch: me.batch || '', shift: me.shift, designation: me.designation || '',
       phone: me.phone || '', createdAt: me.createdAt || null, approvedBy: me.approvedBy || me.addedBy || '',
-      chatBlocked: !!me.chatBlocked, chatWarnings: me.chatWarnings || 0,
+      chatBlocked: !!me.chatBlocked, chatWarnings: me.chatWarnings || 0, hasPic: !!me.profilePic, picUpdatedAt: me.profilePic ? me.profilePic.updatedAt : null,
       profileRequest: (() => { const mine = (s.profileRequests || []).filter(r => r.memberId === me.id);
         return mine.length ? mine[mine.length - 1] : null; })() },
     counts: counts(s),
-    members: s.members.map(({ phone, pinHash, pinSalt, deviceHash, chatWarnings, chatBlocked, ...m }) => m),
+    members: s.members.map(({ phone, pinHash, pinSalt, deviceHash, chatWarnings, chatBlocked, profilePic, ...m }) => ({ ...m, hasPic: !!profilePic, picUpdatedAt: profilePic ? profilePic.updatedAt : null })),
     // Always include still-open visits, even if older than the last 500,
     // so an IN member always sees their EXIT button.
     visits: (() => { const recent = s.visits.slice(-500); const ids = new Set(recent.map(v => v.id));
@@ -479,6 +486,29 @@ function validNoticeImage(v, label = 'Notice image', maxBytes = MAX_NOTICE_IMAGE
   if (!magicOk) return { error: `${label} must be a JPEG, PNG or WebP image.` };
   return { image: v };
 }
+// Notice PDF (Dilip, 2026-12-30): stored as its own private Blob file,
+// never inside the state JSON, so notices stay light. Max 4 MB.
+const PDF_MAX = 4 * 1024 * 1024;
+function decodeNoticePdf(pdf) {
+  if (!pdf || typeof pdf !== 'object') return { error: 'Please choose a PDF file.' };
+  const name = clean(pdf.name, 120) || 'notice.pdf';
+  const m = String(pdf.data || '').match(/^data:application\/pdf;base64,([A-Za-z0-9+/=]+)$/);
+  if (!m) return { error: 'Only PDF files are allowed for the notice PDF.' };
+  const buf = Buffer.from(m[1], 'base64');
+  if (!buf.length || buf.toString('ascii', 0, 4) !== '%PDF')
+    return { error: 'This file is not a valid PDF.' };
+  if (buf.length > PDF_MAX)
+    return { error: 'PDF is too large. Please choose a PDF smaller than 4 MB.' };
+  return { name: name.toLowerCase().endsWith('.pdf') ? name : name + '.pdf', buf };
+}
+async function storeNoticePdf(noticeId, pdf) {
+  const path = 'gym-cell/pdfs/' + noticeId + '.pdf';
+  await put(path, pdf.buf, { access: 'private', allowOverwrite: true, contentType: 'application/pdf' });
+  return { name: pdf.name, size: pdf.buf.length, path };
+}
+async function deleteNoticePdf(notice) {
+  if (notice && notice.pdf && notice.pdf.path) { try { await del(notice.pdf.path); } catch {} }
+}
 function validPerson(b) {
   const p = {
     name: clean(b.name, 80), batch: clean(b.batch, 10), shift: clean(b.shift, 20),
@@ -497,6 +527,32 @@ export default async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       const s0 = await load();
+      const picId = req.query && req.query.pic;
+      if (picId) {
+        const tok2 = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+        if (!authSession(s0, tok2)) return res.status(403).json({ error: 'Members only.' });
+        const member = (s0.members || []).find(m => m.id === String(picId));
+        if (!member || !member.profilePic || !member.profilePic.path)
+          return res.status(404).json({ error: 'Photo not found.' });
+        const r = await get(member.profilePic.path, { access: 'private', useCache: false });
+        if (!r || r.statusCode !== 200) return res.status(404).json({ error: 'Photo not found.' });
+        const buf = Buffer.from(await new Response(r.stream).arrayBuffer());
+        res.setHeader('Content-Type', member.profilePic.type || 'image/jpeg');
+        res.setHeader('Cache-Control', 'private, max-age=300');
+        return res.status(200).send(buf);
+      }
+      const pdfId = req.query && req.query.pdf;
+      if (pdfId) {
+        const notice = (s0.notices || []).find(n => n.id === String(pdfId));
+        if (!notice || !notice.pdf || !notice.pdf.path)
+          return res.status(404).json({ error: 'PDF not found.' });
+        const r = await get(notice.pdf.path, { access: 'private', useCache: false });
+        if (!r || r.statusCode !== 200) return res.status(404).json({ error: 'PDF not found.' });
+        const buf = Buffer.from(await new Response(r.stream).arrayBuffer());
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', 'inline; filename="' + String(notice.pdf.name || 'notice.pdf').replace(/"/g, '') + '"');
+        return res.status(200).send(buf);
+      }
       const tok = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
       const sess0 = authSession(s0, tok);
       return res.status(200).json(publicState(s0, sess0 ? sess0.member : null));
@@ -504,7 +560,7 @@ export default async function handler(req, res) {
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
     const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
     const s = await load();
-    const admin = () => (process.env.ADMIN_PIN && String(b.pin || '') === process.env.ADMIN_PIN) || adminTokenOk(s, b.adminToken);
+    const admin = () => adminPinOk(s, b.pin) || adminTokenOk(s, b.adminToken);
     const token = b.token || String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
     const authSess = authSession(s, token);
     const me = authSess ? authSess.member : null;
@@ -899,11 +955,34 @@ export default async function handler(req, res) {
         m.pinResetBy = adminName(); m.pinResetAt = logAdmin('PIN reset: ' + m.name);
         break;
       }
+      case 'profilePicSet': {
+        if (needMember()) return;
+        const { image, error } = validNoticeImage(b.image, 'Profile photo', 600 * 1024);
+        if (error || !image) return res.status(400).json({ error: error || 'Please choose a photo.' });
+        const m = String(image).match(/^data:image\/(jpeg|png|webp);base64,(.+)$/);
+        const buf = Buffer.from(m[2], 'base64');
+        const path = 'gym-cell/profile/' + me.id + '.jpg';
+        await put(path, buf, { access: 'private', allowOverwrite: true, contentType: 'image/' + m[1] });
+        me.profilePic = { path, type: 'image/' + m[1], size: buf.length, updatedAt: new Date().toISOString() };
+        break;
+      }
+      case 'profilePicRemove': {
+        if (needMember()) return;
+        if (me.profilePic && me.profilePic.path) { try { await del(me.profilePic.path); } catch {} }
+        delete me.profilePic;
+        break;
+      }
       case 'noticeAdd': case 'noticeEdit': {
         if (needAdmin()) return;
         const title = clean(b.title, 140), message = clean(b.message, 2000), by = clean(b.adminName, 60) || clean(b.by, 60);
         if (!title || !message || !by) return res.status(400).json({ error: 'Title, message and posted-by are required.' });
         const hasImage = Object.prototype.hasOwnProperty.call(b, 'image');
+        const hasPdf = Object.prototype.hasOwnProperty.call(b, 'pdf');
+        let pdfDecoded = null;
+        if (hasPdf && b.pdf) {
+          pdfDecoded = decodeNoticePdf(b.pdf);
+          if (pdfDecoded.error) return res.status(400).json({ error: pdfDecoded.error });
+        }
         const { image, error: imageError } = validNoticeImage(hasImage ? b.image : undefined);
         if (imageError) return res.status(400).json({ error: imageError });
         if (b.action === 'noticeAdd') {
@@ -913,6 +992,7 @@ export default async function handler(req, res) {
             const notice = { id: clientId || uid(), title, message, by, postedBy: by,
               createdAt: logAdmin('Notice posted: ' + title) };
             if (image) notice.image = image;
+            if (pdfDecoded) notice.pdf = await storeNoticePdf(notice.id, pdfDecoded);
             s.notices.unshift(notice);
           }
         } else {
@@ -922,6 +1002,10 @@ export default async function handler(req, res) {
             updatedAt: logAdmin('Notice updated: ' + title) });
           // image field present = change (new image) or remove (empty); absent = keep existing image
           if (hasImage) { if (image) n.image = image; else delete n.image; }
+          if (hasPdf) {
+            if (pdfDecoded) n.pdf = await storeNoticePdf(n.id, pdfDecoded);
+            else { await deleteNoticePdf(n); delete n.pdf; }
+          }
         }
         // The client already has the image it just uploaded; do not echo it back
         // in the response (halves the transfer on slow mobile networks).
@@ -931,6 +1015,7 @@ export default async function handler(req, res) {
       case 'noticeDelete': {
         if (needAdmin()) return;
         const goneNotice = s.notices.find(n => n.id === b.id);
+        await deleteNoticePdf(goneNotice);
         s.notices = s.notices.filter(n => n.id !== b.id);
         if (goneNotice) logAdmin('Notice deleted: ' + goneNotice.title);
         break;
@@ -1108,9 +1193,77 @@ export default async function handler(req, res) {
         await sendPushes(s, [test]);
         return res.status(200).json({ ok: true, devices: s.pushSubs.length });
       }
+      case 'adminPinChangeRequest': {
+        if (needAdmin()) return;
+        if (!adminPinOk(s, b.oldPin))
+          return res.status(403).json({ error: 'Old Admin PIN is incorrect.' });
+        if (!process.env.RESEND_API_KEY)
+          return res.status(503).json({ error: 'Email code is not set up yet. Please add the email service key (RESEND_API_KEY) in Vercel settings, then try again. Your PIN has not changed.' });
+        const nowMs = Date.now();
+        const prev = s.pinChange || {};
+        if (prev.lastSentAt && nowMs - prev.lastSentAt < 60 * 1000)
+          return res.status(429).json({ error: 'Please wait 1 minute before asking for a new code.' });
+        if (prev.day === new Date().toISOString().slice(0, 10) && (prev.count || 0) >= 5)
+          return res.status(429).json({ error: 'Too many codes today. Please try again tomorrow.' });
+        const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+        const salt = crypto.randomBytes(12).toString('hex');
+        s.pinChange = { codeHash: hashPin(code, salt), salt, expiresAt: nowMs + 10 * 60 * 1000,
+          attempts: 0, lastSentAt: nowMs, day: new Date().toISOString().slice(0, 10),
+          count: prev.day === new Date().toISOString().slice(0, 10) ? (prev.count || 0) + 1 : 1 };
+        const mailRes = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + process.env.RESEND_API_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            from: process.env.EMAIL_FROM || 'GYM CELL <onboarding@resend.dev>',
+            to: ['heydiliphengre@gmail.com'],
+            subject: 'GYM CELL Admin PIN change code',
+            text: 'Your GYM CELL Admin PIN change code is ' + code + '. It is valid for 10 minutes. If you did not ask for this, ignore this email.'
+          })
+        }).catch(() => null);
+        if (!mailRes || !mailRes.ok) {
+          s.pinChange = { ...prev, lastSentAt: nowMs };
+          await save(s);
+          return res.status(502).json({ error: 'The code email could not be sent. Please check the email service setup and try again. Your PIN has not changed.' });
+        }
+        await save(s);
+        return res.status(200).json({ ok: true });
+      }
+      case 'adminPinChangeConfirm': {
+        if (needAdmin()) return;
+        const pc = s.pinChange;
+        if (!pc || !pc.codeHash || Date.now() > pc.expiresAt)
+          return res.status(400).json({ error: 'This code has expired. Please ask for a new code.' });
+        if ((pc.attempts || 0) >= 5) {
+          s.pinChange = null; await save(s);
+          return res.status(429).json({ error: 'Too many wrong codes. Please ask for a new code.' });
+        }
+        if (!pinOk({ pinHash: pc.codeHash, pinSalt: pc.salt }, b.code)) {
+          pc.attempts = (pc.attempts || 0) + 1;
+          if (pc.attempts >= 5) s.pinChange = null;
+          await save(s);
+          return res.status(403).json({ error: 'Incorrect code. Please check the email and try again.' });
+        }
+        const newPin = String(b.newPin || '');
+        if (!/^\d{6}$/.test(newPin))
+          return res.status(400).json({ error: 'New Admin PIN must be exactly 6 digits.' });
+        if (newPin !== String(b.confirmNewPin || ''))
+          return res.status(400).json({ error: 'New PIN and confirm PIN do not match.' });
+        if (adminPinOk(s, newPin))
+          return res.status(400).json({ error: 'New PIN is the same as the old PIN. Please choose a different PIN.' });
+        const f = pinFields(newPin);
+        s.adminPinHash = f.pinHash; s.adminPinSalt = f.pinSalt;
+        s.pinChange = null; s.adminSessions = [];
+        s.adminLog = [{ id: uid(), text: 'Admin PIN changed', by: adminName(), at: new Date().toISOString() }, ...(s.adminLog || [])].slice(0, 50);
+        await save(s);
+        return res.status(200).json({ ok: true });
+      }
       case 'resetData': {
         if (needAdmin()) return;
-        const fresh = empty(); fresh.settings = s.settings; fresh.adminCreds = s.adminCreds || []; fresh.pushSubs = s.pushSubs || [];
+        // Danger Zone needs the Admin PIN entered again (Dilip,
+        // 2026-12-30) — a Face ID admin session alone is not enough.
+        if (!adminPinOk(s, b.confirmPin))
+          return res.status(403).json({ error: 'Incorrect Admin PIN. Danger Zone action cancelled — nothing was deleted.' });
+        const fresh = empty(); fresh.adminPinHash = s.adminPinHash || ''; fresh.adminPinSalt = s.adminPinSalt || ''; fresh.settings = s.settings; fresh.adminCreds = s.adminCreds || []; fresh.pushSubs = s.pushSubs || [];
         fresh.adminLog = [{ id: uid(), text: 'All data deleted', by: adminName(), at: new Date().toISOString() }, ...(s.adminLog || [])].slice(0, 50);
         await save(fresh);
         return res.status(200).json({ ok: true, state: publicState(fresh) });

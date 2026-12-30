@@ -1,6 +1,6 @@
 
 let S=null,selected=null,authToken='';try{authToken=localStorage.getItem('gymcell-token')||''}catch(e){}
-let adminData=null,editMaintId=null,editEquipId=null,pendingNoticeImage='',pendingComplaintImage='';
+let adminData=null,editMaintId=null,editEquipId=null,pendingNoticeImage='',pendingNoticePdf=null,pendingComplaintImage='';
 let workoutDay=null,adminWorkoutDay=null,myStreakId=null,pendingGalleryImage='';
 let lastMainTab='profile',chatThreadId=null;
 let adminPin='',adminToken='',pinEntry='',pinAttempts=0,pinLockUntil=0,pinLockTimer=null,adminIdleTimer=null,adminUnlocked=false,adminName='';
@@ -139,7 +139,7 @@ function renderStreakChampions(){
 // Life effect: stat number pops when its value changes (incl. auto-refresh)
 function setStat(id,val){const el=$(id),v=String(val);if(el.textContent!==v){el.textContent=v;el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop')}}
 function memberCard(m,clickable){const o=openVisit(m.id);return `<div class="card ${selected===m.id?'sel':''}" ${clickable?`onclick="selectMember('${m.id}')" style="cursor:pointer"`:''}>
-<b>${esc(m.name)}</b> ${o?'<span class="tag" style="background:#dff3e6;color:#0b5c30">IN since '+fmt(o.inAt)+'</span>':''}<br>
+${avatarHtml(m,'member-ava')}<b>${esc(m.name)}</b> ${o?'<span class="tag" style="background:#dff3e6;color:#0b5c30">IN since '+fmt(o.inAt)+'</span>':''}<br>
 ${batchTag(m.batch)}<span class="tag">${esc(m.shift)} shift</span><span class="tag">${esc(m.designation)}</span>${streakTag(m.id)}
 ${clickable?`<div class="qr" id="qr-${m.id}"></div><p class="muted" style="text-align:center">Your QR — scan to open the app with your name selected</p>`:''}</div>`}
 function drawQr(id,text,size=150){const el=$(id);if(el&&window.QRCode&&!el.dataset.done){el.dataset.done=1;new QRCode(el,{text,width:size,height:size})}}
@@ -247,6 +247,7 @@ function applyLocks(){
 // REQUESTS — data changes only after admin approval (Dilip, 2026-12-30).
 // Top profile pill removed at Dilip's word (2026-12-30).
 let profileFormDirty=false;
+const avatarHtml=(m,cls)=>m&&m.hasPic?`<span class="${cls} has-pic"><img data-pic-id="${esc(m.id)}" data-pic-v="${esc(m.picUpdatedAt||'')}" alt=""></span>`:`<span class="${cls}">${esc(initialOf(m?m.name:'?'))}</span>`;
 const initialOf=name=>(String(name||'?').trim().charAt(0)||'?').toUpperCase();
 const PROFILE_FIELDS=[['name','Name'],['phone','Mobile'],['batch','Batch'],['shift','Shift'],['designation','Designation']];
 const profileFieldVal=(o,k)=>{const v=o?o[k]:'';return v?String(v):(k==='batch'?'No batch':'—')};
@@ -281,7 +282,14 @@ function renderProfile(){
  }
  box.innerHTML=`
  <div class="card profile-hero">
-  <div class="profile-avatar">${esc(initialOf(m.name))}</div>
+  <div class="profile-avatar">${m.hasPic?`<img data-pic-id="${esc(m.id)}" data-pic-v="${esc(m.picUpdatedAt||'')}" alt="Profile photo">`:esc(initialOf(m.name))}</div>
+  <div class="row" style="justify-content:center;margin:4px 0 10px">
+   <button class="btn small green" onclick="document.getElementById('picCamera').click()">📷 ${m.hasPic?'Change photo':'Add profile pic'}</button>
+   <button class="btn small grey" onclick="document.getElementById('picGallery').click()">🖼️ Gallery</button>
+   ${m.hasPic?'<button class="btn small" onclick="removeProfilePic()">Remove photo</button>':''}
+  </div>
+  <input id="picCamera" type="file" accept="image/*" capture="environment" style="display:none" onchange="profilePicChosen(this)">
+  <input id="picGallery" type="file" accept="image/*" style="display:none" onchange="profilePicChosen(this)">
   <div class="profile-name">${esc(m.name)}</div>
   <p class="muted" style="margin:5px 0 8px">${esc(m.designation||'GYM CELL Member')}</p>
   ${batchTag(m.batch)}<span class="tag">${esc(m.shift)} shift</span>${streakTag(m.id)}
@@ -297,7 +305,8 @@ function renderProfile(){
   </div>
  </div>
  ${reqHtml}
- <div class="card">
+ <button class="btn" onclick="toggleProfileForm()" aria-expanded="${profileFormOpen}">✏️ Update profile ${profileFormOpen?'▴':'▾'}</button>
+ <div class="card" id="profileFormCard" style="display:${profileFormOpen?'':'none'}">
   <h3 style="margin-top:0">✏️ Update profile</h3>
   <p class="muted">Change any detail below and send the request. It goes to the Admin Panel with your old and new details — your profile changes only after the admin approves it. If your mobile number changes, you will be logged out and must login with the new number.</p>
   <label>Full name</label><input id="pName" autocomplete="name" value="${esc(form.name||'')}" oninput="profileFormDirty=true">
@@ -306,6 +315,7 @@ function renderProfile(){
   <label>Shift</label><select id="pShift" onchange="profileFormDirty=true"><option ${form.shift==='Morning'?'selected':''}>Morning</option><option ${form.shift==='Evening'?'selected':''}>Evening</option></select>
   <label>Designation</label><input id="pDesig" value="${esc(form.designation||'')}" oninput="profileFormDirty=true">
   <button class="btn" onclick="sendProfileUpdate()">${pending?'Update my request':'Send update request'}</button>
+  <button class="btn grey" onclick="toggleProfileForm()">Close</button>
  </div>
  <button class="btn grey" onclick="doLogout()">Logout</button>`;
 }
@@ -343,11 +353,11 @@ function render(){
  $('membersHeading').textContent=`Members (${S.members.length})`;
  $('membersShowing').textContent=`Showing ${fm.length} of ${S.members.length} members`;
  $('allMembers').innerHTML=fm.length?fm.map(m=>memberCard(m,false)).join(''):(S.members.length?'<p class="muted">No members match this filter.</p>':'<p class="muted">No members yet.</p>');
- $('noticeList').innerHTML=S.notices.length?S.notices.map(n=>`<div class="card"><b>${esc(n.title)}</b><p>${esc(n.message)}</p>${n.image?`<img class="notice-img" src="${esc(n.image)}" alt="${esc(n.title)}" loading="lazy" onclick="openNoticeImage(this.src)">`:''}<span class="muted">Posted by ${esc(n.postedBy||n.by)} • ${fmt(n.createdAt)}${n.image?' • Tap image to enlarge':''}</span></div>`).join(''):'<p class="muted">No notices yet.</p>';
+ $('noticeList').innerHTML=S.notices.length?S.notices.map(n=>`<div class="card"><b>${esc(n.title)}</b><p>${esc(n.message)}</p>${n.image?`<img class="notice-img" src="${esc(n.image)}" alt="${esc(n.title)}" loading="lazy" onclick="openNoticeImage(this.src)">`:''}${n.pdf?pdfCardHtml(n):''}<span class="muted">Posted by ${esc(n.postedBy||n.by)} • ${fmt(n.createdAt)}${n.image?' • Tap image to enlarge':''}</span></div>`).join(''):'<p class="muted">No notices yet.</p>';
  $('waBox').innerHTML=S.settings.whatsappLink?`<a class="btn green" style="display:block;text-align:center;text-decoration:none" href="${esc(S.settings.whatsappLink)}" target="_blank" rel="noopener">Join WhatsApp Group</a>`:'<p class="muted">WhatsApp group link coming soon.</p>';
  drawFancyAppQr();
  renderMyAttendance();updateMarkBtn();syncAutoExit();
- renderWorkout();renderGallery();renderChatList();renderRecords();renderMaintenance();renderEquipment();updateAdminBadge();
+ renderWorkout();renderGallery();renderChatList();if(window.loadProfilePics)loadProfilePics();renderRecords();renderMaintenance();renderEquipment();updateAdminBadge();
  if($('profile')&&$('profile').classList.contains('on')&&!profileFormDirty)renderProfile();
  checkReminder();
 }
@@ -482,7 +492,7 @@ function renderChatList(){
  const list=S.members.filter(m=>(!me()||m.id!==S.me.id)&&(!q||m.name.toLowerCase().includes(q)))
   .sort((a,b)=>a.name.localeCompare(b.name));
  box.innerHTML=list.length?list.map(m=>`<button class="chat-row" onclick="openChatThread('${esc(m.id)}')">
- <span class="chat-ava">${chatInitial(m.name)}</span>
+ ${avatarHtml(m,'chat-ava')}
  <span class="chat-row-main"><b>${esc(m.name)}</b><span>${chatSub(m)}${streakOfMember(m.id)?' • '+streakOfMember(m.id)+' 🔥':''}</span></span>
  <span class="chev">›</span></button>`).join('')
  :(S.members.length?'<p class="muted">No other student found with this name.</p>'
@@ -1083,26 +1093,12 @@ async function markAllNotifRead(){
  }catch(e){show(e.message,false)}
 }
 function renderAdmin(){
- pendingNoticeImage='';
+ pendingNoticeImage='';pendingNoticePdf=null;
  const reqs=adminData.joinRequests;
  $('adminBox').innerHTML=`
- ${notifCardHtml()}
  ${(adminData.adminLog||[]).length?`<div class="notif-card"><div class="notif-head"><span class="notif-big">🧾</span><div><h3 style="margin:0">Recent admin actions</h3>
  <p class="muted" style="margin:2px 0 0">Who approved or changed what, with the time.</p></div></div>
  ${(adminData.adminLog||[]).slice(0,15).map(l=>`<div class="admin-log-item"><span style="flex:1"><b>${esc(l.text)}</b><br><span class="muted">By ${esc(l.by||'Admin')} • ${fmt(l.at)}</span></span></div>`).join('')}</div>`:''}
- <div class="bio-card">
- <div class="bio-card-head">${bioIcons()}<div><h3 style="margin:0">${bioNameFull()}</h3>
- <p class="muted" style="margin:2px 0 0">Open the Admin Panel with your ${isAppleDevice()?'face or fingerprint':'fingerprint or face'} — no PIN typing. Your PIN always keeps working as backup.</p></div></div>
- <div id="bioStatus" style="margin:10px 0"><span class="muted">Checking this device…</span></div>
- <div id="bioPanelBox">
- <label>Device name</label><input id="adminDeviceLabel" value="${esc(bioDeviceLabel())}">
- <button class="bio-btn bio-enable" id="bioEnableBtn" onclick="enableFingerprint()">${bioIcons()}<span class="bio-btn-main">Enable ${bioNameFull()} on this device</span><span class="bio-btn-sub">Tap and approve ${bioName()} on this phone</span></button>
- <p class="muted" style="font-size:13px">Works in the phone browser (${isAppleDevice()?'Safari':'Chrome'}) on this website. If the installed app does not support it, open the website in the browser and enable it there.</p>
- </div>
- ${(adminData.adminCreds||[]).length?(adminData.adminCreds||[]).map(c=>`<div class="card bio-device"><b>📱 ${esc(c.label||'Admin device')}</b><br><span class="muted">Set up ${fmt(c.createdAt)}</span>
- <div style="margin-top:8px"><button class="btn small grey" onclick="delAdminCred('${esc(c.id)}')">Remove this device</button></div></div>`).join('')
- :'<p class="muted">No device set up yet.</p>'}
- </div>
  <h3>Pending join requests (${reqs.length})</h3>
  ${reqs.length?reqs.map(r=>`<div class="card"><b>${esc(r.name)}</b><br>${batchTag(r.batch)}<span class="tag">${esc(r.shift)}</span><span class="tag">${esc(r.designation)}</span><br><span class="muted">${esc(r.phone)} • ${fmt(r.createdAt)}</span>
  <div class="row" style="margin-top:10px"><button class="btn small green" onclick="decide('${r.id}','approve')">Approve</button><button class="btn small" onclick="decide('${r.id}','reject')">Reject</button></div></div>`).join(''):'<p class="muted">No pending requests.</p>'}
@@ -1117,6 +1113,7 @@ function renderAdmin(){
  <p>${esc(c.detail)}</p>
  ${c.image?`<img class="notice-thumb" src="${esc(c.image)}" alt="${esc(c.machine)}" loading="lazy" onclick="openNoticeImage(this.src)">`:''}
  <div class="row" style="margin-top:10px"><button class="btn small green" onclick="decideComplaint('${c.id}','complaintApprove')">Approve</button><button class="btn small" onclick="decideComplaint('${c.id}','complaintReject')">Reject</button></div></div>`).join(''):'<p class="muted">No pending student complaints.</p>'}
+ <h3>Attendance Records</h3><div id="adminAttendanceBox"></div>
  <h3>Add member directly</h3>
  <label>Name</label><input id="aName"><label>Batch</label><input id="aBatch" inputmode="numeric" placeholder="e.g. 2024">
  <label>Shift</label><select id="aShift"><option>Morning</option><option>Evening</option></select>
@@ -1129,13 +1126,19 @@ function renderAdmin(){
  <label>Notice image (optional)</label><input id="nImage" type="file" accept="image/*" onchange="noticeImageChosen(this)">
  <p class="muted">Choose a photo from gallery or camera. It is compressed automatically before posting.</p>
  <div class="img-preview" id="nImagePreview"></div>
+ <label>Notice PDF (optional, max 4 MB)</label><input id="nPdf" type="file" accept="application/pdf,.pdf" onchange="noticePdfChosen(this)">
+ <p class="muted">You can add an image, a PDF, or both with this notice.</p>
+ <div id="nPdfPreview"></div>
  <button class="btn" onclick="addNotice()">Post Notice</button>
  <h3>Manage notices</h3>
  ${S.notices.map(n=>`<div class="card"><b>${esc(n.title)}</b><br><span class="muted">Posted by ${esc(n.postedBy||n.by)} • ${fmt(n.createdAt)}${n.updatedBy?' • Updated by '+esc(n.updatedBy)+' • '+fmt(n.updatedAt):''}</span>
  ${n.image?`<img class="notice-thumb" src="${esc(n.image)}" alt="${esc(n.title)}" loading="lazy" onclick="openNoticeImage(this.src)">`:''}
  <input id="chgImg-${n.id}" type="file" accept="image/*" style="display:none" onchange="changeNoticeImage('${n.id}',this)">
+ <input id="chgPdf-${n.id}" type="file" accept="application/pdf,.pdf" style="display:none" onchange="changeNoticePdf('${n.id}',this)">
+ ${n.pdf?pdfCardHtml(n):''}
  <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="editNotice('${n.id}')">Edit</button><button class="btn small" onclick="delNotice('${n.id}')">Delete</button></div>
- <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="document.getElementById('chgImg-${n.id}').click()">${n.image?'Change image':'Add image'}</button>${n.image?`<button class="btn small grey" onclick="removeNoticeImage('${n.id}')">Remove image</button>`:''}</div></div>`).join('')||'<p class="muted">No notices.</p>'}
+ <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="document.getElementById('chgImg-${n.id}').click()">${n.image?'Change image':'Add image'}</button>${n.image?`<button class="btn small grey" onclick="removeNoticeImage('${n.id}')">Remove image</button>`:''}</div>
+ <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="document.getElementById('chgPdf-${n.id}').click()">${n.pdf?'Change PDF':'Add PDF'}</button>${n.pdf?`<button class="btn small grey" onclick="removeNoticePdf('${n.id}')">Remove PDF</button>`:''}</div></div>`).join('')||'<p class="muted">No notices.</p>'}
  <h3>Gallery photos (${(adminData.photos||[]).length})</h3>
  <p class="muted">Member photos appear in the Gallery right away — no approval needed. Every pic disappears automatically 24 hours after posting. Remove any photo from here.</p>
  ${(adminData.photos||[]).length?(adminData.photos||[]).map(ph=>`<div class="card"><b>${esc(ph.name)}</b>
@@ -1181,6 +1184,14 @@ function renderAdmin(){
  ${e.note?`<br><span class="muted">${esc(e.note)}</span>`:''}
  <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="editEquipment('${e.id}')">Edit</button>
  <button class="btn small" onclick="delEquipment('${e.id}')">Delete</button></div></div>`).join('')||'<p class="muted">No equipment added.</p>'}
+ <h3>Change Admin PIN</h3>
+ <p class="muted">Enter the old PIN, get a 6-digit code on email (heydiliphengre@gmail.com), then set a new 6-digit PIN. Face ID will keep working.</p>
+ <label>Old Admin PIN</label><input id="pinOld" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password">
+ <button class="btn small green" onclick="requestPinChangeCode()">Send code to my email</button>
+ <label>Email code (6 digits)</label><input id="pinCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+ <label>New Admin PIN (6 digits)</label><input id="pinNew" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">
+ <label>Confirm new PIN</label><input id="pinNew2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">
+ <button class="btn" onclick="confirmPinChange()">Change Admin PIN</button>
  <h3>Danger zone</h3><button class="btn" onclick="resetData()">Delete all members, attendance, requests, notices, maintenance, complaints & equipment</button>
  <h3>Chat blocked members (${adminData.members.filter(m=>m.chatBlocked||m.chatWarnings).length})</h3>
  ${adminData.members.filter(m=>m.chatBlocked||m.chatWarnings).length?adminData.members.filter(m=>m.chatBlocked||m.chatWarnings).map(m=>`<div class="card"><b>${esc(m.name)}</b>
@@ -1192,14 +1203,17 @@ function renderAdmin(){
  ${adminData.members.map(m=>`<div class="card"><b>${esc(m.name)}</b> <span class="muted">${esc(m.phone)}</span><br>${batchTag(m.batch)}<span class="tag">${esc(m.shift)}</span><span class="tag">${esc(m.designation)}</span><span class="tag ${m.hasPin?'green':'amber'}">${m.hasPin?'PIN set':'No PIN yet'}</span>${m.chatBlocked?'<span class="tag red">Chat blocked</span>':(m.chatWarnings?'<span class="tag amber">Chat warning '+esc(m.chatWarnings)+'</span>':'')}
  ${m.approvedBy?`<div class="by-line">✅ Approved by ${esc(m.approvedBy)} • ${fmt(m.approvedAt)}</div>`:''}${m.addedBy?`<div class="by-line">Added by ${esc(m.addedBy)} • ${fmt(m.addedAt)}</div>`:''}${m.pinResetBy?`<div class="by-line">🔑 PIN reset by ${esc(m.pinResetBy)} • ${fmt(m.pinResetAt)}</div>`:''}${m.chatUnblockedBy?`<div class="by-line">Chat unblocked by ${esc(m.chatUnblockedBy)} • ${fmt(m.chatUnblockedAt)}</div>`:''}
  <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="resetMemberPin('${m.id}','${esc(m.name)}')">Reset PIN</button></div>
- <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="editMemberPhone('${m.id}','${esc(m.name)}','${esc(m.phone)}')">Edit mobile</button><button class="btn small" onclick="delMember('${m.id}')">Remove member</button></div></div>`).join('')}`;
+ <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="editMemberPhone('${m.id}','${esc(m.name)}','${esc(m.phone)}')">Edit mobile</button><button class="btn small" onclick="delMember('${m.id}')">Remove member</button></div></div>`).join('')}
+ ${adminBottomHtml()}`;
+ organiseAdminPanel();
+ fillAdminAttendance();
  fillAdminWorkout();
  loadPhotoImages();
  updateBioPanelCard();
  updateNotifCard();
  if(S&&adminData&&adminData.notifUnread!=null)S.notifUnread=adminData.notifUnread;
  updateAdminBadge();
- markNotifsSeen();
+ if(adminBottomOpen==='notif')markNotifsSeen();
 }
 const delPhoto=id=>{if(confirm('Remove this gallery photo?')){delete photoImages[id];adminAct({action:'photoDelete',id},'Photo removed.')}};
 function fillAdminWorkout(){
@@ -1251,42 +1265,15 @@ async function fileToNoticeImage(file,maxDim=1080,targetChars=520000){
   return dataUrl;
  }finally{URL.revokeObjectURL(url)}
 }
-async function noticeImageChosen(input){
- const file=input.files&&input.files[0];
- if(!file)return;
- $('nImagePreview').innerHTML='<p class="muted">Compressing image…</p>';
- try{
-  pendingNoticeImage=await fileToNoticeImage(file);
-  $('nImagePreview').innerHTML=`<img src="${pendingNoticeImage}" alt="Selected notice image preview">
-  <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="clearNoticeImage()">Remove image</button></div>
-  <p class="muted">Image ready. It will be posted with this notice.</p>`;
- }catch(e){pendingNoticeImage='';input.value='';$('nImagePreview').innerHTML='';show(e.message,false)}
-}
-function clearNoticeImage(){pendingNoticeImage='';const input=$('nImage');if(input)input.value='';const p=$('nImagePreview');if(p)p.innerHTML=''}
-let postingNotice=false;
-async function addNotice(){
- if(postingNotice)return;
- const title=$('nTitle').value.trim(),message=$('nMsg').value.trim();
- if(!title||!message){show('Title and message are required.',false);return}
- postingNotice=true;show('Posting notice… please wait.');
- try{
-  const clientId='n'+Date.now().toString(36)+Math.random().toString(36).slice(2,10);
-  await adminAct({action:'noticeAdd',clientId,title,message,by:$('nBy').value,image:pendingNoticeImage},'✅ Notice posted.');
- }finally{postingNotice=false}
-}
-async function changeNoticeImage(id,input){
- const file=input.files&&input.files[0];if(!file)return;
- const n=S.notices.find(x=>x.id===id);if(!n)return;
- try{show('Compressing and uploading image…');const image=await fileToNoticeImage(file);
-  await adminAct({action:'noticeEdit',id,title:n.title,message:n.message,by:n.by,image},'✅ Notice image updated.');
- }catch(e){show(e.message,false)}
- input.value='';
-}
-function removeNoticeImage(id){const n=S.notices.find(x=>x.id===id);if(!n)return;
- if(confirm('Remove the image from this notice?'))adminAct({action:'noticeEdit',id,title:n.title,message:n.message,by:n.by,image:''},'Notice image removed.')}
-const delNotice=id=>{if(confirm('Delete this notice?'))adminAct({action:'noticeDelete',id},'Notice deleted.')};
-function editNotice(id){const n=S.notices.find(x=>x.id===id);const title=prompt('Notice title',n.title);if(title===null)return;const message=prompt('Notice message',n.message);if(message===null)return;adminAct({action:'noticeEdit',id,title,message,by:n.by},'✅ Notice updated.')}
-const resetData=()=>{if(confirm('Delete ALL app data? This cannot be undone.'))adminAct({action:'resetData'},'All data deleted.')};
+const pdfSizeText=sz=>sz>=1048576?(sz/1048576).toFixed(1)+' MB':Math.max(1,Math.round(sz/1024))+' KB';
+const pdfCardHtml=n=>`<a class="pdf-card" href="/api/state?pdf=${encodeURIComponent(n.id)}" target="_blank" rel="noopener"><span class="pdf-ic">📄</span><span class="pdf-meta"><b>${esc(n.pdf.name||'Notice PDF')}</b><small>PDF • ${pdfSizeText(n.pdf.size||0)} • Tap to open / download</small></span><span class="pdf-dl">⬇️</span></a>`;
+const resetData=()=>{
+ if(!confirm('⚠️ DANGER: Delete ALL app data?\n\nThis will permanently delete all members, attendance, join requests, notices, maintenance, complaints and equipment.\n\nThis cannot be undone.'))return;
+ const v=prompt('Enter the Admin PIN again to confirm this Danger Zone action:');
+ if(v===null)return;
+ if(!v.trim())return show('Admin PIN is required for the Danger Zone.',false);
+ adminAct({action:'resetData',confirmPin:v.trim()},'All data deleted.');
+};
 const saveWa=()=>adminAct({action:'setWhatsapp',link:$('waLink').value},'✅ WhatsApp link saved.');
 function saveMaintenance(){
  const body={action:editMaintId?'maintenanceEdit':'maintenanceAdd',id:editMaintId,
