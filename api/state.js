@@ -539,13 +539,18 @@ function trainerOf(s, memberId) {
   if (!s.trainer || typeof s.trainer !== 'object') s.trainer = {};
   const t = s.trainer[memberId] || (s.trainer[memberId] = { sets: [], body: null, water: { date: '', glasses: 0 } });
   if (!Array.isArray(t.sets)) t.sets = [];
+  if (!['beginner', 'intermediate', 'expert'].includes(t.level)) t.level = 'beginner';
+  if (!Array.isArray(t.taskDays)) t.taskDays = [];
   if (!t.water || typeof t.water !== 'object') t.water = { date: '', glasses: 0 };
   return t;
 }
 function trainerPayload(s, me) {
   if (!me) return null;
   const t = (s.trainer || {})[me.id] || { sets: [], body: null, water: { date: '', glasses: 0 } };
+  const today = dayIST(new Date().toISOString());
   return { sets: (t.sets || []).slice(-300), body: t.body || null,
+    level: ['beginner', 'intermediate', 'expert'].includes(t.level) ? t.level : 'beginner',
+    taskDay: (t.taskDays || []).find(d => d.date === today && d.level === (['beginner','intermediate','expert'].includes(t.level) ? t.level : 'beginner')) || null,
     water: t.water && t.water.date === dayIST(new Date().toISOString()) ? t.water : { date: dayIST(new Date().toISOString()), glasses: 0 } };
 }
 function publicState(s, me = null) {
@@ -879,12 +884,13 @@ export default async function handler(req, res) {
         if (ym > curYm) return res.status(400).json({ error: 'That month has not come yet. Please choose this month or a previous month.' });
         const per = {};
         for (const v of s.visits || []) {
+          if (!v || !v.inAt || isNaN(Date.parse(v.inAt))) continue; // kharab purani entry par server error na aaye
           const day = dayIST(v.inAt);
           if (!day.startsWith(ym)) continue;
           const e = per[v.memberId] || (per[v.memberId] = { days: new Set(), entries: 0 });
           e.days.add(day); e.entries++;
         }
-        const ranked = s.members
+        const ranked = (s.members || [])
           .map(m => ({ m, days: per[m.id] ? per[m.id].days : new Set(), entries: per[m.id] ? per[m.id].entries : 0 }))
           .filter(x => x.days.size > 0)
           .sort((a, b2) => b2.days.size - a.days.size || b2.entries - a.entries || String(a.m.name).localeCompare(String(b2.m.name)));
@@ -892,7 +898,7 @@ export default async function handler(req, res) {
         // top-3 member's certificate data for that month; anyone outside
         // the top 3 gets eligible:false and no certificate.
         const targetId = clean(b.memberId, 60) || me.id;
-        const target = s.members.find(m => m.id === targetId);
+        const target = (s.members || []).find(m => m.id === targetId);
         if (!target) return res.status(404).json({ error: 'Member not found.' });
         const idx = ranked.findIndex(x => x.m.id === target.id);
         const mine = idx >= 0 ? ranked[idx] : null;
@@ -1880,7 +1886,8 @@ export default async function handler(req, res) {
         await save(s);
         return res.status(200).json({ ok: true, state: publicState(s) });
       }
-      case 'trainerSetAdd': case 'trainerSetDelete': case 'trainerBodySave': case 'trainerWater': {
+      case 'trainerSetAdd': case 'trainerSetDelete': case 'trainerBodySave': case 'trainerWater':
+      case 'trainerLevel': case 'trainerTaskStart': case 'trainerTaskDone': {
         // MY TRAINER: login member ka apna record, dusre ka kabhi nahi.
         if (needMember()) return;
         const t = trainerOf(s, me.id);
@@ -1899,6 +1906,30 @@ export default async function handler(req, res) {
           if (!(height >= 100 && height <= 250)) return res.status(400).json({ error: 'Enter your height in cm, like 170.' });
           if (!(weight >= 25 && weight <= 300)) return res.status(400).json({ error: 'Enter your weight in kg, like 65.' });
           t.body = { height, weight, updatedAt: new Date().toISOString() };
+        } else if (b.action === 'trainerLevel' || b.action === 'trainerTaskStart' || b.action === 'trainerTaskDone') {
+          // Level + aaj ke task Done marking timing ke saath — sirf apna record.
+          const level = ['beginner', 'intermediate', 'expert'].includes(b.level) ? b.level : t.level;
+          t.level = level;
+          const today = dayIST(new Date().toISOString());
+          let day = t.taskDays.find(d => d.date === today && d.level === level);
+          if (!day) {
+            day = { date: today, level, startedAt: null, finishedAt: null, done: {} };
+            t.taskDays.push(day);
+          }
+          if (!day.done || typeof day.done !== 'object') day.done = {};
+          if (b.action === 'trainerTaskStart') {
+            if (!day.startedAt) day.startedAt = new Date().toISOString();
+          } else if (b.action === 'trainerTaskDone') {
+            const ex = clean(b.ex, 80);
+            if (!ex) return res.status(400).json({ error: 'Please choose an exercise first.' });
+            if (b.done) {
+              if (!day.startedAt) day.startedAt = new Date().toISOString();
+              if (!day.done[ex]) day.done[ex] = new Date().toISOString();
+            } else delete day.done[ex];
+            const total = Math.max(1, Math.min(20, Math.round(Number(b.total) || 0)));
+            day.finishedAt = Object.keys(day.done).length >= total ? new Date().toISOString() : null;
+          }
+          t.taskDays = t.taskDays.slice(-31);
         } else {
           const today = dayIST(new Date().toISOString());
           if (!t.water || t.water.date !== today) t.water = { date: today, glasses: 0 };

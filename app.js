@@ -42,14 +42,19 @@ function show(t,ok=true){
  if(ok)buzzOk();else buzzErr();
 }
 async function api(body){
- const retryable=!body||['adminState','noticeAdd','noticeEdit','noticeDelete'].includes(body.action);
+ const retryable=!body||['adminState','noticeAdd','noticeEdit','noticeDelete','myCertificate'].includes(body.action);
  for(let attempt=0;attempt<2;attempt++){
   try{
    const r=await fetch('/api/state',{method:body?'POST':'GET',cache:'no-store',
     headers:{'Content-Type':'application/json',...(authToken?{Authorization:'Bearer '+authToken}:{})},
     body:body?JSON.stringify({...(authToken&&!body.token?{token:authToken}:{}),...body}):undefined});
    const d=await r.json().catch(()=>({}));
-   if(!r.ok)throw new Error(d.error||'Something went wrong. Please try again.');
+   if(!r.ok){
+    // Kabhi-kabhi wala server error: padhne wale kaam ek baar khud dobara
+    // try ho jayein (certificate download isi se rukta tha).
+    if(retryable&&attempt===0&&r.status>=500){await new Promise(res=>setTimeout(res,900));continue}
+    throw new Error(d.error||'Something went wrong. Please try again.');
+   }
    return d;
   }catch(e){
    const network=e instanceof TypeError;
@@ -343,7 +348,7 @@ function renderProfile(){
   <button class="btn" onclick="sendProfileUpdate()">${pending?'Update my request':'Send update request'}</button>
   <button class="btn grey" onclick="toggleProfileForm()">Close</button>
  </div>
- <div class="card" id="chatNotifCard"><b>Chat notifications</b><p class="muted" style="margin:6px 0 0">Loading…</p></div>
+ <div class="notif-mini" id="chatNotifCard"><span>Chat notifications</span><span class="muted">Loading…</span></div>
  ${(m.blockedIds||[]).length?`<div class="card"><b>Blocked members (${(m.blockedIds||[]).length})</b>
   ${(m.blockedIds||[]).map(id=>{const bm=S.members.find(x=>x.id===id);return `<div class="profile-row"><span class="pr-label">${esc(bm?bm.name:'Member')}</span><button class="btn small grey" onclick="chatBlockToggle('${esc(id)}',false)">Unblock</button></div>`}).join('')}
  </div>`:''}
@@ -405,7 +410,7 @@ function render(){
  $('waBox').innerHTML=S.settings.whatsappLink?`<a class="btn green" style="display:block;text-align:center;text-decoration:none" href="${esc(S.settings.whatsappLink)}" target="_blank" rel="noopener">Join WhatsApp Group</a>`:'<p class="muted">WhatsApp group link coming soon.</p>';
  drawFancyAppQr();
  renderMyAttendance();updateMarkBtn();syncAutoExit();
- renderWorkout();renderGallery();renderChatList();renderRecords();renderMaintenance();renderEquipment();updateAdminBadge();if(window.renderTrainer)renderTrainer();
+ renderWorkout();renderGallery();if(window.renderChatList)renderChatList();renderRecords();renderMaintenance();renderEquipment();updateAdminBadge();if(window.renderTrainer)renderTrainer();
  // Profile pehle render karo, phir photo load karo — ulta karne par
  // profile ki nayi <img> bina src ke reh jati thi aur photo live nahi
  // dikhti thi (Dilip, 2026-12-30: "Photo add krne par live show nhi ho rha h").

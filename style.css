@@ -819,3 +819,44 @@ html,body,button,a,input,select,textarea,label{touch-action:manipulation}
 #langMenu{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);min-width:150px;padding:6px;border-radius:16px;border:1px solid rgba(255,255,255,.28);background:rgba(24,16,22,.94);box-shadow:0 16px 38px rgba(0,0,0,.5);z-index:60}
 #langMenu button{display:block;width:100%;padding:10px 14px;border:0;border-radius:11px;background:none;color:#fff;font:inherit;font-weight:700;text-align:left;cursor:pointer}
 #langMenu button.on{background:rgba(224,165,46,.22);color:#ffd97a}
+
+/* MY TRAINER level tasks + animated guide + live face (2026-12-30) */
+.tr-face-wrap{position:relative;flex:none;width:72px;height:72px;border-radius:50%;padding:3px;background:linear-gradient(145deg,#ffd97a,#e0a52e 45%,#e11d2e);box-shadow:0 8px 24px rgba(0,0,0,.45),0 0 0 4px rgba(255,217,122,.16),0 0 22px rgba(224,165,46,.45);animation:trFaceFloat 3.2s ease-in-out infinite}
+.tr-face{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;background:#fff}
+.tr-live-dot{position:absolute;right:1px;bottom:4px;width:15px;height:15px;border-radius:50%;background:#22c55e;border:3px solid #1c0a10;box-shadow:0 0 0 0 rgba(34,197,94,.55);animation:trLivePulse 1.8s ease-out infinite}
+@keyframes trFaceFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes trLivePulse{0%{box-shadow:0 0 0 0 rgba(34,197,94,.55)}70%{box-shadow:0 0 0 9px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
+.trainer-card .tc-face{width:82px;height:82px;margin-left:-8px}
+.tr-head{display:flex;align-items:center;gap:16px;margin-bottom:14px}
+.tr-head .tr-face-wrap{width:76px;height:76px}
+.tr-head-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+.tr-progress-text{font-size:13px;font-weight:800;color:#ffd97a}
+.tr-levels{display:flex;gap:8px;margin:4px 0 12px}
+.tr-level{flex:1;padding:10px 4px;border-radius:999px;border:1px solid rgba(255,217,122,.4);background:rgba(255,255,255,.06);color:#fff;font:inherit;font-weight:800;font-size:13.5px;cursor:pointer}
+.tr-level.on{background:linear-gradient(135deg,#c21427,#e0a52e);border-color:rgba(255,217,122,.85);box-shadow:0 6px 18px rgba(194,20,39,.4)}
+.tr-bar{height:8px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden;margin-bottom:12px}
+.tr-bar span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#22c55e,#ffd97a);transition:width .4s ease}
+.tr-start{margin:0 0 6px}
+.tr-started{margin:0 0 8px}
+.tr-complete{margin:0 0 8px;font-weight:900;color:#4ade80}
+.tr-done-row{display:flex;align-items:center;gap:12px;padding:0 2px 13px 46px}
+.tr-done-btn{margin:0;min-width:92px}
+.tr-done-tick{font-weight:900;color:#4ade80}
+.tr-undo{background:none;border:0;color:rgba(255,255,255,.65);font:inherit;font-size:13px;font-weight:700;cursor:pointer;text-decoration:underline;padding:4px}
+.tr-anim-wrap{margin:4px 0 12px;border-radius:18px;overflow:hidden;border:1px solid rgba(255,217,122,.35);background:#170a10;max-width:420px}
+.tr-anim{display:block;width:100%;height:auto;aspect-ratio:320/190}
+.tr-anim-bar{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;font-size:12.5px;font-weight:800;color:rgba(255,255,255,.75)}
+.tr-anim-btn{border:1px solid rgba(255,217,122,.5);background:rgba(255,255,255,.07);color:#ffd97a;border-radius:999px;padding:5px 14px;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer}
+@media(max-width:420px){.tr-done-row{padding-left:2px}.trainer-card .tc-face{width:72px;height:72px}}
+@media(prefers-reduced-motion:reduce){.tr-face-wrap,.tr-live-dot{animation:none}}
+
+/* Trainer lifting barbell (2026-12-30) */
+.tr-lift{position:absolute;left:50%;top:-17px;width:118%;transform:translateX(-50%);pointer-events:none;filter:drop-shadow(0 4px 6px rgba(0,0,0,.5));animation:trLift 1.9s ease-in-out infinite;z-index:2}
+.tr-lift svg{display:block;width:100%;height:auto}
+@keyframes trLift{0%,100%{transform:translateX(-50%) translateY(5px)}45%,60%{transform:translateX(-50%) translateY(-7px)}}
+@media(prefers-reduced-motion:reduce){.tr-lift{animation:none}}
+
+/* Chat notifications chhoti line, bada box hide (2026-12-30) */
+.notif-mini{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;margin:10px 0;border:1px solid rgba(255,255,255,.14);border-radius:14px;background:rgba(255,255,255,.05);font-size:14px;font-weight:700}
+.notif-on{color:#4ade80}
+.notif-mini-btn{flex:none;border:1px solid rgba(255,217,122,.5);background:rgba(255,255,255,.07);color:#ffd97a;border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;font-weight:800;cursor:pointer}

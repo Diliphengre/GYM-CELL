@@ -388,3 +388,34 @@ HI_PATTERNS.push(
   [/^Core, shoulders • (.*)$/, 'पेट, कंधे • $1'],
   [/^(.*) • Today$/, '$1 • आज'],
 );
+
+// MY TRAINER level tasks + animated guide (2026-12-30)
+Object.assign(HI, {
+  'Beginner': 'शुरुआती', 'Intermediate': 'बीच का स्तर', 'Expert': 'एक्सपर्ट',
+  'Done': 'हो गया', 'Undo': 'वापस लें', 'Start workout': 'वर्कआउट शुरू करें',
+  'Animated guide': 'एनिमेटेड गाइड', 'Play': 'चलाएँ', 'Pause': 'रोकें',
+  'Login from the Profile tab to mark tasks Done with timing.':
+    'समय के साथ टास्क पूरा करने के लिए प्रोफ़ाइल टैब से लॉगिन करें।',
+  'Workout started. All the best!': 'वर्कआउट शुरू हो गया। शुभकामनाएँ!',
+  'Workout complete. Well done!': 'वर्कआउट पूरा। बहुत बढ़िया!',
+  'Task done. Keep going!': 'टास्क हो गया। लगे रहिए!',
+  'Full Body A': 'पूरी बॉडी A', 'Full Body B': 'पूरी बॉडी B', 'Full Body C': 'पूरी बॉडी C',
+  'Walk + Core': 'वॉक + कोर', 'Light Recovery': 'हल्का आराम',
+  'Cardio + Legs': 'कार्डियो + टाँगें', 'Rest / Recovery': 'आराम',
+  'Chest + Triceps': 'छाती + ट्राइसेप्स', 'Back + Biceps': 'पीठ + बाइसेप्स',
+  'Legs': 'टाँगें', 'Shoulders + Abs': 'कंधे + पेट',
+  'Arms + Chest Light': 'बाँहें + हल्की छाती', 'Full Body + Cardio': 'पूरी बॉडी + कार्डियो',
+  'Chest + Triceps Heavy': 'छाती + ट्राइसेप्स भारी', 'Back + Biceps Heavy': 'पीठ + बाइसेप्स भारी',
+  'Legs Heavy': 'टाँगें भारी', 'Arms + Chest': 'बाँहें + छाती',
+  'Full Body Power': 'पूरी बॉडी पावर',
+});
+HI_PATTERNS.push(
+  [/^(\d+)\/(\d+) tasks done$/, '$1/$2 टास्क पूरे'],
+  [/^✓ Done at (.+)$/, '✓ पूरा हुआ $1 पर'],
+  [/^Started at (.+) — tap Done as you finish each task\.$/, '$1 पर शुरू हुआ — हर टास्क पूरा होने पर Done दबाएँ।'],
+  [/^Workout complete at (.+) • Total time (.+)$/, 'वर्कआउट $1 पर पूरा • कुल समय $2'],
+  [/^Workout complete at (.+)$/, 'वर्कआउट $1 पर पूरा'],
+  [/^(.+) • Today's tasks$/, '$1 • आज के टास्क'],
+);
+Object.assign(HI, { 'Turn on': 'चालू करें', 'Home Screen app se on hoga': 'होम स्क्रीन ऐप से चालू होगा',
+  'Is browser mein nahi chalega': 'इस ब्राउज़र में नहीं चलेगा', 'Phone settings mein band hai': 'फ़ोन सेटिंग में बंद है' });

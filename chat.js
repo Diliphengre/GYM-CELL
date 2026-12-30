@@ -327,28 +327,22 @@ async function memberPushSub(){
 }
 async function refreshChatNotifCard(){
  const box=$('chatNotifCard');if(!box||!me())return;
+ // Bada box hide (Dilip, 2026-12-30): sirf ek chhoti line, kaam waisa hi.
  const isIphone=/iphone|ipad/i.test(navigator.userAgent);
  const standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone;
  if(!('Notification' in window)||!('serviceWorker' in navigator)||!('PushManager' in window)){
-  box.innerHTML='<b>Chat notifications</b><p class="muted" style="margin:6px 0 0">'
-   +(isIphone&&!standalone
-    ?'<b>iPhone:</b> notifications work only from the Home Screen app. In Safari tap <b>Share → Add to Home Screen</b>, open GYM CELL from the Home Screen, then turn on Chat notifications here.'
-    :'Notifications are not supported in this browser. Please open GYM CELL in Safari or Chrome.')
-   +'</p>';
+  box.innerHTML='<span>Chat notifications</span><span class="muted">'
+   +(isIphone&&!standalone?'Home Screen app se on hoga':'Is browser mein nahi chalega')+'</span>';
   return;
  }
  if(Notification.permission==='denied'){
-  box.innerHTML='<b>Chat notifications</b><p class="muted" style="margin:6px 0 0">Notifications are blocked for this app in your phone settings. Please allow notifications for GYM CELL / your browser in Settings, then come back here.</p>';
+  box.innerHTML='<span>Chat notifications</span><span class="muted">Phone settings mein band hai</span>';
   return;
  }
  const sub=await memberPushSub();
- box.innerHTML='<b>Chat notifications</b><p class="muted" style="margin:6px 0 10px">'
-  +(sub?'On — new chat messages will alert you even when the app is closed.'
-       :'Get an alert on your phone when a member messages you, even when the app is closed.')
-  +(isIphone&&!standalone?'<br><b>iPhone:</b> first add GYM CELL to your Home Screen (Safari → Share → Add to Home Screen) and open it from there.':'')
-  +'</p>'
-  +(sub?'<button class="btn small grey" onclick="disableMemberPush()">Turn off</button>'
-       :'<button class="btn small green" onclick="enableMemberPush()">Turn on chat notifications</button>');
+ box.innerHTML='<span>Chat notifications <b class="'+(sub?'notif-on':'muted')+'">'+(sub?'On':'Off')+'</b></span>'
+  +(sub?'<button class="notif-mini-btn" onclick="disableMemberPush()">Turn off</button>'
+       :'<button class="notif-mini-btn" onclick="enableMemberPush()">Turn on</button>');
 }
 async function enableMemberPush(){
  try{
