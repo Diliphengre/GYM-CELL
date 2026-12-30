@@ -25,7 +25,7 @@ const HI = {
   'Contact Us': 'संपर्क करें', 'Developed and Maintained by': 'विकसित और संचालित',
   '🔒 Admin Login': '🔒 एडमिन लॉगिन',
   // Trainer
-  'MY TRAINER': 'मेरा ट्रेनर', 'My Trainer': 'मेरा ट्रेनर', 'Open': 'खोलें',
+  'MY TRAINER': 'मेरा ट्रेनर', 'My Trainer': 'मेरा ट्रेनर', 'Open': 'खोलें', 'Live Trainer': 'लाइव ट्रेनर',
   "Today's plan • Exercise guide • Sets • Rest timer • BMI • Water":
     'आज का प्लान • एक्सरसाइज़ गाइड • सेट • रेस्ट टाइमर • BMI • पानी',
   "Your personal training corner. Follow today's plan, write your sets, rest with the timer, and watch your own progress. Only you can see your record.":

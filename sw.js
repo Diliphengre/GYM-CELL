@@ -2,10 +2,10 @@
 // PC Chrome/Edge and Android Chrome.
 // Network-first for everything so live updates are always fresh;
 // the cache is only an offline fallback. /api/ is NEVER cached.
-const CACHE = 'gym-cell-v42';
-const CORE = ['/', '/index.html', '/style.css', '/app.js', '/admin.js', '/app2.js', '/chat.js', '/trainer.js', '/i18n.js', '/manifest.json',
+const CACHE = 'gym-cell-v43';
+const CORE = ['/', '/index.html', '/style.css?v=43', '/app.js', '/admin.js', '/app2.js', '/chat.js', '/trainer.js?v=43', '/i18n.js', '/manifest.json',
   '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png',
-  '/trainer.gif', '/college-logo.jpg', '/hero.jpg', '/logo.jpg', '/principal.jpg', '/yog.jpg', '/dilip.jpg'];
+  '/trainer.gif?v=43', '/college-logo.jpg', '/hero.jpg', '/logo.jpg', '/principal.jpg', '/yog.jpg', '/dilip.jpg'];
 
 self.addEventListener('install', event => {
   event.waitUntil(

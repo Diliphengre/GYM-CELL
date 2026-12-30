@@ -400,7 +400,6 @@ function renderTrainer() {
   <p class="muted">Your personal training corner. Follow today's plan, write your sets, rest with the timer, and watch your own progress. Only you can see your record.</p>
   <div class="card tr-plan">
     <div class="tr-head">
-      <span class="tr-body-wrap"><img class="tr-gif" src="trainer.gif" alt="Live trainer lifting weights"><span class="tr-live-dot"></span></span>
       <span class="tr-head-text">
         <span class="wo-day">${esc(dayName)} • Today's tasks</span>
         <span class="wo-title">${esc(day.title)}</span>

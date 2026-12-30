@@ -883,3 +883,24 @@ body::before{filter:blur(7px) brightness(.6) saturate(.9)}
 .trainer-card .tc-body{width:118px;height:126px;margin:-10px 0 -10px -6px}
 .tr-gif{position:relative;z-index:1;width:100%;height:100%;object-fit:contain;object-position:bottom;display:block;filter:drop-shadow(0 10px 14px rgba(0,0,0,.5))}
 @media(max-width:420px){.trainer-card .tc-body{width:100px;height:108px}.tr-body-wrap{width:104px;height:112px}}
+
+
+/* Trainer GIF dono jagah final size (Dilip, 2026-12-30): upar wale
+   TRAINER box mein aur My Trainer ke Today's Tasks card mein naya
+   gym-vest GIF, purana kaali-shirt trainer hata. Size itna ki text
+   na dabe, full body kata hua na lage. */
+.trainer-card{gap:12px;padding:14px 16px;overflow:hidden}
+.trainer-card .tc-body{width:84px;height:96px;margin:0;flex:none}
+.tr-head{gap:14px}
+.tr-head .tr-head-gif{width:88px;height:100px;flex:none}
+.tr-gif{width:100%;height:100%;object-fit:contain;object-position:center bottom}
+.trainer-card .tc-main{flex:1;min-width:0}
+.tr-head-text{flex:1;min-width:0}
+@media(max-width:420px){
+  .trainer-card{gap:10px;padding:12px 14px}
+  .trainer-card .tc-body{width:72px;height:84px}
+  .tr-head .tr-head-gif{width:76px;height:88px}
+  .tc-title{font-size:20px}
+  .tc-sub{font-size:12.5px;line-height:1.45}
+  .tc-open{padding:8px 13px;font-size:13px}
+}
