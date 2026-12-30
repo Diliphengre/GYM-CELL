@@ -517,7 +517,8 @@ export default async function handler(req, res) {
     // 2026-12-30): every approve/reject/action is stamped with that
     // name + time on the item itself, in Recent admin actions, and in
     // Notifications (no push for your own action).
-    const adminName = () => clean(b.adminName, 60) || 'Admin';
+    const ADMIN_NAMES = ['Dilip Hengre', 'Dr. Anoop Singh Gurjar', 'Dr. Yog Prakash Bairwa'];
+    const adminName = () => ADMIN_NAMES.includes(clean(b.adminName, 60)) ? clean(b.adminName, 60) : 'Admin';
     const logAdmin = (text) => {
       if (!Array.isArray(s.adminLog)) s.adminLog = [];
       const at = new Date().toISOString();

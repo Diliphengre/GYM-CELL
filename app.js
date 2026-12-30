@@ -764,13 +764,11 @@ function lockAdmin(manual){
  renderPinDots();refreshPinPad();refreshWebauthnButton(true);
  if(manual)show('🔒 Admin Panel locked.');
 }
-function askAdminWho(){const o=$('whoOverlay');if(o)o.classList.add('open');const i=$('whoCustomName');if(i)i.value=''}
+function askAdminWho(){const o=$('whoOverlay');if(o)o.classList.add('open')}
 function updateAdminWhoLine(){const el=$('adminWhoLine');if(el)el.textContent=adminName?('You are in as '+adminName+' • locks after 5 minutes of inactivity'):'It will lock automatically after 5 minutes of inactivity'}
 function chooseAdminWho(name){adminName=String(name||'').trim().slice(0,60);if(!adminName)return;
  const o=$('whoOverlay');if(o)o.classList.remove('open');updateAdminWhoLine();buzzTick();
  show('👋 Welcome, '+adminName+'. Approvals will show “Approved by '+adminName+'”.')}
-function chooseAdminWhoCustom(){const v=$('whoCustomName').value.trim();
- if(!v)return show('Please write your name, or choose a name above.',false);chooseAdminWho(v)}
 function armAdminIdle(){
  clearTimeout(adminIdleTimer);
  if(!adminUnlocked)return;
