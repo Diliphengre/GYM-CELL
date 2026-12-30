@@ -477,7 +477,7 @@ function emailProvider() {
   if (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) return 'gmail';
   return '';
 }
-function sendGmailSmtp(subject, text) {
+function sendGmailSmtp(subject, text, to = PIN_CODE_TO) {
   return new Promise(resolve => {
     const user = process.env.GMAIL_USER, pass = String(process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, '');
     const sock = tls.connect(465, 'smtp.gmail.com', { servername: 'smtp.gmail.com' });
@@ -491,9 +491,9 @@ function sendGmailSmtp(subject, text) {
       Buffer.from(user).toString('base64'),
       Buffer.from(pass).toString('base64'),
       'MAIL FROM:<' + user + '>',
-      'RCPT TO:<' + PIN_CODE_TO + '>',
+      'RCPT TO:<' + to + '>',
       'DATA',
-      'From: GYM CELL <' + user + '>\r\nTo: <' + PIN_CODE_TO + '>\r\nSubject: ' + subject +
+      'From: GYM CELL <' + user + '>\r\nTo: <' + to + '>\r\nSubject: ' + subject +
         '\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n' + text + '\r\n.',
       'QUIT'
     ];
@@ -530,14 +530,14 @@ function emailHtml(heading, bodyHtml) {
     + '<div style="font-size:12px;color:#c9a7ad;margin-top:22px">TRAIN STRONG \u2022 STAY CONSISTENT</div>'
     + '</div></div>';
 }
-async function sendEmail(subject, text, html) {
+async function sendEmail(subject, text, html, to = PIN_CODE_TO) {
   const provider = emailProvider();
   try {
     if (provider === 'resend') {
       const r = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + resendKey(), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from: process.env.EMAIL_FROM || 'GYM CELL <onboarding@resend.dev>', to: [PIN_CODE_TO], subject, text, html })
+        body: JSON.stringify({ from: process.env.EMAIL_FROM || 'GYM CELL <onboarding@resend.dev>', to: [to], subject, text, html })
       });
       if (!r.ok) { const t = await r.text().catch(() => ''); console.error('Resend email failed', r.status, t.slice(0, 300)); return { ok: false, status: r.status, detail: t.slice(0, 300) }; }
       return { ok: true };
@@ -546,12 +546,12 @@ async function sendEmail(subject, text, html) {
       const r = await fetch('https://api.brevo.com/v3/smtp/email', {
         method: 'POST',
         headers: { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sender: { name: 'GYM CELL', email: process.env.EMAIL_FROM || PIN_CODE_TO }, to: [{ email: PIN_CODE_TO }], subject, textContent: text, htmlContent: html })
+        body: JSON.stringify({ sender: { name: 'GYM CELL', email: process.env.EMAIL_FROM || PIN_CODE_TO }, to: [{ email: to }], subject, textContent: text, htmlContent: html })
       });
       if (!r.ok) { const t = await r.text().catch(() => ''); console.error('Brevo email failed', r.status, t.slice(0, 300)); return { ok: false, status: r.status, detail: t.slice(0, 300) }; }
       return { ok: true };
     }
-    if (provider === 'gmail') return { ok: await sendGmailSmtp(subject, text) };
+    if (provider === 'gmail') return { ok: await sendGmailSmtp(subject, text, to) };
   } catch (e) { console.error('Email send error', e && e.message); return { ok: false, detail: String(e && e.message || '') }; }
   return { ok: false };
 }
@@ -570,6 +570,41 @@ async function sendTestEmail() {
   const html = emailHtml('Email is working \u2705',
     '<div style="font-size:15px;color:#f3d9dd">This is a test email from the GYM CELL app.<br>Email code for Admin PIN change is working.<br>Your PIN has not changed.</div>');
   return sendEmail(subject, text, html);
+}
+
+const escHtml = v => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+// Notice mail to approved members who gave an email (Dilip, 2026-12-30).
+// One by one; a failed mail never stops the notice. NOTE: Resend's
+// onboarding@resend.dev test sender can deliver only to the Resend
+// account owner's own email until sir verifies his own domain in
+// Resend — member mails will fail (and be counted) until then.
+async function sendNoticeEmails(s, notice) {
+  const seen = new Set(); const rcpts = [];
+  for (const m of (s.members || [])) {
+    const em = String(m.email || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em) || seen.has(em)) continue;
+    seen.add(em); rcpts.push(em);
+  }
+  let sent = 0, failed = 0;
+  if (!rcpts.length || !emailProvider()) return { sent, failed: rcpts.length, total: rcpts.length };
+  const subject = 'GYM CELL Notice: ' + notice.title;
+  const appUrl = 'https://gym-cell-gmc-barmer.vercel.app/#notices';
+  const pdfUrl = notice.pdf ? 'https://gym-cell-gmc-barmer.vercel.app/api/state?pdf=' + encodeURIComponent(notice.id) : '';
+  const text = 'GYM CELL — Government Medical College, Barmer\n\n' + notice.title + '\n\n' + notice.message
+    + (notice.image ? '\n\nThis notice has an image — open the app to see it.' : '')
+    + (pdfUrl ? '\n\nNotice PDF: ' + pdfUrl : '')
+    + '\n\nOpen the GYM CELL app: ' + appUrl;
+  const html = emailHtml(escHtml(notice.title),
+    '<div style="font-size:15px;color:#f3d9dd;text-align:left;white-space:pre-line">' + escHtml(notice.message) + '</div>'
+    + (notice.image ? '<div style="font-size:14px;color:#ffd97a;margin-top:14px">📷 This notice has an image — open the app to see it.</div>' : '')
+    + (pdfUrl ? '<div style="margin-top:14px"><a href="' + pdfUrl + '" style="color:#ffd97a;font-weight:700">📄 Open notice PDF</a></div>' : '')
+    + '<div style="margin-top:20px"><a href="' + appUrl + '" style="display:inline-block;background:#c8102e;color:#ffffff;font-weight:800;text-decoration:none;padding:13px 26px;border-radius:999px">Open GYM CELL App</a></div>'
+    + '<div style="font-size:12px;color:#c9a7ad;margin-top:16px">Posted by ' + escHtml(notice.by || 'GYM CELL') + '</div>');
+  for (const em of rcpts) {
+    const r = await sendEmail(subject, text, html, em);
+    if (r && r.ok) sent++; else failed++;
+  }
+  return { sent, failed, total: rcpts.length };
 }
 
 function publicState(s, me = null) {
@@ -591,12 +626,12 @@ function publicState(s, me = null) {
   }
   return {
     me: { id: me.id, name: me.name, batch: me.batch || '', shift: me.shift, designation: me.designation || '',
-      phone: me.phone || '', createdAt: me.createdAt || null, approvedBy: me.approvedBy || me.addedBy || '',
+      phone: me.phone || '', email: me.email || '', createdAt: me.createdAt || null, approvedBy: me.approvedBy || me.addedBy || '',
       chatBlocked: !!me.chatBlocked, chatWarnings: me.chatWarnings || 0, hasPic: !!me.profilePic, picUpdatedAt: me.profilePic ? me.profilePic.updatedAt : null,
       profileRequest: (() => { const mine = (s.profileRequests || []).filter(r => r.memberId === me.id);
         return mine.length ? mine[mine.length - 1] : null; })() },
     counts: counts(s),
-    members: s.members.map(({ phone, pinHash, pinSalt, deviceHash, chatWarnings, chatBlocked, profilePic, ...m }) => ({ ...m, hasPic: !!profilePic, picUpdatedAt: profilePic ? profilePic.updatedAt : null })),
+    members: s.members.map(({ phone, email, pinHash, pinSalt, deviceHash, chatWarnings, chatBlocked, profilePic, ...m }) => ({ ...m, hasPic: !!profilePic, picUpdatedAt: profilePic ? profilePic.updatedAt : null })),
     // Always include still-open visits, even if older than the last 500,
     // so an IN member always sees their EXIT button.
     visits: (() => { const recent = s.visits.slice(-500); const ids = new Set(recent.map(v => v.id));
@@ -660,8 +695,10 @@ async function deleteNoticePdf(notice) {
 function validPerson(b) {
   const p = {
     name: clean(b.name, 80), batch: clean(b.batch, 10), shift: clean(b.shift, 20),
-    designation: clean(b.designation, 60), phone: clean(b.phone, 20)
+    designation: clean(b.designation, 60), phone: clean(b.phone, 20),
+    email: clean(b.email, 120).toLowerCase()
   };
+  if (p.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)) return { error: 'Enter a valid email address, or leave it blank.' };
   if (!p.name) return { error: 'Name is required.' };
   if (p.batch && !/^\d{4}$/.test(p.batch)) return { error: 'Batch must be a year like 2024, or leave it blank.' };
   if (!['Morning', 'Evening'].includes(p.shift)) return { error: 'Select Morning or Evening shift.' };
@@ -1026,8 +1063,8 @@ export default async function handler(req, res) {
         if (phoneTaken(s, p.phone, me.id))
           return res.status(400).json({ error: 'This mobile number is already registered.' });
         const old = { name: me.name, batch: me.batch || '', shift: me.shift,
-          designation: me.designation || '', phone: phone10(me.phone) };
-        const changed = ['name','batch','shift','designation','phone'].some(k => String(old[k] || '') !== String(p[k] || ''));
+          designation: me.designation || '', phone: phone10(me.phone), email: me.email || '' };
+        const changed = ['name','batch','shift','designation','phone','email'].some(k => String(old[k] || '') !== String(p[k] || ''));
         if (!changed) return res.status(400).json({ error: 'Nothing is changed. Please edit a field first, then send the request.' });
         if (!Array.isArray(s.profileRequests)) s.profileRequests = [];
         const nowIso = new Date().toISOString();
@@ -1088,6 +1125,17 @@ export default async function handler(req, res) {
         m.phoneEditedBy = adminName(); m.phoneEditedAt = logAdmin('Mobile number updated: ' + m.name);
         break;
       }
+      case 'editMemberEmail': {
+        if (needAdmin()) return;
+        const m = s.members.find(x => x.id === b.id);
+        if (!m) return res.status(400).json({ error: 'Member not found.' });
+        const em = clean(b.email, 120).toLowerCase();
+        if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em))
+          return res.status(400).json({ error: 'Enter a valid email address, or leave it blank.' });
+        m.email = em;
+        m.emailEditedBy = adminName(); m.emailEditedAt = logAdmin('Email updated: ' + m.name);
+        break;
+      }
       case 'approve': case 'reject': {
         if (needAdmin()) return;
         const r = s.joinRequests.find(x => x.id === b.id && x.status === 'pending');
@@ -1098,7 +1146,7 @@ export default async function handler(req, res) {
         if (b.action === 'approve' && s.members.some(m => phone10(m.phone) === phone10(r.phone)))
           return res.status(400).json({ error: 'This mobile number is already registered.' });
         r.decidedAt = logAdmin('Join request ' + r.status + ': ' + r.name);
-        if (b.action === 'approve') s.members.push({ id: uid(), name: r.name, batch: r.batch, shift: r.shift, designation: r.designation, phone: r.phone,
+        if (b.action === 'approve') s.members.push({ id: uid(), name: r.name, batch: r.batch, shift: r.shift, designation: r.designation, phone: r.phone, email: r.email || '',
           ...(r.pinHash ? { pinHash: r.pinHash, pinSalt: r.pinSalt } : {}), createdAt: new Date().toISOString(),
           approvedBy: adminName(), approvedAt: r.decidedAt });
         break;
@@ -1176,7 +1224,15 @@ export default async function handler(req, res) {
             if (image) notice.image = image;
             if (pdfDecoded) notice.pdf = await storeNoticePdf(notice.id, pdfDecoded);
             s.notices.unshift(notice);
+            await save(s);
+            const noticeMail = await sendNoticeEmails(s, notice);
+            notice.mailSent = noticeMail.sent; notice.mailFailed = noticeMail.failed;
+            await save(s);
+            const out = publicState(s, me);
+            if (image) out.notices = out.notices.map(n => n.id === notice.id ? { ...n, image: '' } : n);
+            return res.status(200).json({ ok: true, state: out, noticeMail });
           }
+          return res.status(200).json({ ok: true, state: publicState(s, me), noticeMail: { sent: 0, failed: 0, total: 0, duplicate: true } });
         } else {
           const n = s.notices.find(x => x.id === b.id);
           if (!n) return res.status(400).json({ error: 'Notice not found.' });
