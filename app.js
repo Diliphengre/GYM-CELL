@@ -243,9 +243,9 @@ function applyLocks(){
   :'Only approved GYM CELL members can post a pic.';
 }
 
-// My Profile: top pill on every page after login (avatar + name), profile
-// page with own details, and profile update REQUESTS — data changes only
-// after admin approval (Dilip, 2026-12-30).
+// My Profile: bottom Profile tab with own details, and profile update
+// REQUESTS — data changes only after admin approval (Dilip, 2026-12-30).
+// Top profile pill removed at Dilip's word (2026-12-30).
 let profileFormDirty=false;
 const initialOf=name=>(String(name||'?').trim().charAt(0)||'?').toUpperCase();
 const PROFILE_FIELDS=[['name','Name'],['phone','Mobile'],['batch','Batch'],['shift','Shift'],['designation','Designation']];
@@ -255,14 +255,6 @@ function diffRowsHtml(oldD,newD){
   const o=profileFieldVal(oldD,k),n=profileFieldVal(newD,k),changed=o!==n;
   return `<div class="diff-row ${changed?'changed':''}"><span class="diff-label">${label}</span>
   <span class="diff-vals">${changed?`<span class="diff-old">${esc(o)}</span><span class="diff-arrow">→</span><span class="diff-new">${esc(n)}</span>`:`<span class="diff-same">${esc(o)}</span>`}</span></div>`}).join('');
-}
-function renderProfileTop(){
- const btn=$('profileTop');if(!btn)return;
- if(!me()){btn.style.display='none';return}
- btn.style.display='';
- $('profileTopAvatar').textContent=initialOf(S.me.name);
- $('profileTopName').textContent=String(S.me.name||'Profile').split(' ')[0];
- btn.classList.toggle('on',!!($('profile')&&$('profile').classList.contains('on')));
 }
 function openProfile(){
  profileFormDirty=false;
@@ -356,7 +348,6 @@ function render(){
  drawFancyAppQr();
  renderMyAttendance();updateMarkBtn();syncAutoExit();
  renderWorkout();renderGallery();renderChatList();renderRecords();renderMaintenance();renderEquipment();updateAdminBadge();
- renderProfileTop();
  if($('profile')&&$('profile').classList.contains('on')&&!profileFormDirty)renderProfile();
  checkReminder();
 }
@@ -1327,7 +1318,6 @@ function showSection(id){
  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x.dataset.t===id));
  $('topGallery').classList.toggle('on',id==='gallery');
  $('topChat').classList.toggle('on',id==='chat');
- if($('profileTop'))$('profileTop').classList.toggle('on',id==='profile');
  if(BOTTOM_TABS.includes(id))lastMainTab=id;
  if(id==='gallery'&&S)loadPhotoImages();
 }
