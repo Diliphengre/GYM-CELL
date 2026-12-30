@@ -27,7 +27,7 @@ function workoutPlan(s) {
   }
   return plan;
 }
-const empty = () => ({ adminPinHash: '', adminPinSalt: '', pinChange: null, pinForgot: null, members: [], visits: [], joinRequests: [], notices: [], maintenance: [], equipment: [], complaints: [], feedbacks: [], workout: {}, photos: [], pendingPhotos: [], settings: { whatsappLink: '' }, sessions: [], loginFails: {}, adminCreds: [], adminSessions: [], webauthnChallenges: [], notifications: [], pushSubs: [], profileRequests: [], adminLog: [], chats: [], memberPushSubs: [], chatRequests: [], chatAccepted: [], trainer: {} });
+const empty = () => ({ adminPinHash: '', adminPinSalt: '', pinChange: null, pinForgot: null, members: [], visits: [], joinRequests: [], notices: [], maintenance: [], equipment: [], complaints: [], feedbacks: [], workout: {}, photos: [], pendingPhotos: [], settings: { whatsappLink: '', joinOpen: false, joinChangedBy: '', joinChangedAt: '' }, sessions: [], loginFails: {}, adminCreds: [], adminSessions: [], webauthnChallenges: [], notifications: [], pushSubs: [], profileRequests: [], adminLog: [], chats: [], memberPushSubs: [], chatRequests: [], chatAccepted: [], trainer: {} });
 
 async function load() {
   // get() returns null only when the state file does not exist yet (first run).
@@ -40,6 +40,9 @@ async function load() {
   let parsed;
   try { parsed = JSON.parse(text); } catch { throw new Error('Saved data could not be read. Please try again.'); }
   const state = { ...empty(), ...parsed };
+  // Join Window (Dilip, 2026-12-30): shuruaat mein OFF — purane data
+  // mein joinOpen na ho to band hi rahega, Admin ON kare tab khulega.
+  state.settings = { whatsappLink: '', joinOpen: false, joinChangedBy: '', joinChangedAt: '', ...(parsed.settings || {}) };
   if (prunePhotos(state)) await save(state);
   return state;
 }
@@ -434,6 +437,15 @@ async function sendMemberChatPush(s, memberId, senderName, kind, msg, isRequest)
   if (changed) await save(s);
   return sent;
 }
+// Join Window (Dilip, 2026-12-30): Admin Panel se ON/OFF. ON ho tab
+// hi naye member join request bhej sakte hain; OFF ho to form ki jagah
+// "Join window is closed" dikhta hai aur server bhi request rokta hai.
+// Login wale member par koi asar nahi.
+const joinWindowOpen = s => !!(s.settings && s.settings.joinOpen === true);
+const publicSettings = s => ({ whatsappLink: (s.settings && s.settings.whatsappLink) || '',
+  joinOpen: joinWindowOpen(s),
+  joinChangedBy: (s.settings && s.settings.joinChangedBy) || '',
+  joinChangedAt: (s.settings && s.settings.joinChangedAt) || '' });
 function adminStatePayload(s) {
   return {
     ok: true,
@@ -461,6 +473,7 @@ function adminStatePayload(s) {
       complaints: (s.complaints||[]).length, feedback: (s.feedbacks||[]).length,
       maintenance: (s.maintenance||[]).length, equipment: (s.equipment||[]).length,
       notifications: (s.notifications||[]).length },
+    settings: publicSettings(s),
     emailSetup: { configured: !!emailProvider(), provider: emailProvider(), to: PIN_CODE_TO }
   };
 }
@@ -597,7 +610,7 @@ function publicState(s, me = null) {
       equipment: s.equipment || [],
       memberStats: {}, leaderboard: [], streakChampions: [],
       workout: workoutPlan(s), photos: [], trainer: null,
-      settings: s.settings, gym: GYM, pendingCount: 0, notifUnread: unreadCount(s)
+      settings: publicSettings(s), gym: GYM, pendingCount: 0, notifUnread: unreadCount(s)
     };
   }
   return {
@@ -624,7 +637,7 @@ function publicState(s, me = null) {
     workout: workoutPlan(s),
     photos: (s.photos || []).map(({ image, likedBy, ...ph }) => ({ ...ph,
       likes: (likedBy || []).length || ph.likes || 0, likedByMe: (likedBy || []).includes(me.id) })),
-    settings: s.settings,
+    settings: publicSettings(s),
     gym: GYM, trainer: trainerPayload(s, me),
     pendingCount: s.joinRequests.filter(r => r.status === 'pending').length,
     notifUnread: unreadCount(s)
@@ -789,7 +802,7 @@ export default async function handler(req, res) {
       'editMemberPhone','approve','reject','addMember','deleteMember','memberPinReset','noticeAdd',
       'noticeEdit','noticePin','noticeDelete','maintenanceAdd','maintenanceEdit','maintenanceDelete',
       'equipmentAdd','equipmentEdit','equipmentDelete','workoutSave','workoutReset','photoDelete',
-      'setWhatsapp','notifMarkRead','pushSubscribe','pushUnsubscribe','pushTest','adminEmailTest',
+      'setWhatsapp','setJoinWindow','notifMarkRead','pushSubscribe','pushUnsubscribe','pushTest','adminEmailTest',
       'adminPinChangeRequest','adminPinChangeConfirm','dangerDelete','dangerView','photoGet','complaintDelete','feedbackDelete']);
     if (ADMIN_ACTIONS.has(b.action) && b.pin && !adminTokenOk(s, b.adminToken)) {
       const left = adminLockLeft();
@@ -809,6 +822,8 @@ export default async function handler(req, res) {
     }
     switch (b.action) {
       case 'join': {
+        if (!joinWindowOpen(s))
+          return res.status(403).json({ error: 'Join window is closed. New join requests are not being accepted right now.' });
         if (s.joinRequests.filter(r => r.status === 'pending').length >= 100)
           return res.status(400).json({ error: 'Too many join requests are already pending. Please tell the IC Gym Cell directly.' });
         const { p, error } = validPerson(b);
@@ -1702,6 +1717,16 @@ export default async function handler(req, res) {
         ph.likes = ph.likedBy.length;
         await save(s);
         return res.status(200).json({ ok: true, id: ph.id, likes: ph.likes, liked: ph.likedBy.includes(me.id) });
+      }
+      case 'setJoinWindow': {
+        if (needAdmin()) return;
+        if (typeof b.open !== 'boolean')
+          return res.status(400).json({ error: 'Please choose ON or OFF for the Join Window.' });
+        if (!s.settings || typeof s.settings !== 'object') s.settings = { whatsappLink: '' };
+        s.settings.joinOpen = b.open;
+        s.settings.joinChangedBy = adminName();
+        s.settings.joinChangedAt = logAdmin(b.open ? 'Join window opened' : 'Join window closed');
+        break;
       }
       case 'setWhatsapp': {
         if (needAdmin()) return;

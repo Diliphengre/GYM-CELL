@@ -248,6 +248,7 @@ function applyLocks(){
  const locked=!me();
  ['attendance','gallery','chat','members','leaderboardTab','records'].forEach(id=>{const el=$(id);if(el)el.classList.toggle('locked',locked)});
  const jw=$('joinLoginWrap');if(jw)jw.style.display=me()?'none':'';
+ renderJoinWindow();
  const lb=$('loggedInBox'),lf=$('loginForm');
  if(lb&&lf){lb.style.display=me()?'':'none';lf.style.display=me()?'none':'';
   if(me())$('loggedInText').textContent='✅ Logged in as '+S.me.name+(S.me.batch?' • Batch '+S.me.batch:'')+' • '+S.me.shift+' shift. Your login stays saved on this device for 30 days.'}
@@ -293,9 +294,19 @@ document.addEventListener('click',e=>{
  if(menu&&!menu.hidden&&!e.target.closest('.profile-pic-wrap'))closePicMenu();
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closePicMenu()});
+// Join Window (Dilip, 2026-12-30): Admin ON kare tab hi join form
+// dikhega; OFF ho to form ki jagah "Join window is closed" aur login
+// waisa hi rahega. Server bhi band window mein request rokta hai.
+const joinWindowOpen=()=>!!(S&&S.settings&&S.settings.joinOpen===true);
+function renderJoinWindow(){
+ const open=joinWindowOpen();
+ const jf=$('joinFormWrap'),jc=$('joinClosedBox');
+ if(jf)jf.style.display=open?'':'none';
+ if(jc)jc.style.display=open?'none':'';
+}
 function renderProfile(){
  const box=$('profileBox');if(!box)return;
- if(!me()){box.innerHTML='<div class="card profile-hero"><div class="profile-avatar"><img src="logo.jpg" alt="GYM CELL logo"></div><div class="profile-name">Welcome to GYM CELL</div><p class="muted" style="margin:6px 0 0">Already a member? Login below. New here? Send a join request below — after approval your profile, streak and attendance will show here.</p></div>';return}
+ if(!me()){box.innerHTML='<div class="card profile-hero"><div class="profile-avatar"><img src="logo.jpg" alt="GYM CELL logo"></div><div class="profile-name">Welcome to GYM CELL</div><p class="muted" style="margin:6px 0 0">'+(joinWindowOpen()?'Already a member? Login below. New here? Send a join request below — after approval your profile, streak and attendance will show here.':'Already a member? Login below. The join window is closed right now.')+'</p></div>';return}
  const m=S.me,st=(S.memberStats||{})[m.id]||{};
  const req=m.profileRequest||null;
  const pending=req&&req.status==='pending'?req:null;

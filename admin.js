@@ -40,7 +40,7 @@ function adminBottomHtml(){
 // order as premium collapsible cards — pending work first and open,
 // then Members, Notices, Maintenance, Equipment, Workout, Gallery,
 // Recent admin actions, and the Notification | Face ID row last.
-const adminSecOpen=new Set(['join','profileReq','complaints','attendance']);
+const adminSecOpen=new Set(['joinWindow','join','profileReq','complaints','attendance']);
 function adminSectionToggled(key,open){if(open)adminSecOpen.add(key);else adminSecOpen.delete(key)}
 function organiseAdminPanel(){
  const box=$('adminBox');if(!box)return;
@@ -49,6 +49,7 @@ function organiseAdminPanel(){
  if(bottom){let n=bottom;while(n){const nx=n.nextSibling;bottomNodes.push(n);n=nx}}
  const groups={};const order=[];
  const defs=[
+  ['joinWindow','Join Window',/^Join Window$/],
   ['join','🙋 Pending join requests',/^Pending join requests/],
   ['profileReq','👤 Profile update requests',/^Profile update requests/],
   ['complaints','🛠️ Complaint & Demand',/^Complaint & Demand/],
@@ -96,13 +97,14 @@ function organiseAdminPanel(){
   const pending=['join','profileReq','complaints'].includes(key)?counts.reduce((a,b)=>a+b,0):0;
   const fbCount=key==='feedback'?((adminData&&adminData.feedbacks)||[]).length:0;
   const insideNow=key==='attendance'?((adminData&&adminData.visits)||[]).filter(v=>!v.outAt).length:0;
+  const joinOpenBadge=key==='joinWindow'?(((adminData&&adminData.settings)||S.settings||{}).joinOpen===true):null;
   const det=document.createElement('details');
   det.className='admin-sec'+(pending?' has-pending':'')+(key==='danger'?' danger-sec':'');
   det.open=adminSecOpen.has(key);
   det.setAttribute('ontoggle',"adminSectionToggled('"+key+"',this.open)");
   const sum=document.createElement('summary');
   sum.innerHTML='<span class="as-title">'+esc(g.title)+'</span>'
-   +(pending?'<span class="as-badge">'+pending+' pending</span>':fbCount?'<span class="as-badge" style="background:#b8860b">'+fbCount+'</span>':insideNow?'<span class="as-badge" style="background:#1a9e4b">'+insideNow+' inside now</span>':'')
+   +(pending?'<span class="as-badge">'+pending+' pending</span>':fbCount?'<span class="as-badge" style="background:#b8860b">'+fbCount+'</span>':insideNow?'<span class="as-badge" style="background:#1a9e4b">'+insideNow+' inside now</span>':joinOpenBadge!==null?'<span class="as-badge" style="background:'+(joinOpenBadge?'#1a9e4b':'#8a8a8a')+'">'+(joinOpenBadge?'ON':'OFF')+'</span>':'')
    +'<span class="as-chev">▾</span>';
   det.appendChild(sum);
   const body=document.createElement('div');body.className='admin-sec-body';

@@ -68,7 +68,22 @@ const HI = {
   'Mobile number': 'मोबाइल नंबर', 'Create a 4-digit PIN': '4 अंकों का PIN बनाएँ',
   'Remember this PIN. After approval you will login with your mobile number and this PIN.':
     'यह PIN याद रखें। मंज़ूरी के बाद आप अपने मोबाइल नंबर और इस PIN से लॉगिन करेंगे।',
-  'Send Join Request': 'जुड़ने का अनुरोध भेजें', 'Already a member? Login': 'पहले से सदस्य हैं? लॉगिन करें',
+  'Send Join Request': 'जुड़ने का अनुरोध भेजें',
+  'Join window is closed': 'जुड़ने की विंडो बंद है',
+  'New join requests are not being accepted right now. Please wait until the IC Gym Cell opens the join window. Already a member? Login below.':
+    'अभी नए जुड़ने के अनुरोध नहीं लिए जा रहे हैं। कृपया IC Gym Cell के जुड़ने की विंडो खोलने का इंतज़ार करें। पहले से सदस्य हैं? नीचे लॉगिन करें।',
+  'Already a member? Login below. The join window is closed right now.':
+    'पहले से सदस्य हैं? नीचे लॉगिन करें। जुड़ने की विंडो अभी बंद है।',
+  'Join window is closed. New join requests are not being accepted right now.':
+    'जुड़ने की विंडो बंद है। अभी नए जुड़ने के अनुरोध नहीं लिए जा रहे हैं।',
+  'Join Window': 'जुड़ने की विंडो',
+  'Join window is ON': 'जुड़ने की विंडो चालू है',
+  'Join window is OFF': 'जुड़ने की विंडो बंद है',
+  'New members can send a join request right now.': 'नए सदस्य अभी जुड़ने का अनुरोध भेज सकते हैं।',
+  'Join window is closed — new members cannot send a join request. Login for existing members keeps working.':
+    'जुड़ने की विंडो बंद है — नए सदस्य जुड़ने का अनुरोध नहीं भेज सकते। पुराने सदस्यों का लॉगिन चलता रहेगा।',
+  'Turn ON Join Window': 'जुड़ने की विंडो चालू करें',
+  'Turn OFF Join Window': 'जुड़ने की विंडो बंद करें', 'Already a member? Login': 'पहले से सदस्य हैं? लॉगिन करें',
   '4-digit PIN': '4 अंकों का PIN', 'Login': 'लॉगिन', 'Logout': 'लॉगआउट',
   '🔑 Forgot PIN? Contact Dilip Hengre': '🔑 PIN भूल गए? दिलीप हेंगरे से संपर्क करें',
   'Morning': 'सुबह', 'Evening': 'शाम', 'Morning shift': 'सुबह की शिफ़्ट', 'Evening shift': 'शाम की शिफ़्ट',
@@ -419,3 +434,16 @@ HI_PATTERNS.push(
 );
 Object.assign(HI, { 'Turn on': 'चालू करें', 'Home Screen app se on hoga': 'होम स्क्रीन ऐप से चालू होगा',
   'Is browser mein nahi chalega': 'इस ब्राउज़र में नहीं चलेगा', 'Phone settings mein band hai': 'फ़ोन सेटिंग में बंद है' });
+
+// Join Window ON/OFF (Dilip, 2026-12-30)
+Object.assign(HI, {
+  '✅ Join window is ON — new members can send a join request.':
+    '✅ जुड़ने की विंडो चालू है — नए सदस्य जुड़ने का अनुरोध भेज सकते हैं।',
+  'Join window is OFF — join window is closed for new members.':
+    'जुड़ने की विंडो बंद है — नए सदस्यों के लिए जुड़ने की विंडो बंद है।',
+  'Join window opened': 'जुड़ने की विंडो खोली',
+  'Join window closed': 'जुड़ने की विंडो बंद की',
+});
+HI_PATTERNS.push(
+  [/^Changed by (.*)$/, 'बदला: $1'],
+);

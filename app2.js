@@ -2,6 +2,7 @@
 // app.js so each file stays small enough to deploy.
 async function sendJoin(){
  if(busyJoin)return;
+ if(!joinWindowOpen())return show('Join window is closed. New join requests are not being accepted right now.',false);
  if(!$('jName').value.trim())return show('Please enter your full name.',false);
  if($('jBatch').value.trim()&&!/^\d{4}$/.test($('jBatch').value.trim()))return show('Batch must be a year like 2024, or leave it blank.',false);
  if(!$('jDesig').value.trim())return show('Please enter your designation (for example MBBS).',false);
@@ -406,6 +407,8 @@ function renderAdmin(){
  ${(adminData.adminLog||[]).length?`<div class="notif-card"><div class="notif-head"><span class="notif-big">🧾</span><div><h3 style="margin:0">Recent admin actions</h3>
  <p class="muted" style="margin:2px 0 0">Who approved or changed what, with the time.</p></div></div>
  ${(adminData.adminLog||[]).slice(0,15).map(l=>`<div class="admin-log-item"><span style="flex:1"><b>${esc(l.text)}</b><br><span class="muted">By ${esc(l.by||'Admin')} • ${fmt(l.at)}</span></span></div>`).join('')}</div>`:''}
+ <h3>Join Window</h3>
+ ${joinWindowAdminHtml()}
  <h3>Pending join requests (${reqs.length})</h3>
  ${reqs.length?reqs.map(r=>`<div class="card"><b>${esc(r.name)}</b><br>${batchTag(r.batch)}<span class="tag">${esc(r.shift)}</span><span class="tag">${esc(r.designation)}</span><br><span class="muted">+91 ${esc(phoneDigits(r.phone))} • ${fmt(r.createdAt)}</span>
  <div class="row" style="margin-top:10px"><button class="btn small green" onclick="decide('${r.id}','approve')">Approve</button><button class="btn small" onclick="decide('${r.id}','reject')">Reject</button></div></div>`).join(''):'<p class="muted">No pending requests.</p>'}
@@ -560,6 +563,26 @@ function saveWorkout(){adminWorkoutDay=$('woDay').value;
 function resetWorkout(){adminWorkoutDay=$('woDay').value;
  if(confirm('Reset this day to the default workout plan?'))adminAct({action:'workoutReset',day:adminWorkoutDay},'Workout reset to default.')}
 async function adminAct(body,msg){if(!adminUnlocked||(!adminPin&&!adminToken)){show('🔒 Admin Panel is locked. Enter your PIN to open it.',false);return}if(!adminName){askAdminWho();show('👋 Please choose who is in the Admin Panel first.',false);return}try{const d=await api({...body,pin:pin(),adminToken,adminName});if(d.state)S=d.state;try{adminData=await api({action:'adminState',pin:pin(),adminToken})}catch(e){render();show(msg+' (Admin list could not refresh — please lock and reopen the Admin Panel.)');return}render();renderAdmin();show(msg)}catch(e){if(/Wrong admin PIN/i.test(e.message))lockAdmin(false);show(e.message,false)}}
+// Join Window ON/OFF (Dilip, 2026-12-30): alag saaf switch Admin
+// Panel mein. ON = naye member join request bhej sakte hain, OFF =
+// form ki jagah "Join window is closed". Badalne wale ka naam
+// Recent admin actions + yahin Changed by mein aata hai.
+function joinWindowAdminHtml(){
+ const st=(adminData&&adminData.settings)||S.settings||{};
+ const open=st.joinOpen===true;
+ return `<div class="card join-window-card">
+ <div class="join-window-row">
+  <div class="join-window-main"><b>Join window is ${open?'ON':'OFF'}</b>
+  <p class="muted" style="margin:4px 0 0">${open?'New members can send a join request right now.':'Join window is closed — new members cannot send a join request. Login for existing members keeps working.'}</p>
+  ${st.joinChangedBy?`<div class="by-line">Changed by ${esc(st.joinChangedBy)} • ${fmt(st.joinChangedAt)}</div>`:''}</div>
+  <button type="button" class="join-switch ${open?'on':''}" role="switch" aria-checked="${open}" aria-label="Join Window" onclick="setJoinWindow(${open?'false':'true'})"><span class="join-switch-knob"></span></button>
+ </div>
+ <div class="row" style="margin-top:12px"><button class="btn small ${open?'grey':'green'}" onclick="setJoinWindow(${open?'false':'true'})">${open?'Turn OFF Join Window':'Turn ON Join Window'}</button></div>
+ </div>`;
+}
+function setJoinWindow(open){
+ adminAct({action:'setJoinWindow',open},open?'✅ Join window is ON — new members can send a join request.':'Join window is OFF — join window is closed for new members.');
+}
 const decide=(id,a)=>adminAct({action:a,id},a==='approve'?('✅ Approved by '+adminName+' — member added.'):('❌ Rejected by '+adminName+'.'));
 const decideProfile=(id,decision)=>adminAct({action:'profileUpdateDecide',id,decision},decision==='approve'?('✅ Profile update approved by '+adminName+'.'):('❌ Profile update rejected by '+adminName+'.'));
 const decideComplaint=(id,a)=>adminAct({action:a,id},a==='complaintApprove'?('✅ Approved by '+adminName+'.'):('❌ Rejected by '+adminName+'.'));
