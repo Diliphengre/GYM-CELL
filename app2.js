@@ -293,7 +293,7 @@ async function markNotifsSeen(){
  }catch(e){/* badge stays; next panel open retries */}
  notifSeenBusy=false;
 }
-const NOTIF_ICONS={join:'🙋',complaint:'🛠️',photo:'📸',chat:'🚫',profile:'👤',test:'🔔',admin:'✅'};
+const NOTIF_ICONS={join:'🙋',complaint:'🛠️',photo:'📸',chat:'🚫',profile:'👤',test:'🔔',admin:'✅',feedback:'⭐'};
 function notifCardHtml(){
  const list=(adminData&&adminData.notifications)||[];
  const unread=(adminData&&adminData.notifUnread)||0;
@@ -421,7 +421,13 @@ function renderAdmin(){
  <p>${esc(c.detail)}</p>
  ${c.hasImage?`<img class="notice-thumb" data-complaint-img="${esc(c.id)}" alt="${esc(c.machine)}" loading="lazy" onclick="openNoticeImage(this.src)">`:''}
  ${c.decidedBy?`<div class="by-line">${c.status==='approved'?'✅ Approved':'❌ Rejected'} by ${esc(c.decidedBy)} • ${fmt(c.decidedAt)}</div>`:''}
- ${c.status==='pending'?`<div class="row" style="margin-top:10px"><button class="btn small green" onclick="decideComplaint('${c.id}','complaintApprove')">Approve</button><button class="btn small" onclick="decideComplaint('${c.id}','complaintReject')">Reject</button></div>`:''}<button class="btn small grey" style="margin-top:8px" onclick="downloadApplicationPdf('${c.id}')">⬇ Download Application (PDF)</button></div>`).join(''):'<p class="muted">No complaints or demands yet.</p>'}
+ ${c.status==='pending'?`<div class="row" style="margin-top:10px"><button class="btn small green" onclick="decideComplaint('${c.id}','complaintApprove')">Approve</button><button class="btn small" onclick="decideComplaint('${c.id}','complaintReject')">Reject</button></div>`:''}<div class="row" style="margin-top:8px"><button class="btn small grey" onclick="downloadApplicationPdf('${c.id}')">⬇ Download Application (PDF)</button><button class="btn small" onclick="delComplaint('${c.id}')">🗑️ Delete</button></div></div>`).join(''):'<p class="muted">No complaints or demands yet.</p>'}
+ <h3>Feedback (${(adminData.feedbacks||[]).length})</h3>
+ ${(adminData.feedbacks||[]).length?(adminData.feedbacks||[]).map(f=>`<div class="card"><b>${esc(f.name)}</b>
+ <span class="tag" style="color:#ffd97a">${'★'.repeat(Math.max(0,Math.min(5,f.rating||0)))}${'☆'.repeat(5-Math.max(0,Math.min(5,f.rating||0)))}</span><br>
+ <span class="muted">${f.batch?'Batch '+esc(f.batch)+' • ':''}${f.shift?esc(f.shift)+' shift • ':''}${fmt(f.createdAt)}</span>
+ <p>${esc(f.message)}</p>
+ <div style="margin-top:8px"><button class="btn small" onclick="delFeedback('${f.id}')">🗑️ Delete feedback</button></div></div>`).join(''):'<p class="muted">No feedback yet. Students can send feedback from the Feedback tab.</p>'}
  <h3>Attendance Records</h3><div id="adminAttendanceBox"></div>
  <h3>Download Record</h3>
  <p class="muted">Choose a month and download the full monthly attendance record — every student, batch, shift, mobile, visit days and entry/exit times.</p>

@@ -27,7 +27,7 @@ function workoutPlan(s) {
   }
   return plan;
 }
-const empty = () => ({ adminPinHash: '', adminPinSalt: '', pinChange: null, pinForgot: null, members: [], visits: [], joinRequests: [], notices: [], maintenance: [], equipment: [], complaints: [], workout: {}, photos: [], pendingPhotos: [], settings: { whatsappLink: '' }, sessions: [], loginFails: {}, adminCreds: [], adminSessions: [], webauthnChallenges: [], notifications: [], pushSubs: [], profileRequests: [], adminLog: [], chats: [] });
+const empty = () => ({ adminPinHash: '', adminPinSalt: '', pinChange: null, pinForgot: null, members: [], visits: [], joinRequests: [], notices: [], maintenance: [], equipment: [], complaints: [], feedbacks: [], workout: {}, photos: [], pendingPhotos: [], settings: { whatsappLink: '' }, sessions: [], loginFails: {}, adminCreds: [], adminSessions: [], webauthnChallenges: [], notifications: [], pushSubs: [], profileRequests: [], adminLog: [], chats: [] });
 
 async function load() {
   // get() returns null only when the state file does not exist yet (first run).
@@ -412,6 +412,7 @@ function adminStatePayload(s) {
     complaints: [...(s.complaints || [])].sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) || Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 100)
       .map(({ image, ...c }) => ({ ...c, hasImage: !!image })),
     profileRequests: (s.profileRequests || []).filter(r => r.status === 'pending'),
+    feedbacks: [...(s.feedbacks || [])].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 100),
     members: s.members.map(({ pinHash, pinSalt, deviceHash, profilePic, email, ...m }) => ({ ...m, hasPin: !!pinHash, hasPic: !!profilePic,
       chatWarnings: m.chatWarnings || 0, chatBlocked: !!m.chatBlocked })),
     adminCreds: (s.adminCreds || []).map(c => ({ id: c.id, label: c.label, createdAt: c.createdAt })),
@@ -682,7 +683,7 @@ export default async function handler(req, res) {
       'noticeEdit','noticePin','noticeDelete','maintenanceAdd','maintenanceEdit','maintenanceDelete',
       'equipmentAdd','equipmentEdit','equipmentDelete','workoutSave','workoutReset','photoDelete',
       'setWhatsapp','notifMarkRead','pushSubscribe','pushUnsubscribe','pushTest','adminEmailTest',
-      'adminPinChangeRequest','adminPinChangeConfirm','resetData','photoGet']);
+      'adminPinChangeRequest','adminPinChangeConfirm','resetData','photoGet','complaintDelete','feedbackDelete']);
     if (ADMIN_ACTIONS.has(b.action) && b.pin && !adminTokenOk(s, b.adminToken)) {
       const left = adminLockLeft();
       if (left) return res.status(429).json({ error: 'Too many wrong PIN tries. Please wait ' + left + ' seconds and try again.' });
@@ -848,12 +849,66 @@ export default async function handler(req, res) {
         c.decidedBy = adminName(); c.decidedAt = decidedAt;
         if (b.action === 'complaintApprove') {
           if (!Array.isArray(s.maintenance)) s.maintenance = [];
-          const entry = { id: uid(), type: c.type || 'complaint', title: c.machine, description: c.detail, status: 'Pending', cost: 0,
+          const entry = { id: uid(), complaintId: c.id, type: c.type || 'complaint', title: c.machine, description: c.detail, status: 'Pending', cost: 0,
             date: dayIST(c.createdAt), createdAt: c.createdAt, reportedBy: c.name, phone: c.phone || '',
             approvedBy: adminName(), approvedAt: decidedAt };
           if (c.image) entry.image = c.image;
           s.maintenance.unshift(entry);
         }
+        break;
+      }
+      case 'complaintDelete': {
+        if (needAdmin()) return;
+        if (!Array.isArray(s.complaints)) s.complaints = [];
+        const idx = s.complaints.findIndex(x => x.id === b.id);
+        if (idx < 0) return res.status(400).json({ error: 'Complaint / demand not found.' });
+        const c = s.complaints[idx];
+        const typeLabel = c.type === 'demand' ? 'Demand' : 'Complaint';
+        s.complaints.splice(idx, 1);
+        // Approved complaint ki Maintenance entry bhi saath delete ho,
+        // warna list mein wohi cheez bachi rahegi (purani entry mein
+        // complaintId nahi hai, isliye exact match se bhi dhoondho).
+        if (Array.isArray(s.maintenance)) {
+          s.maintenance = s.maintenance.filter(m => !(m.complaintId === c.id ||
+            (c.status === 'approved' && !m.complaintId && m.title === c.machine &&
+             m.description === c.detail && m.reportedBy === c.name)));
+        }
+        logAdmin(typeLabel + ' deleted: ' + c.machine);
+        break;
+      }
+      case 'feedbackAdd': {
+        if (!Array.isArray(s.feedbacks)) s.feedbacks = [];
+        if (s.feedbacks.length >= 200)
+          return res.status(400).json({ error: 'Too much feedback is already waiting. Please tell the IC Gym Cell directly.' });
+        if (String(b.name || '').length > 80 || String(b.message || '').length > 1000)
+          return res.status(400).json({ error: 'Please keep your name and feedback shorter.' });
+        const rating = Number(b.rating);
+        if (!Number.isInteger(rating) || rating < 1 || rating > 5)
+          return res.status(400).json({ error: 'Please choose a star rating (1 to 5 stars).' });
+        const message = clean(b.message, 1000);
+        if (!message) return res.status(400).json({ error: 'Please write your feedback.' });
+        // Logged-in member: naam apne record se, dusre ka naam nahi chalega.
+        const name = me ? me.name : clean(b.name, 80);
+        if (!name) return res.status(400).json({ error: 'Your name is required.' });
+        const dup = s.feedbacks.some(f => f.name === name && f.message === message &&
+          Date.now() - Date.parse(f.createdAt) < 10 * 60 * 1000);
+        if (dup) return res.status(400).json({ error: 'This feedback was already sent. Thank you!' });
+        s.feedbacks.unshift({ id: uid(), name, memberId: me ? me.id : '',
+          batch: me ? (me.batch || '') : '', shift: me ? (me.shift || '') : '',
+          rating, message, createdAt: new Date().toISOString() });
+        s.feedbacks = s.feedbacks.slice(0, 200);
+        notify('feedback', 'New feedback received',
+          name + ' gave ' + rating + '-star feedback. Open the Admin Panel to read it.');
+        break;
+      }
+      case 'feedbackDelete': {
+        if (needAdmin()) return;
+        if (!Array.isArray(s.feedbacks)) s.feedbacks = [];
+        const idx = s.feedbacks.findIndex(x => x.id === b.id);
+        if (idx < 0) return res.status(400).json({ error: 'Feedback not found.' });
+        const f = s.feedbacks[idx];
+        s.feedbacks.splice(idx, 1);
+        logAdmin('Feedback deleted: ' + f.name + ' (' + f.rating + ' stars)');
         break;
       }
       case 'adminState': {

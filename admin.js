@@ -55,6 +55,7 @@ function organiseAdminPanel(){
   ['attendance','🗓️ Attendance Records',/^Attendance Records/],
   ['download','⬇️ Download Record',/^Download Record/],
   ['certificate','🏆 Monthly Certificate',/^Monthly Certificate/],
+  ['feedback','⭐ Feedback',/^Feedback \(/],
   ['members','👥 Members',/^(Members \(|Add member directly|Chat blocked members)/],
   ['notices','📢 Notices',/^(Post a notice|Manage notices)/],
   ['maintenance','🔧 Maintenance',/^Maintenance record/],
@@ -93,6 +94,7 @@ function organiseAdminPanel(){
   g.subs.sort((a,b)=>a.prio-b.prio);
   const counts=g.subs.map(x=>{const m=x.title.match(/\((\d+)\)/);return m?Number(m[1]):0});
   const pending=['join','profileReq','complaints'].includes(key)?counts.reduce((a,b)=>a+b,0):0;
+  const fbCount=key==='feedback'?((adminData&&adminData.feedbacks)||[]).length:0;
   const insideNow=key==='attendance'?((adminData&&adminData.visits)||[]).filter(v=>!v.outAt).length:0;
   const det=document.createElement('details');
   det.className='admin-sec'+(pending?' has-pending':'')+(key==='danger'?' danger-sec':'');
@@ -100,7 +102,7 @@ function organiseAdminPanel(){
   det.setAttribute('ontoggle',"adminSectionToggled('"+key+"',this.open)");
   const sum=document.createElement('summary');
   sum.innerHTML='<span class="as-title">'+esc(g.title)+'</span>'
-   +(pending?'<span class="as-badge">'+pending+' pending</span>':insideNow?'<span class="as-badge" style="background:#1a9e4b">'+insideNow+' inside now</span>':'')
+   +(pending?'<span class="as-badge">'+pending+' pending</span>':fbCount?'<span class="as-badge" style="background:#b8860b">'+fbCount+'</span>':insideNow?'<span class="as-badge" style="background:#1a9e4b">'+insideNow+' inside now</span>':'')
    +'<span class="as-chev">▾</span>';
   det.appendChild(sum);
   const body=document.createElement('div');body.className='admin-sec-body';
@@ -737,14 +739,18 @@ async function makeCertificateBlob(cert){
  ops.push(center('Your consistency and discipline inspire every student of GMC Barmer. Keep going!',H-402,12,false,GREY));
  // signatures
  const dateStr=new Date().toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'long',year:'numeric'});
- ops.push(center('Date: '+dateStr,104,11.5,false,DARK));
+ ops.push(center('Date: '+dateStr,168,11.5,false,DARK));
+ // Teen signature ki khali jagah (Dilip, 2026-12-30): IC Gym Cell,
+ // Sports Incharge, Principal and Controller. Signature sir baad mein
+ // bhejenge, tab seedha certificate par lagenge — upload option nahi hai.
  const sig=(cx,name2,post)=>{
-  ops.push('0.9 w '+GREY+' RG '+(cx-95)+' 132 m '+(cx+95)+' 132 l S');
-  ops.push(pdfTextC(name2,Math.max(30,cx-pdfClean(name2).length*12*0.28),114,12,true,DARK));
-  ops.push(pdfTextC(post,Math.max(30,cx-pdfClean(post).length*10.5*0.28),98,10.5,false,GREY));
+  ops.push('0.9 w '+GREY+' RG '+(cx-100)+' 132 m '+(cx+100)+' 132 l S');
+  ops.push(pdfTextC(name2,Math.max(30,cx-pdfClean(name2).length*11.5*0.28),114,11.5,true,DARK));
+  ops.push(pdfTextC(post,Math.max(30,cx-pdfClean(post).length*9.5*0.28),98,9.5,false,GREY));
  };
- sig(215,'Dilip Hengre','Nursing Officer / IC Gym Cell, GMC Barmer');
- sig(W-215,'Dr. Anoop Singh Gurjar','Principal and Controller, GMC Barmer');
+ sig(170,'Dilip Hengre','Nursing Officer / IC Gym Cell');
+ sig(CX,'Dr. Yog Prakash Bairwa','Assistant Professor & Sports Incharge');
+ sig(W-170,'Dr. Anoop Singh Gurjar','Principal and Controller, GMC Barmer');
  ops.push(center('GYM CELL - Government Medical College, Barmer',66,9,false,GREY));
  return buildPdfBlob([{ops,images,w:W,h:H}]);
 }
@@ -800,3 +806,47 @@ function fillComplaintForm(){
  const set=(id,v)=>{const el=$(id);if(el&&v&&!el.value)el.value=v};
  set('cName',S.me.name);set('cBatch',S.me.batch);set('cShift',S.me.shift);set('cPhone',phoneDigits(S.me.phone));
 }
+
+// ---------- Feedback form (Dilip, 2026-12-30) ----------
+// Naam login member ka apne aap, sitaare rating, message Admin Panel mein.
+let feedbackStars=0,busyFeedback=false;
+function setFeedbackStars(n){
+ feedbackStars=n;buzzTick();
+ document.querySelectorAll('#fbStars .star-btn').forEach(b=>{
+  const on=Number(b.dataset.star)<=n;
+  b.textContent=on?'★':'☆';b.classList.toggle('on',on);
+ });
+ const tx=$('fbStarText');
+ if(tx)tx.textContent=['','1 star','2 stars','3 stars','4 stars','5 stars'][n]||'Tap the stars';
+}
+function fillFeedbackForm(){
+ if(!me())return;
+ const el=$('fbName');
+ if(el&&S.me.name&&!el.value)el.value=S.me.name;
+}
+async function sendFeedback(){
+ if(busyFeedback)return;
+ if(!me()&&!$('fbName').value.trim())return show('Please enter your name.',false);
+ if(!feedbackStars)return show('Please choose a star rating.',false);
+ if(!$('fbMsg').value.trim())return show('Please write your feedback.',false);
+ busyFeedback=true;
+ try{
+  const d=await api({action:'feedbackAdd',name:$('fbName').value,rating:feedbackStars,message:$('fbMsg').value});
+  S=d.state;render();
+  $('fbMsg').value='';setFeedbackStars(0);
+  if(!me())$('fbName').value='';
+  show('⭐ Thank you! Your feedback has been sent to the IC Gym Cell.');
+ }catch(e){show(e.message,false)}
+ busyFeedback=false;
+}
+const delFeedback=id=>{
+ const f=((adminData&&adminData.feedbacks)||[]).find(x=>x.id===id);
+ if(confirm('Delete this feedback'+(f?' from '+f.name:'')+'? This cannot be undone.'))
+  adminAct({action:'feedbackDelete',id},'Feedback deleted.');
+};
+const delComplaint=id=>{
+ const c=((adminData&&adminData.complaints)||[]).find(x=>x.id===id);
+ const label=c?(c.type==='demand'?'demand':'complaint'):'complaint / demand';
+ if(confirm('Delete this '+label+(c?' about "'+c.machine+'"':'')+'?'+(c&&c.status==='approved'?' Its Maintenance list entry will also be deleted.':'')+' This cannot be undone.'))
+  adminAct({action:'complaintDelete',id},'🗑️ '+(label==='demand'?'Demand':'Complaint')+' deleted.');
+};

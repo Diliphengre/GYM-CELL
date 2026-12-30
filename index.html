@@ -156,6 +156,14 @@
 <section id="notices"><h2>Important Notices</h2><div id="noticeList"></div></section>
 
 <section id="more"><h2>Feedback</h2>
+<p class="muted">How is your gym experience? Give stars and write your feedback — it goes straight to the IC Gym Cell.</p>
+<label>Your name</label><input id="fbName" autocomplete="name" maxlength="80">
+<label>Your rating</label>
+<div class="star-row" id="fbStars" role="radiogroup" aria-label="Star rating">
+<button type="button" class="star-btn" data-star="1" onclick="setFeedbackStars(1)" aria-label="1 star">☆</button><button type="button" class="star-btn" data-star="2" onclick="setFeedbackStars(2)" aria-label="2 stars">☆</button><button type="button" class="star-btn" data-star="3" onclick="setFeedbackStars(3)" aria-label="3 stars">☆</button><button type="button" class="star-btn" data-star="4" onclick="setFeedbackStars(4)" aria-label="4 stars">☆</button><button type="button" class="star-btn" data-star="5" onclick="setFeedbackStars(5)" aria-label="5 stars">☆</button>
+<span class="muted" id="fbStarText">Tap the stars</span></div>
+<label>Your feedback</label><textarea id="fbMsg" rows="3" maxlength="1000" placeholder="What do you like? What should improve?"></textarea>
+<button class="btn" onclick="sendFeedback()">Send Feedback</button>
 <h2 style="margin-top:22px">WhatsApp Group</h2><div id="waBox"></div>
 <h2 style="margin-top:22px">App QR Code</h2><p class="muted">Print or share this QR. Scanning it opens this app.</p>
 <div class="qr app-qr" id="appQr" role="img" aria-label="GYM CELL app QR code"></div>

@@ -427,6 +427,7 @@ function renderRecords(){
 }
 function renderMaintenance(){
  fillComplaintForm();
+ fillFeedbackForm();
  $('equipmentOptions').innerHTML=(S.equipment||[]).map(e=>`<option value="${esc(e.name)}">`).join('');
  const list=S.maintenance||[];
  const pending=list.filter(m=>m.status!=='Done').length;
