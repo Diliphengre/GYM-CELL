@@ -75,9 +75,12 @@ const batchMatch=(m,val)=>!val||(val==='__none__'?!m.batch:m.batch===val);
 const BADGES=[[100,'👑 100-Day Legend'],[60,'💎 60-Day Diamond'],[30,'🏆 30-Day Champion'],[15,'⭐ 15-Day Star'],[7,'🔥 7-Day Streak'],[3,'✨ 3-Day Streak']];
 const badgeFor=streak=>{const b=BADGES.find(x=>streak>=x[0]);return b?b[1]:''};
 const streakOfMember=id=>((S.memberStats||{})[id]||{}).streak||0;
+// Jalti hui animated flame (Dilip, 2026-12-30): narangi-peeli-safed
+// aag, hilti-jalti animation + glow. Apni banayi SVG hai.
+const flameSvg=(cls='')=>`<svg class="flame-svg ${cls}" viewBox="0 0 24 30" aria-hidden="true"><path class="fl-out" d="M12 1c1.2 4.8 6.5 7.6 6.5 13.4A6.5 6.5 0 0 1 5.5 14.4C5.5 10.9 7.4 8.6 8.7 6.2c.5 1.5 1.3 2.6 2.5 3.4C10.7 6.6 11 3.6 12 1z"/><path class="fl-mid" d="M12 8.2c.8 3 4 4.9 4 8.3a4 4 0 0 1-8 0c0-2.2 1.2-3.7 2-5.2.3.9.8 1.6 1.5 2.1-.3-1.8-.1-3.5.5-5.2z"/><path class="fl-in" d="M12 15.2c.5 1.6 2 2.5 2 4.2a2 2 0 0 1-4 0c0-1.2.7-2 1.1-2.8.2.5.4.9.8 1.2-.1-.9 0-1.8.1-2.6z"/></svg>`;
 function streakTag(id){const st=streakOfMember(id);if(!st)return '';
  const badge=badgeFor(st);
- return `<span class="tag streak">${st} 🔥</span>`+(badge?`<span class="tag badge">${badge}</span>`:'')}
+ return `<span class="tag streak">${st} ${flameSvg('flame-sm')}</span>`+(badge?`<span class="tag badge">${badge}</span>`:'')}
 // Today's Workout helpers (IST day)
 const WO_DAYS=[['mon','Monday'],['tue','Tuesday'],['wed','Wednesday'],['thu','Thursday'],['fri','Friday'],['sat','Saturday'],['sun','Sunday']];
 const todayKeyIST=()=>{const wd=new Date().toLocaleDateString('en-US',{timeZone:'Asia/Kolkata',weekday:'short'});
@@ -106,7 +109,7 @@ function renderDashboard(){
  const flame=$('dashFlame');if(!flame)return;
  const st=me()?((S.memberStats||{})[S.me.id]||{}):{};
  const streak=st.streak||0;
- flame.className='dash-flame'+(streak?'':' f0');
+ flame.className='dash-flame'+(streak?'':' f0');flame.innerHTML=flameSvg('flame-lg');
  $('dashStreakNum').textContent=me()?(streak+' '+(streak===1?'day':'days')):'–';
  $('dashStreakSub').textContent=!me()?'Login to see your streak'
   :(st.todayDone?'Streak safe 🔥 Today\'s attendance is marked!'
@@ -137,7 +140,7 @@ function renderMyStreak(){
             :'<div class="ms-status">Mark your attendance today and start a new streak 🔥</div>');
  box.innerHTML=`<div class="card mystreak"><b>🔥 My Streak</b>
  <div class="muted">${esc(m.name)}</div>
- <div style="margin-top:12px"><span class="ms-flame ${flameCls}">🔥</span></div>
+ <div style="margin-top:12px"><span class="ms-flame ${flameCls}">${flameSvg('flame-lg')}</span></div>
  <div class="ms-num">${streak} ${streak===1?'day':'days'}</div>
  ${badge?`<span class="tag badge" style="font-size:13px">${badge}</span>`:''}
  <div class="ms-week">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((d,i)=>{
@@ -149,7 +152,7 @@ function renderMyStreak(){
  ${status}
  <div style="text-align:left;margin-top:14px"><span class="muted">${next?`Next badge: <b>${next}-Day</b> — only <b>${next-streak} ${next-streak===1?'day':'days'}</b> to go!`:'You have earned the highest badge 👑'}</span>
  <div class="ms-bar"><i style="width:${pct}%"></i></div>
- <span class="muted">Best streak: <b>${st.bestStreak||0} 🔥</b> • Total visit days: <b>${st.days||0}</b></span></div>
+ <span class="muted">Best streak: <b>${st.bestStreak||0} ${flameSvg('flame-sm')}</b> • Total visit days: <b>${st.days||0}</b></span></div>
  </div>`;
 }
 function pickMyStreak(id){myStreakId=id;try{localStorage.setItem('gymcell-my-streak',id)}catch(e){}renderMyStreak()}
@@ -159,7 +162,7 @@ function renderStreakChampions(){
  <br><span class="muted">Longest current streak — come every day and keep the flame burning!</span>
  ${list.length?list.map((x,i)=>`<div class="lb-row"><div class="lb-rank ${i<3?'r'+(i+1):''}">${i+1}</div>
   <div class="lb-main"><b>${esc(x.name)}</b><br>${batchTag(x.batch)}<span class="tag">${esc(x.shift)} shift</span>${badgeFor(x.streak)?`<span class="tag badge">${badgeFor(x.streak)}</span>`:''}</div>
-  <div class="lb-days" style="font-size:19px">${esc(x.streak)} 🔥<span>${x.streak===1?'day':'days'} streak</span></div></div>`).join('')
+  <div class="lb-days" style="font-size:19px">${esc(x.streak)} ${flameSvg('flame-sm')}<span>${x.streak===1?'day':'days'} streak</span></div></div>`).join('')
  :'<p class="muted">No streaks yet. Mark your attendance today and become the first Streak Champion! 🔥</p>'}
  </div>`;
 }
@@ -362,7 +365,7 @@ function renderProfile(){
    <div class="profile-row"><span class="pr-label">Designation</span><span class="pr-value">${esc(m.designation||'—')}</span></div>
    <div class="profile-row"><span class="pr-label">Joined</span><span class="pr-value">${fmtDate(m.createdAt)}</span></div>
    ${m.approvedBy?`<div class="profile-row"><span class="pr-label">Approved by</span><span class="pr-value">${esc(m.approvedBy)}</span></div>`:''}
-   <div class="profile-row"><span class="pr-label">Streak</span><span class="pr-value">${st.streak||0} 🔥 (best ${st.bestStreak||0})</span></div>
+   <div class="profile-row"><span class="pr-label">Streak</span><span class="pr-value">${st.streak||0} ${flameSvg('flame-sm')} (best ${st.bestStreak||0})</span></div>
    <div class="profile-row"><span class="pr-label">Total visit days</span><span class="pr-value">${st.days||0}</span></div>
   </div>
  </div>
@@ -457,7 +460,7 @@ function renderLeaderboard(){
  $('leaderboard').innerHTML=`<div class="card"><b>Regular Members — This Month</b>
  <br><span class="muted">${esc(month)} • Most visit days this month</span>
  ${list.length?list.map((x,i)=>`<div class="lb-row"><div class="lb-rank ${i<3?'r'+(i+1):''}">${i+1}</div>
-  <div class="lb-main"><b>${esc(x.name)}</b>${i<3?`<button class="cert-ic" title="Download certificate" aria-label="Download certificate for ${esc(x.name)}" onclick="downloadLeaderboardCertificate('${esc(x.memberId)}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="5.2"/><path d="M8.8 13.2 7 21l5-2.6L17 21l-1.8-7.8"/><path d="m9.6 9 1.7 1.7 3.1-3.2"/></svg></button>`:''}<br>${batchTag(x.batch)}<span class="tag">${esc(x.shift)} shift</span>${x.streak?`<span class="tag streak">${esc(x.streak)} 🔥</span>`:''}${badgeFor(x.streak||0)?`<span class="tag badge">${badgeFor(x.streak)}</span>`:''}</div>
+  <div class="lb-main"><b>${esc(x.name)}</b>${i<3?`<button class="cert-ic" title="Download certificate" aria-label="Download certificate for ${esc(x.name)}" onclick="downloadLeaderboardCertificate('${esc(x.memberId)}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="5.2"/><path d="M8.8 13.2 7 21l5-2.6L17 21l-1.8-7.8"/><path d="m9.6 9 1.7 1.7 3.1-3.2"/></svg></button>`:''}<br>${batchTag(x.batch)}<span class="tag">${esc(x.shift)} shift</span>${x.streak?`<span class="tag streak">${esc(x.streak)} ${flameSvg('flame-sm')}</span>`:''}${badgeFor(x.streak||0)?`<span class="tag badge">${badgeFor(x.streak)}</span>`:''}</div>
   <div class="lb-days">${esc(x.days)} ${x.days===1?'day':'days'}<span>${esc(x.entries)} ${x.entries===1?'entry':'entries'}</span></div></div>`).join('')
  :'<p class="muted">No visits yet this month. Be the first regular member!</p>'}
  </div>`;
@@ -546,7 +549,7 @@ function renderRecords(){
  $('memberRecords').innerHTML=list.length?list.map(m=>{const st=stats[m.id]||{days:0,totalVisits:0,lastVisit:null};
   return `<div class="card"><b>${esc(m.name)}</b><br>
   ${batchTag(m.batch)}<span class="tag">${esc(m.shift)} shift</span><span class="tag">${esc(m.designation)}</span>${streakTag(m.id)}
-  <br><span class="muted">Joined: ${fmtDate(m.createdAt)} • Days visited: <b>${st.days}</b> • Total entries: ${st.totalVisits} • Last visit: ${st.lastVisit?fmt(st.lastVisit):'Never'}<br>Streak: <b>${st.streak||0} 🔥</b>${badgeFor(st.streak||0)?' • '+badgeFor(st.streak):''} • Best streak: <b>${st.bestStreak||0} 🔥</b></span></div>`}).join('')
+  <br><span class="muted">Joined: ${fmtDate(m.createdAt)} • Days visited: <b>${st.days}</b> • Total entries: ${st.totalVisits} • Last visit: ${st.lastVisit?fmt(st.lastVisit):'Never'}<br>Streak: <b>${st.streak||0} ${flameSvg('flame-sm')}</b>${badgeFor(st.streak||0)?' • '+badgeFor(st.streak):''} • Best streak: <b>${st.bestStreak||0} ${flameSvg('flame-sm')}</b></span></div>`}).join('')
   :'<p class="muted">No member record found.</p>';
 }
 function renderMaintenance(){

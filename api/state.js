@@ -443,6 +443,32 @@ async function sendMemberChatPush(s, memberId, senderName, kind, msg, isRequest)
   if (changed) await save(s);
   return sent;
 }
+// Feedback reply push (Dilip, 2026-12-30): Admin reply kare to jis
+// member ne feedback diya uske phone par notification, app band ho
+// tab bhi (permission ho to). Tap par Feedback tab khulta hai.
+async function sendMemberFeedbackPush(s, memberId, replyBy) {
+  if (!process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) return 0;
+  const subs = (s.memberPushSubs || []).filter(x => x.memberId === memberId);
+  if (!subs.length) return 0;
+  const payload = JSON.stringify({ title: 'GYM CELL — Feedback reply',
+    body: (replyBy || 'IC Gym Cell') + ' replied to your feedback. Tap to read it.',
+    url: '/#more', tag: 'gymcell-feedback-reply' });
+  let sent = 0, changed = false;
+  for (const sub of subs) {
+    try {
+      const aud = new URL(sub.endpoint).origin;
+      const res = await fetch(sub.endpoint, { method: 'POST', headers: {
+        Authorization: 'vapid t=' + vapidJwt(aud) + ', k=' + process.env.VAPID_PUBLIC_KEY, TTL: '86400', Urgency: 'high',
+        'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream'
+      }, body: encryptPush(sub, payload) });
+      if (res.status === 404 || res.status === 410) {
+        s.memberPushSubs = s.memberPushSubs.filter(x => x.endpoint !== sub.endpoint); changed = true;
+      } else if (res.status >= 200 && res.status < 300) sent++;
+    } catch { /* push offline — reply app mein dikhega */ }
+  }
+  if (changed) await save(s);
+  return sent;
+}
 // Join Window (Dilip, 2026-12-30): Admin Panel se ON/OFF. ON ho tab
 // hi naye member join request bhej sakte hain; OFF ho to form ki jagah
 // "Join window is closed" dikhta hai aur server bhi request rokta hai.
@@ -617,7 +643,7 @@ function publicState(s, me = null) {
       equipment: s.equipment || [],
       memberStats: {}, leaderboard: [], streakChampions: [],
       workout: workoutPlan(s), photos: [], trainer: null,
-      settings: publicSettings(s), gym: GYM, pendingCount: 0, notifUnread: unreadCount(s)
+      settings: publicSettings(s), gym: GYM, pendingCount: 0, notifUnread: unreadCount(s), myFeedbacks: []
     };
   }
   return {
@@ -647,7 +673,11 @@ function publicState(s, me = null) {
     settings: publicSettings(s),
     gym: GYM, trainer: trainerPayload(s, me),
     pendingCount: s.joinRequests.filter(r => r.status === 'pending').length,
-    notifUnread: unreadCount(s)
+    notifUnread: unreadCount(s),
+    myFeedbacks: (s.feedbacks || []).filter(f => f.memberId === me.id)
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 20)
+      .map(f => ({ id: f.id, rating: f.rating, message: f.message, createdAt: f.createdAt,
+        reply: f.reply || '', replyBy: f.replyBy || '', replyAt: f.replyAt || '', replySeen: !!f.replySeen }))
   };
 }
 const MAX_NOTICE_IMAGE_BYTES = 600 * 1024;
@@ -810,7 +840,7 @@ export default async function handler(req, res) {
       'noticeEdit','noticePin','noticeDelete','maintenanceAdd','maintenanceEdit','maintenanceDelete',
       'equipmentAdd','equipmentEdit','equipmentDelete','workoutSave','workoutReset','photoDelete',
       'setWhatsapp','setJoinWindow','notifMarkRead','pushSubscribe','pushUnsubscribe','pushTest','adminEmailTest',
-      'adminPinChangeRequest','adminPinChangeConfirm','dangerDelete','dangerView','photoGet','complaintDelete','feedbackDelete','feedbackMarkSeen']);
+      'adminPinChangeRequest','adminPinChangeConfirm','dangerDelete','dangerView','photoGet','complaintDelete','feedbackDelete','feedbackMarkSeen','feedbackReply']);
     if (ADMIN_ACTIONS.has(b.action) && b.pin && !adminTokenOk(s, b.adminToken)) {
       const left = adminLockLeft();
       if (left) return res.status(429).json({ error: 'Too many wrong PIN tries. Please wait ' + left + ' seconds and try again.' });
@@ -1068,12 +1098,37 @@ export default async function handler(req, res) {
         if (!Array.isArray(s.feedbacks)) s.feedbacks = [];
         // Sirf jo feedback screen par dikhe wahi seen hon (ids), taaki
         // ek second baad aaya naya feedback badge mein saaf dikhe.
+        const seenVal = b.seen === false ? false : true;
         if (Array.isArray(b.ids)) {
           const ids = new Set(b.ids.slice(0, 200).map(x => clean(x, 60)));
-          for (const f of s.feedbacks) if (ids.has(f.id)) f.seen = true;
-        } else for (const f of s.feedbacks) f.seen = true;
+          for (const f of s.feedbacks) if (ids.has(f.id)) f.seen = seenVal;
+        } else for (const f of s.feedbacks) f.seen = seenVal;
         await save(s);
         return res.status(200).json({ ok: true, feedbackUnread: feedbackUnreadCount(s) });
+      }
+      case 'feedbackReply': {
+        if (needAdmin()) return;
+        if (!Array.isArray(s.feedbacks)) s.feedbacks = [];
+        const f = s.feedbacks.find(x => x.id === b.id);
+        if (!f) return res.status(400).json({ error: 'Feedback not found.' });
+        const reply = clean(b.reply, 1000);
+        if (!reply) return res.status(400).json({ error: 'Please write a reply first.' });
+        if (!f.memberId)
+          return res.status(400).json({ error: 'This feedback was sent without login, so a reply cannot be sent to that person.' });
+        f.reply = reply; f.replyBy = adminName();
+        f.replyAt = new Date().toISOString(); f.replySeen = false;
+        f.seen = true; // reply karne par feedback read mana jata hai
+        logAdmin('Feedback reply sent to ' + f.name);
+        await save(s);
+        const pushed = await sendMemberFeedbackPush(s, f.memberId, f.replyBy);
+        return res.status(200).json({ ok: true, feedbackUnread: feedbackUnreadCount(s), pushed });
+      }
+      case 'feedbackReplySeen': {
+        if (!me) return res.status(403).json({ error: 'Please login first.' });
+        for (const f of (s.feedbacks || []))
+          if (f.memberId === me.id && f.reply) f.replySeen = true;
+        await save(s);
+        return res.status(200).json({ ok: true });
       }
       case 'feedbackDelete': {
         if (needAdmin()) return;

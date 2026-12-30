@@ -42,7 +42,7 @@ function adminBottomHtml(){
 // Recent admin actions, and the Notification | Face ID row last.
 const adminSecOpen=new Set(['joinWindow','join','profileReq','complaints','attendance']);
 function adminSectionToggled(key,open){if(open)adminSecOpen.add(key);else adminSecOpen.delete(key);
- if(key==='feedback'&&open&&typeof markFeedbackSeen==='function')markFeedbackSeen();}
+}
 function organiseAdminPanel(){
  const box=$('adminBox');if(!box)return;
  const bottom=box.querySelector('#adminBottomRow');
@@ -823,9 +823,61 @@ function setFeedbackStars(n){
  if(tx)tx.textContent=['','1 star','2 stars','3 stars','4 stars','5 stars'][n]||'Tap the stars';
 }
 function fillFeedbackForm(){
+ fillMyFeedback();
  if(!me())return;
  const el=$('fbName');
  if(el&&S.me.name&&!el.value)el.value=S.me.name;
+}
+// Member apna feedback + Admin reply yahin dekhta hai. Naya reply
+// Feedback tab par badge ke saath saaf dikhta hai.
+function fillMyFeedback(){
+ const box=$('myFeedbackBox');if(!box)return;
+ const list=(S&&S.myFeedbacks)||[];
+ const unread=list.filter(f=>f.reply&&!f.replySeen).length;
+ document.querySelectorAll('nav button[data-t="more"] .fb-reply-badge').forEach(e=>e.remove());
+ if(unread){const btn=document.querySelector('nav button[data-t="more"]');
+  if(btn)btn.insertAdjacentHTML('beforeend','<span class="fb-reply-badge">'+unread+'</span>');}
+ if(!me()||!list.length){box.innerHTML='';return}
+ box.innerHTML='<h3 style="margin-top:20px">My feedback &amp; replies</h3>'+list.map(f=>
+  '<div class="card'+(f.reply&&!f.replySeen?' fb-reply-new':'')+'"><span class="tag" style="color:#ffd97a">'
+  +'★'.repeat(Math.max(0,Math.min(5,f.rating||0)))+'☆'.repeat(5-Math.max(0,Math.min(5,f.rating||0)))+'</span> '
+  +'<span class="muted">'+fmt(f.createdAt)+'</span><p>'+esc(f.message)+'</p>'
+  +(f.reply?'<div class="fb-reply"><b>Reply from '+esc(f.replyBy||'IC Gym Cell')+'</b>'
+    +(f.replySeen?'':' <span class="tag green">New reply</span>')
+    +'<p>'+esc(f.reply)+'</p><span class="muted">'+fmt(f.replyAt)+'</span></div>'
+    :'<span class="muted">No reply yet.</span>')
+  +'</div>').join('');
+}
+let fbReplySeenBusy=false;
+async function markFeedbackRepliesSeen(){
+ if(fbReplySeenBusy||!me())return;
+ if(!((S&&S.myFeedbacks)||[]).some(f=>f.reply&&!f.replySeen))return;
+ fbReplySeenBusy=true;
+ try{await api({action:'feedbackReplySeen'});
+  (S.myFeedbacks||[]).forEach(f=>{if(f.reply)f.replySeen=true});fillMyFeedback();
+ }catch(e){}
+ fbReplySeenBusy=false;
+}
+// Admin: har feedback par Mark as read checkmark + Reply
+async function markFeedbackRead(id,checked){
+ try{
+  const d=await api({action:'feedbackMarkSeen',pin:pin(),adminToken,ids:[id],seen:!!checked});
+  const f=((adminData&&adminData.feedbacks)||[]).find(x=>x.id===id);
+  if(f)f.seen=!!checked;
+  if(adminData)adminData.feedbackUnread=d.feedbackUnread;
+  renderAdmin();
+  show(checked?'✅ Feedback marked as read.':'Feedback marked as unread.');
+ }catch(e){show(e.message,false);renderAdmin()}
+}
+async function replyFeedback(id){
+ const el=$('fbReply-'+id);const reply=el?el.value.trim():'';
+ if(!reply)return show('Please write a reply first.',false);
+ try{
+  const d=await api({action:'feedbackReply',pin:pin(),adminToken,adminName,id,reply});
+  adminData=await api({action:'adminState',pin:pin(),adminToken});
+  renderAdmin();
+  show(d.pushed?'✅ Reply sent — notification gaya member ke phone par.':'✅ Reply sent — member ko app mein dikhega.');
+ }catch(e){show(e.message,false)}
 }
 async function sendFeedback(){
  if(busyFeedback)return;

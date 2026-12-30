@@ -241,6 +241,10 @@ const HI = {
   'No feedback yet. Members can send feedback from the Feedback tab.':
     'अभी कोई प्रतिक्रिया नहीं है। सदस्य प्रतिक्रिया टैब से भेज सकते हैं।',
   '🗑️ Delete': '🗑️ हटाएँ', '🗑️ Delete feedback': '🗑️ प्रतिक्रिया हटाएँ',
+  'Mark as read': 'पढ़ा हुआ मानें', 'Read': 'पढ़ा हुआ', 'New': 'नया',
+  'My feedback & replies': 'मेरी प्रतिक्रिया और जवाब', 'No reply yet.': 'अभी जवाब नहीं आया।',
+  'New reply': 'नया जवाब', 'Your reply': 'आपका जवाब', '↩ Reply': '↩ जवाब भेजें',
+  'Sent without login — a reply cannot be sent to this person.': 'बिना लॉगिन भेजी गई है — इस व्यक्ति को जवाब नहीं भेजा जा सकता।',
   'Unblock chat': 'चैट खोलें', 'Chat blocked': 'चैट बंद है',
   'No chat warnings or blocks.': 'चैट की कोई चेतावनी या बंदिश नहीं है।',
   'WhatsApp group link': 'WhatsApp समूह लिंक', 'Save WhatsApp Link': 'WhatsApp लिंक सेव करें',

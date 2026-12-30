@@ -444,10 +444,16 @@ function renderAdmin(){
  ${c.decidedBy?`<div class="by-line">${c.status==='approved'?'✅ Approved':'❌ Rejected'} by ${esc(c.decidedBy)} • ${fmt(c.decidedAt)}</div>`:''}
  ${c.status==='pending'?`<div class="row" style="margin-top:10px"><button class="btn small green" onclick="decideComplaint('${c.id}','complaintApprove')">Approve</button><button class="btn small" onclick="decideComplaint('${c.id}','complaintReject')">Reject</button></div>`:''}<div class="row" style="margin-top:8px"><button class="btn small grey" onclick="downloadApplicationPdf('${c.id}')">⬇ Download Application (PDF)</button><button class="btn small" onclick="delComplaint('${c.id}')">🗑️ Delete</button></div></div>`).join(''):'<p class="muted">No complaints or demands yet.</p>'}
  <h3>Feedback (${(adminData.feedbacks||[]).length})</h3>
- ${(adminData.feedbacks||[]).length?(adminData.feedbacks||[]).map(f=>`<div class="card"><b>${esc(f.name)}</b>
- <span class="tag" style="color:#ffd97a">${'★'.repeat(Math.max(0,Math.min(5,f.rating||0)))}${'☆'.repeat(5-Math.max(0,Math.min(5,f.rating||0)))}</span><br>
+ ${(adminData.feedbacks||[]).length?(adminData.feedbacks||[]).map(f=>`<div class="card ${f.seen?'fb-read':'fb-new'}"><b>${esc(f.name)}</b>
+ <span class="tag" style="color:#ffd97a">${'★'.repeat(Math.max(0,Math.min(5,f.rating||0)))}${'☆'.repeat(5-Math.max(0,Math.min(5,f.rating||0)))}</span>
+ <span class="tag ${f.seen?'green':'amber'}">${f.seen?'Read':'New'}</span><br>
  <span class="muted">${f.batch?'Batch '+esc(f.batch)+' • ':''}${f.shift?esc(f.shift)+' shift • ':''}${fmt(f.createdAt)}</span>
  <p>${esc(f.message)}</p>
+ ${f.reply?`<div class="fb-reply"><b>Your reply</b><p>${esc(f.reply)}</p><span class="muted">${esc(f.replyBy||'')} • ${fmt(f.replyAt)}</span></div>`:''}
+ <label style="display:flex;align-items:center;gap:9px;font-weight:800;margin-top:10px"><input type="checkbox" ${f.seen?'checked':''} onchange="markFeedbackRead('${f.id}',this.checked)"> Mark as read</label>
+ ${f.memberId?`<label>Reply to ${esc(f.name)}</label><textarea id="fbReply-${f.id}" rows="2" maxlength="1000" placeholder="Write your reply…"></textarea>
+ <div style="margin-top:8px"><button class="btn small green" onclick="replyFeedback('${f.id}')">↩ Reply</button></div>`
+ :'<p class="muted" style="margin-top:8px">Sent without login — a reply cannot be sent to this person.</p>'}
  <div style="margin-top:8px"><button class="btn small" onclick="delFeedback('${f.id}')">🗑️ Delete feedback</button></div></div>`).join(''):'<p class="muted">No feedback yet. Members can send feedback from the Feedback tab.</p>'}
  <h3>Attendance Records</h3><div id="adminAttendanceBox"></div>
  <h3>Download Record</h3>
@@ -507,8 +513,8 @@ function renderAdmin(){
  <label>Equipment / problem</label><input id="mtTitle" placeholder="e.g. Treadmill belt torn">
  <label>Details</label><textarea id="mtDesc" rows="2" placeholder="What is wrong, repair notes…"></textarea>
  <div class="row"><div><label>Status</label><select id="mtStatus"><option>Pending</option><option>Done</option></select></div>
- <div><label>Cost (₹)</label><input id="mtCost" inputmode="numeric" placeholder="0"></div>
- <div><label>Date</label><input id="mtDate" type="date"></div></div>
+ <div><label>Cost (₹)</label><input id="mtCost" inputmode="numeric" placeholder="0"></div></div>
+ <label>Date</label><input id="mtDate" type="date">
  <button class="btn" id="mtSave" onclick="saveMaintenance()">Add Maintenance Entry</button>
  ${(adminData.maintenance||[]).map(m=>`<div class="card"><b>${esc(m.title)}</b>
  <span class="tag ${m.status==='Done'?'green':'amber'}">${esc(m.status)}</span>
@@ -565,7 +571,6 @@ function renderAdmin(){
  if(S&&adminData&&adminData.notifUnread!=null)S.notifUnread=adminData.notifUnread;
  updateAdminBadge();
  if(adminBottomOpen==='notif')markNotifsSeen();
- if(typeof adminSecOpen!=='undefined'&&adminSecOpen.has('feedback'))markFeedbackSeen();
 }
 const delPhoto=id=>{if(confirm('Remove this gallery photo?')){delete photoImages[id];adminAct({action:'photoDelete',id},'Photo removed.')}};
 function fillAdminWorkout(){
@@ -586,6 +591,7 @@ async function adminAct(body,msg){if(!adminUnlocked||(!adminPin&&!adminToken)){s
 // Panel mein. ON = naye member join request bhej sakte hain, OFF =
 // form ki jagah "Join window is closed". Badalne wale ka naam
 // Recent admin actions + yahin Changed by mein aata hai.
+// Dilip 2026-12-30: bada Turn ON/OFF button hataya, bas switch rakha.
 function joinWindowAdminHtml(){
  const st=(adminData&&adminData.settings)||S.settings||{};
  const open=st.joinOpen===true;
@@ -596,7 +602,6 @@ function joinWindowAdminHtml(){
   ${st.joinChangedBy?`<div class="by-line">Changed by ${esc(st.joinChangedBy)} • ${fmt(st.joinChangedAt)}</div>`:''}</div>
   <button type="button" class="join-switch ${open?'on':''}" role="switch" aria-checked="${open}" aria-label="Join Window" onclick="setJoinWindow(${open?'false':'true'})"><span class="join-switch-knob"></span></button>
  </div>
- <div class="row" style="margin-top:12px"><button class="btn small ${open?'grey':'green'}" onclick="setJoinWindow(${open?'false':'true'})">${open?'Turn OFF Join Window':'Turn ON Join Window'}</button></div>
  </div>`;
 }
 function setJoinWindow(open){
@@ -739,6 +744,7 @@ function showSection(id){
  $('topChat').classList.toggle('on',id==='chat');
  if(BOTTOM_TABS.includes(id))lastMainTab=id;
  if(id==='gallery'&&S)loadPhotoImages();
+ if(id==='more'&&typeof markFeedbackRepliesSeen==='function')markFeedbackRepliesSeen();
 }
 function openTopSection(id){
  showSection(id);
