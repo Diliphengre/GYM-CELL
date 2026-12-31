@@ -479,3 +479,39 @@ HI_PATTERNS.push(
   [/^Achieved: attended on (\d+) days?, (\d+) entr(?:y|ies), longest streak (\d+) days?, (\d+) Championship Points \(Attendance (\d+) \+ Streak bonus (\d+) \+ Consistency bonus (\d+)\)\.$/,
    'उपलब्धि: $1 दिन उपस्थिति, $2 एंट्री, सबसे लंबी स्ट्रीक $3 दिन, $4 चैंपियनशिप पॉइंट्स (उपस्थिति $5 + स्ट्रीक बोनस $6 + नियमितता बोनस $7)।'],
 );
+
+
+// My Trainer 3D refresh. Native video controls remain in the device language.
+Object.assign(HI, {
+  'Train with confidence': 'आत्मविश्वास के साथ ट्रेनिंग करें',
+  'Weekly training · 3D exercise guides': 'साप्ताहिक ट्रेनिंग · 3D एक्सरसाइज़ गाइड',
+  'Weekly plan · 3D exercise guides · Progress': 'साप्ताहिक प्लान · 3D एक्सरसाइज़ गाइड · प्रगति',
+  'Mon':'सोम','Tue':'मंगल','Wed':'बुध','Thu':'गुरु','Fri':'शुक्र','Sat':'शनि','Sun':'रवि',
+  'Preview':'झलक','3D exercise guide':'3D एक्सरसाइज़ गाइड',
+  'Illustrated guide':'चित्रात्मक गाइड','Speed':'गति','↻ Replay':'↻ फिर चलाएँ',
+  'Retry video':'वीडियो फिर खोलें',
+  'Video unavailable. Follow the instructions below or try again.':'वीडियो उपलब्ध नहीं है। नीचे के निर्देश देखें या फिर कोशिश करें।',
+  'Preview only. Workout logging is available on the current day.':'यह केवल झलक है। वर्कआउट का रिकॉर्ड वर्तमान दिन में दर्ज करें।',
+  'Red areas indicate the approximate working region.':'लाल भाग उस सामान्य हिस्से को दिखाते हैं जिस पर व्यायाम का प्रभाव पड़ता है।',
+  'Practice slowly with light resistance. Stop if you feel sharp pain; ask the gym trainer to check your form.':'हल्के भार के साथ धीरे अभ्यास करें। तेज दर्द होने पर रुकें और जिम ट्रेनर से अपनी मुद्रा की जाँच कराएँ।',
+  'Adjust the seat so the handles are at mid-chest height. Keep your back supported. Press forward smoothly, then return without letting the weight slam.':'सीट ऐसी रखें कि हैंडल छाती के मध्य की ऊँचाई पर हों। पीठ को सहारा दें। हैंडल धीरे आगे धकेलें और नियंत्रित तरीके से वापस लाएँ।',
+  'Sit tall with feet supported. Pull the handle towards your lower ribs without leaning back, then straighten your arms slowly.':'पैरों को सहारा देकर सीधे बैठें। पीछे झुके बिना हैंडल निचली पसलियों की ओर खींचें, फिर बाहें धीरे सीधी करें।',
+  'Set the saddle so your knee stays slightly bent at the bottom of the pedal stroke. Pedal at an easy, steady pace.':'सीट की ऊँचाई ऐसी रखें कि पैडल नीचे होने पर घुटना थोड़ा मुड़ा रहे। सहज और स्थिर गति से पैडल चलाएँ।',
+});
+HI_PATTERNS.push([/^(\d+) exercises$/, '$1 एक्सरसाइज़']);
+Object.assign(HI, {
+  'Hands under your shoulders, body in one straight line. Bend the elbows to lower your chest towards the floor, then push the floor away. Keep your stomach tight and do not let your hips drop.':'हाथ कंधों के नीचे रखें और शरीर सीधा रखें। कोहनियाँ मोड़कर छाती फर्श की ओर लाएँ, फिर ऊपर उठें। पेट कसा रखें और कमर नीचे न गिरने दें।',
+  'Sit tall, hold the bar wide. Pull it down to your upper chest while squeezing your shoulder blades together, then let it rise slowly.':'सीधे बैठकर बार को चौड़ी पकड़ से थामें। कंधे की हड्डियों को पास लाते हुए बार ऊपरी छाती की ओर खींचें, फिर धीरे ऊपर जाने दें।',
+  'Elbows stay beside your body. Curl the weight up without swinging your back, then lower it slowly all the way down.':'कोहनियाँ शरीर के पास रखें। पीठ को झटकाए बिना भार ऊपर उठाएँ, फिर धीरे नीचे लाएँ।',
+  'Feet shoulder-width apart. Sit your hips back and down like sitting on a chair, knees following your toes, then stand up pushing through your heels.':'पैर कंधों की चौड़ाई पर रखें। कुर्सी पर बैठने जैसे कूल्हे पीछे और नीचे ले जाएँ। घुटनों की दिशा पंजों की ओर रखें, फिर पैरों के सहारे खड़े हों।',
+  'Feet flat on the plate. Lower the plate until your knees bend comfortably, then push it away without locking your knees.':'पैर प्लेट पर सपाट रखें। घुटने आराम से मुड़ने तक प्लेट नीचे लाएँ, फिर घुटनों को पूरी तरह लॉक किए बिना प्लेट धकेलें।',
+  'Sit with the pad on your lower legs. Straighten your knees slowly, pause at the top, then lower with control.':'बैठकर पैड निचले पैरों पर रखें। घुटने धीरे सीधे करें, थोड़ा रुकें और नियंत्रित तरीके से नीचे लाएँ।',
+  'Curl your heels towards your hips slowly, squeeze at the top, then return the weight with control.':'एड़ियों को धीरे कूल्हों की ओर मोड़ें और नियंत्रित तरीके से वापस लाएँ।',
+  'Stand tall and rise up on your toes as high as you can, pause, then lower your heels slowly below the starting point.':'सीधे खड़े होकर पंजों पर आराम से उठें, थोड़ा रुकें और एड़ियाँ धीरे शुरुआती स्थिति तक लाएँ।',
+  'Press the weights overhead until your arms are almost straight. Lower them to ear level slowly. Keep your stomach tight, do not arch your back.':'भार सिर के ऊपर उठाएँ, बाहें लगभग सीधी रखें। धीरे कानों की ऊँचाई तक वापस लाएँ। पेट कसा रखें और पीठ को ज्यादा न मोड़ें।',
+  'Forearms on the floor, body in one straight line from head to heels. Breathe normally and stop when your hips start to drop.':'अग्रबाहें फर्श पर रखें। सिर से एड़ी तक शरीर सीधा और स्थिर रखें। सामान्य साँस लें और कमर गिरने लगे तो रुकें।',
+  'Lie on your back, knees bent. Curl your shoulders off the floor using your stomach, not your neck, then lower slowly.':'पीठ के बल लेटें और घुटने मोड़ें। गर्दन खींचे बिना पेट की मदद से कंधे फर्श से थोड़ा उठाएँ और धीरे नीचे लाएँ।',
+  'Keep a pace where you can still speak in short sentences. Stand tall, swing your arms naturally, and slow down for the last minute.':'ऐसी आरामदायक गति रखें जिसमें छोटे वाक्य बोल सकें। सीधे खड़े रहें, हाथ प्राकृतिक ढंग से हिलाएँ और अंतिम मिनट में गति कम करें।',
+  'Move gently until you feel a mild stretch, never pain. Hold each position and breathe slowly through your nose.':'हल्का खिंचाव महसूस होने तक धीरे बढ़ें, दर्द नहीं होना चाहिए। स्थिति रोककर नाक से धीरे साँस लें।',
+  'Breathe normally; exhale during the effort and inhale on the return.':'सामान्य साँस लेते रहें; जोर लगाते समय साँस छोड़ें और वापस आते समय साँस लें।',
+});
