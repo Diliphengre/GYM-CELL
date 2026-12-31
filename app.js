@@ -68,7 +68,7 @@ function handleSessionRevoked(anonState,showMessage=true){
  setTimeout(()=>{sessionRevokedHandling=false},1500);
 }
 async function api(body){
- const retryable=!body||['adminState','noticeAdd','noticeEdit','noticeDelete','myCertificate','trainerWater','trainerTaskDone','trainerTaskStart','trainerLevel','trainerBodySave'].includes(body.action);
+ const retryable=!body||['noticeAdd','noticeEdit','noticeDelete','myCertificate','trainerTaskDone','trainerTaskStart','trainerLevel','trainerBodySave'].includes(body.action);
  for(let attempt=0;attempt<2;attempt++){
   try{
    const r=await fetch('/api/state',{method:body?'POST':'GET',cache:'no-store',

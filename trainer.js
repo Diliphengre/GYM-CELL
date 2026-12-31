@@ -587,11 +587,57 @@ async function trainerDeleteSet(id) {
     renderTrainer();
   } catch (e) { show(e.message, false); }
 }
-async function trainerWater(delta) {
+let waterSaveTimer = null, waterSaving = false, waterQueuedGlasses = null, waterConfirmedGlasses = null;
+function trainerWater(delta) {
+  if (!S || !S.me) return;
+  if (!S.trainer) S.trainer = { sets: [], body: null, water: { date: trainerTodayIST(), glasses: 0 } };
+  if (!S.trainer.water || S.trainer.water.date !== trainerTodayIST())
+    S.trainer.water = { date: trainerTodayIST(), glasses: 0 };
+  if (waterConfirmedGlasses === null) waterConfirmedGlasses = S.trainer.water.glasses || 0;
+  // Instant count on tap; server save is debounced in the background so
+  // rapid 1,2,3 taps never wait for the network or lose a tap.
+  S.trainer.water.glasses = Math.max(0, Math.min(30, (S.trainer.water.glasses || 0) + delta));
+  waterQueuedGlasses = S.trainer.water.glasses;
+  const n = document.querySelector('.tr-water-n b');
+  const label = document.querySelector('.tr-water-n span');
+  if (n) n.textContent = waterQueuedGlasses;
+  if (label) label.textContent = waterQueuedGlasses === 1 ? 'glass today' : 'glasses today';
+  buzzTick();
+  clearTimeout(waterSaveTimer);
+  waterSaveTimer = setTimeout(saveTrainerWater, 550);
+}
+async function saveTrainerWater() {
+  if (waterSaving || waterQueuedGlasses === null) return;
+  waterSaving = true; waterSaveTimer = null;
+  const glasses = waterQueuedGlasses;
   try {
-    const d = await api({ action: 'trainerWater', delta });
-    if (d.trainer) S.trainer = d.trainer;
-    renderTrainer();
-  } catch (e) { show(e.message, false); }
+    const d = await api({ action: 'trainerWater', glasses });
+    saveTrainerWater.retried = false;
+    if (d.trainer) {
+      const latest = waterQueuedGlasses;
+      S.trainer = d.trainer;
+      waterConfirmedGlasses = (d.trainer.water && d.trainer.water.glasses) || 0;
+      if (latest !== glasses) {
+        if (!S.trainer.water) S.trainer.water = { date: trainerTodayIST(), glasses: latest };
+        else S.trainer.water.glasses = latest;
+        waterSaveTimer = setTimeout(saveTrainerWater, 250);
+      } else waterQueuedGlasses = null;
+    }
+  } catch (e) {
+    // One background retry, then rollback to the last confirmed count.
+    if (!saveTrainerWater.retried) {
+      saveTrainerWater.retried = true;
+      waterSaveTimer = setTimeout(saveTrainerWater, 800);
+    } else {
+      saveTrainerWater.retried = false;
+      waterQueuedGlasses = null;
+      if (S.trainer && S.trainer.water) S.trainer.water.glasses = waterConfirmedGlasses || 0;
+      renderTrainer();
+      show('Water count could not be saved. Please check your internet and tap again.', false);
+    }
+  } finally {
+    waterSaving = false;
+    if (waterQueuedGlasses !== null && waterQueuedGlasses !== glasses && !waterSaveTimer) saveTrainerWater();
+  }
 }
 

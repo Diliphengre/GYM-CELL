@@ -40,15 +40,22 @@ function pinBack(){
  if(adminUnlocked||pinPadLocked())return;
  pinEntry=pinEntry.slice(0,-1);renderPinDots();
 }
+let pinSubmitting=false;
 async function submitPin(){
- if(adminUnlocked||pinPadLocked())return;
+ if(adminUnlocked||pinPadLocked()||pinSubmitting)return;
  if(!pinEntry){pinMsg('Enter your 6-digit PIN.');return}
  const entered=pinEntry;
+ pinSubmitting=true;
+ // Instant feedback on the 6th digit while the server verifies.
+ pinMsg('Checking PIN…');
+ document.querySelectorAll('#pinPad .pin-key').forEach(b=>b.disabled=true);
  try{
   adminData=await api({action:'adminState',pin:entered});
   adminPin=entered;adminToken='';pinEntry='';pinAttempts=0;adminUnlocked=true;
   $('adminLock').style.display='none';$('adminPanelWrap').style.display='';
-  renderPinDots();pinMsg('');renderAdmin();armAdminIdle();askAdminWho();
+  renderPinDots();pinMsg('');armAdminIdle();askAdminWho();
+  // Heavy Admin DOM builds after the unlock/who screen paints.
+  requestAnimationFrame(()=>setTimeout(renderAdmin,0));
  }catch(e){
   pinEntry='';renderPinDots();
   const dots=$('pinDots');dots.classList.remove('shake');void dots.offsetWidth;dots.classList.add('shake');buzzErr();
@@ -60,7 +67,7 @@ async function submitPin(){
     refreshPinPad();
    }else pinMsg('❌ Incorrect PIN. Please try again. ('+pinAttempts+'/5)');
   }else pinMsg(e.message);
- }
+ }finally{pinSubmitting=false;refreshPinPad()}
 }
 function lockAdmin(manual){
  adminPin='';adminToken='';pinEntry='';adminData=null;adminUnlocked=false;adminName='';
@@ -929,7 +936,9 @@ function openTopSection(id){
 }
 function openAdmin(){
  showSection('admin');
- if(!adminUnlocked){renderPinDots();refreshPinPad();refreshWebauthnButton(true)}
+ if(!adminUnlocked){renderPinDots();refreshPinPad();refreshWebauthnButton(true);
+  // Warm the API function while the PIN is being typed.
+  api().then(fresh=>{if(fresh&&fresh.members&&!adminUnlocked){S=fresh;render()}}).catch(()=>{});}
  $('admin').scrollIntoView({behavior:'smooth',block:'start'});
 }
 function goBack(){showSection(lastMainTab||'profile');
@@ -955,9 +964,10 @@ $('rBatch').onchange=render;$('rSearch').oninput=render;
 // so the installed app always shows the latest live update. Skipped while
 // the user is typing in any form/admin field or editing, so nothing they
 // are filling gets disturbed; form fields themselves are never touched.
-let refreshing=false;
+let refreshing=false,lastTapAt=0;
+document.addEventListener('pointerdown',()=>{lastTapAt=Date.now()},{passive:true});
 async function autoRefresh(){
- if(refreshing||document.hidden||!S)return;
+ if(refreshing||document.hidden||!S||Date.now()-lastTapAt<1500||pinEntry||pinSubmitting)return;
  const ae=document.activeElement;
  if(ae&&['INPUT','TEXTAREA','SELECT'].includes(ae.tagName))return;
  if(editMaintId||editEquipId)return;

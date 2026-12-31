@@ -1665,7 +1665,11 @@ export default async function handler(req, res) {
         } else {
           const today = dayIST(new Date().toISOString());
           if (!t.water || t.water.date !== today) t.water = { date: today, glasses: 0 };
-          t.water.glasses = Math.max(0, Math.min(30, (t.water.glasses || 0) + (Number(b.delta) > 0 ? 1 : -1)));
+          // Optimistic client sends the final count after rapid taps;
+          // delta remains supported for older installed copies.
+          t.water.glasses = Number.isFinite(Number(b.glasses))
+            ? Math.max(0, Math.min(30, Math.round(Number(b.glasses))))
+            : Math.max(0, Math.min(30, (t.water.glasses || 0) + (Number(b.delta) > 0 ? 1 : -1)));
         }
         await save(s);
         return res.status(200).json({ ok: true, trainer: trainerPayload(s, me) });
