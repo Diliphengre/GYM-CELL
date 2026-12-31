@@ -8,6 +8,27 @@ let trainerTimer = null;       // rest timer interval
 let trainerTimerLeft = 0;      // bache hue second
 let trainerTimerTotal = 0;
 
+// HD trainer animation (Dilip, 2026-12-30: "Gif proper nhi h kuchh hisse
+// gayab ho rhe h body se or clear and HD nhi h gif") — dobara saaf
+// chroma-key (body solid, kinare saaf, green fringe nahi), 336px animated
+// WebP 8fps transparent. Deploy connector badi binary nahi bhej sakta,
+// isliye file 10 static chunks (trainer-hd-*.bin) mein hai; yahan jod kar
+// blob se chalti hai. Poster pehle dikhta hai, HD aate hi badal jata hai.
+// Chunk fail ho to poster hi rahega, toota nishan kabhi nahi.
+(function loadTrainerHd(){
+  try{
+    var img=document.getElementById('trainerGif'); if(!img) return;
+    var parts=[]; for(var i=0;i<10;i++) parts.push('trainer-hd-'+i+'.bin?v=45');
+    Promise.all(parts.map(function(u){return fetch(u).then(function(r){if(!r.ok)throw 0;return r.arrayBuffer();});}))
+      .then(function(bufs){
+        var url=URL.createObjectURL(new Blob(bufs,{type:'image/webp'}));
+        var probe=new Image();
+        probe.onload=function(){ img.src=url; };
+        probe.src=url;
+      }).catch(function(){});
+  }catch(e){}
+})();
+
 // Original, locally hosted 3D guide clips. Exact exercise names only;
 // do not substitute a similar-looking movement for a different machine.
 const TRAINER_VIDEO_NAMES = new Set([

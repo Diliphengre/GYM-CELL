@@ -299,9 +299,14 @@ const HI_PATTERNS = [
   [/^(\d+) inside now$/, 'अभी $1 अंदर'],
 ];
 
-function hiTranslate(text) {
+const HI_TRAINER = Object.create(null);
+const HI_TRAINER_PATTERNS = [];
+function hiTranslate(text, trainerOnly = false) {
   const t = text.trim();
   if (!t) return text;
+  if (trainerOnly && HI_TRAINER[t]) return text.replace(t, HI_TRAINER[t]);
+  if (trainerOnly) for (const [re, rep] of HI_TRAINER_PATTERNS)
+    if (re.test(t)) return text.replace(t, t.replace(re, rep));
   if (HI[t]) return text.replace(t, HI[t]);
   for (const [re, rep] of HI_PATTERNS)
     if (re.test(t)) return text.replace(t, t.replace(re, rep));
@@ -320,14 +325,14 @@ function translateTree(root) {
   while (walker.nextNode()) nodes.push(walker.currentNode);
   for (const n of nodes) {
     if (langSkip(n)) continue;
-    const out = hiTranslate(n.nodeValue);
+    const out = hiTranslate(n.nodeValue, !!n.parentElement?.closest('#trainer'));
     if (out !== n.nodeValue) n.nodeValue = out;
   }
   root.querySelectorAll && root.querySelectorAll('[placeholder],[title],[aria-label]').forEach(el => {
     if (langSkip(el)) return;
     for (const attr of ['placeholder', 'title', 'aria-label']) {
       const v = el.getAttribute(attr);
-      if (v) { const out = hiTranslate(v); if (out !== v) el.setAttribute(attr, out); }
+      if (v) { const out = hiTranslate(v, !!el.closest('#trainer')); if (out !== v) el.setAttribute(attr, out); }
     }
   });
 }
@@ -368,7 +373,7 @@ const langObserver = new MutationObserver(muts => {
     if (m.type === 'childList')
       m.addedNodes.forEach(n => { if (n.nodeType === 1) translateTree(n); });
     else if (m.type === 'characterData' && !langSkip(m.target)) {
-      const out = hiTranslate(m.target.nodeValue);
+      const out = hiTranslate(m.target.nodeValue, !!m.target.parentElement?.closest('#trainer'));
       if (out !== m.target.nodeValue) m.target.nodeValue = out;
     }
   }
@@ -480,12 +485,10 @@ HI_PATTERNS.push(
    'उपलब्धि: $1 दिन उपस्थिति, $2 एंट्री, सबसे लंबी स्ट्रीक $3 दिन, $4 चैंपियनशिप पॉइंट्स (उपस्थिति $5 + स्ट्रीक बोनस $6 + नियमितता बोनस $7)।'],
 );
 
-
 // My Trainer 3D refresh. Native video controls remain in the device language.
-Object.assign(HI, {
+Object.assign(HI_TRAINER, {
   'Train with confidence': 'आत्मविश्वास के साथ ट्रेनिंग करें',
   'Weekly training · 3D exercise guides': 'साप्ताहिक ट्रेनिंग · 3D एक्सरसाइज़ गाइड',
-  'Weekly plan · 3D exercise guides · Progress': 'साप्ताहिक प्लान · 3D एक्सरसाइज़ गाइड · प्रगति',
   'Mon':'सोम','Tue':'मंगल','Wed':'बुध','Thu':'गुरु','Fri':'शुक्र','Sat':'शनि','Sun':'रवि',
   'Preview':'झलक','3D exercise guide':'3D एक्सरसाइज़ गाइड',
   'Illustrated guide':'चित्रात्मक गाइड','Speed':'गति','↻ Replay':'↻ फिर चलाएँ',
@@ -498,8 +501,8 @@ Object.assign(HI, {
   'Sit tall with feet supported. Pull the handle towards your lower ribs without leaning back, then straighten your arms slowly.':'पैरों को सहारा देकर सीधे बैठें। पीछे झुके बिना हैंडल निचली पसलियों की ओर खींचें, फिर बाहें धीरे सीधी करें।',
   'Set the saddle so your knee stays slightly bent at the bottom of the pedal stroke. Pedal at an easy, steady pace.':'सीट की ऊँचाई ऐसी रखें कि पैडल नीचे होने पर घुटना थोड़ा मुड़ा रहे। सहज और स्थिर गति से पैडल चलाएँ।',
 });
-HI_PATTERNS.push([/^(\d+) exercises$/, '$1 एक्सरसाइज़']);
-Object.assign(HI, {
+HI_TRAINER_PATTERNS.push([/^(\d+) exercises$/, '$1 एक्सरसाइज़']);
+Object.assign(HI_TRAINER, {
   'Hands under your shoulders, body in one straight line. Bend the elbows to lower your chest towards the floor, then push the floor away. Keep your stomach tight and do not let your hips drop.':'हाथ कंधों के नीचे रखें और शरीर सीधा रखें। कोहनियाँ मोड़कर छाती फर्श की ओर लाएँ, फिर ऊपर उठें। पेट कसा रखें और कमर नीचे न गिरने दें।',
   'Sit tall, hold the bar wide. Pull it down to your upper chest while squeezing your shoulder blades together, then let it rise slowly.':'सीधे बैठकर बार को चौड़ी पकड़ से थामें। कंधे की हड्डियों को पास लाते हुए बार ऊपरी छाती की ओर खींचें, फिर धीरे ऊपर जाने दें।',
   'Elbows stay beside your body. Curl the weight up without swinging your back, then lower it slowly all the way down.':'कोहनियाँ शरीर के पास रखें। पीठ को झटकाए बिना भार ऊपर उठाएँ, फिर धीरे नीचे लाएँ।',
