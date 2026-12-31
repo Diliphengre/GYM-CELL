@@ -485,7 +485,7 @@ async function loadMaintImages(){
 // photo circle mein, photo na ho to naam ka pehla akshar, logout par
 // person icon. render() har login/logout/photo change par chalta hai,
 // isliye bina refresh turant update hota hai.
-const PROFILE_ICON_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c.8-3.6 3.9-5.5 7.5-5.5s6.7 1.9 7.5 5.5"/></svg>';
+const PROFILE_ICON_SVG='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="7.6" r="4.1"/><path d="M3.8 21c.9-4.3 4.2-6.6 8.2-6.6s7.3 2.3 8.2 6.6z"/></svg>';
 function renderProfileNavBtn(){
  const btn=$('pageProfileBtn'),icon=$('pageProfileIcon');
  if(!btn||!icon)return;

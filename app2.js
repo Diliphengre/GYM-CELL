@@ -721,15 +721,18 @@ const BOTTOM_TABS=['profile','attendance','members','leaderboardTab','records','
 // page Menu (khula section + neeche floating liquid glass tab bar).
 // Tab naam/order/icon wahi hain jo pehle the. Koi bhi section khulne
 // par Menu page aa jata hai; Dashboard pill se pehla page wapas.
+let lastMenuTab='attendance';
 function showPage(page){
  document.body.classList.toggle('page-dashboard',page==='dashboard');
  document.body.classList.toggle('page-menu',page==='menu');
- if(page==='menu'&&!document.querySelector('section.on'))showSection(lastMainTab||'profile');
+ if(page==='menu'){const openNow=document.querySelector('section.on');
+  if(!openNow||openNow.id==='profile')showSection(lastMenuTab||'attendance');}
  const open=document.querySelector('section.on');
  const d=$('pageDashBtn'),m=$('pageMenuBtn'),pr=$('pageProfileBtn');
  if(d)d.classList.toggle('on',page==='dashboard');
  if(m)m.classList.toggle('on',page==='menu'&&(!open||open.id!=='profile'));
  if(pr)pr.classList.toggle('on',page==='menu'&&!!open&&open.id==='profile');
+ if(window.syncPageLens)syncPageLens();
  window.scrollTo({top:0,behavior:'smooth'});
 }
 function openProfilePage(){showSection('profile');window.scrollTo({top:0,behavior:'smooth'})}
@@ -747,9 +750,157 @@ function showSection(id){
  $('topGallery').classList.toggle('on',id==='gallery');
  $('topChat').classList.toggle('on',id==='chat');
  if(BOTTOM_TABS.includes(id))lastMainTab=id;
+ if(id!=='profile'&&BOTTOM_TABS.includes(id))lastMenuTab=id;
  if(id==='gallery'&&S)loadPhotoImages();
  if(id==='more'&&typeof markFeedbackRepliesSeen==='function')markFeedbackRepliesSeen();
+ if(window.syncPageLens)syncPageLens();
 }
+
+// Unified Liquid Glass lens (Dilip reference video, 2026-12-31):
+// ek hi pill, teen segment, saaf oval glass lens active segment par.
+// Bar par ungli drag karne se lens ungli ke saath chalta hai, halka
+// bada hota hai, chhodne par sabse paas wale segment par snap hokar
+// wahi page khulta hai. Tap pehle jaisa hi hai.
+function navIndexNow(){
+ if(document.body.classList.contains('page-dashboard'))return 0;
+ const open=document.querySelector('section.on');
+ return open&&open.id==='profile'?2:1;
+}
+function lensSegW(){
+ const pill=$('pagePill');if(!pill)return 0;
+ return (pill.clientWidth-12)/3;
+}
+function setLensPos(centerIdx,scale){
+ const lens=$('pageLens');if(!lens)return;
+ const w=lensSegW();
+ const x=Math.max(0,Math.min(2,centerIdx))*w;
+ const reduced=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+ lens.style.transform='translateX('+x+'px) scale('+(reduced?1:(scale||1))+')';
+}
+function syncPageLens(){
+ const pill=$('pagePill');if(!pill||pill.classList.contains('dragging'))return;
+ setLensPos(navIndexNow(),1);
+ pill.querySelectorAll('button[data-nav-index]').forEach(b=>b.classList.remove('lens-preview'));
+}
+window.syncPageLens=syncPageLens;
+(function initPageLensDrag(){
+ const pill=$('pagePill');if(!pill)return;
+ let pid=null,startX=0,startIdx=0,dragging=false,suppressClick=false,curIdx=0;
+ const idxFromClientX=x=>{
+  const r=pill.getBoundingClientRect(),w=(r.width-12)/3;
+  return Math.max(0,Math.min(2,(x-r.left-6)/w-0.5));
+ };
+ const preview=idx=>{
+  const near=Math.round(idx);
+  pill.querySelectorAll('button[data-nav-index]').forEach(b=>
+   b.classList.toggle('lens-preview',Number(b.dataset.navIndex)===near));
+ };
+ pill.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary||(e.pointerType==='mouse'&&e.button!==0))return;
+  pid=e.pointerId;startX=e.clientX;startIdx=navIndexNow();curIdx=startIdx;dragging=false;
+  try{pill.setPointerCapture(pid)}catch(err){}
+ });
+ pill.addEventListener('pointermove',e=>{
+  if(e.pointerId!==pid)return;
+  const dx=e.clientX-startX;
+  if(!dragging&&Math.abs(dx)>7){dragging=true;pill.classList.add('dragging')}
+  if(!dragging)return;
+  e.preventDefault();
+  curIdx=idxFromClientX(e.clientX);
+  setLensPos(curIdx,1.09);
+  preview(curIdx);
+ },{passive:false});
+ const finish=e=>{
+  if(e.pointerId!==pid)return;
+  const wasDragging=dragging;pid=null;dragging=false;
+  pill.classList.remove('dragging');
+  pill.querySelectorAll('button[data-nav-index]').forEach(b=>b.classList.remove('lens-preview'));
+  if(!wasDragging)return;
+  suppressClick=true;setTimeout(()=>{suppressClick=false},350);
+  const idx=Math.round(curIdx);
+  if(idx===startIdx){syncPageLens();return}
+  if(idx===0)showPage('dashboard');
+  else if(idx===1)showPage('menu');
+  else openProfilePage();
+  syncPageLens();
+ };
+ pill.addEventListener('pointerup',finish);
+ pill.addEventListener('pointercancel',finish);
+ pill.addEventListener('click',e=>{
+  if(suppressClick){e.preventDefault();e.stopPropagation()}
+ },true);
+ window.addEventListener('resize',syncPageLens);
+ syncPageLens();
+})();
+
+// Liquid Glass bottom nav swipe (Dilip, 2026-12-31): Dashboard ->
+// Menu -> Profile, swipe left = next, swipe right = previous, ends
+// par ruk jata hai (wrap nahi). Vertical scroll, tab bar, chat/
+// gallery, inputs, sliders, crop/pinch, notice zoom, tables,
+// modals aur PIN pad par swipe kabhi hijack nahi hota.
+function mainPageIndex(){
+ if(document.body.classList.contains('page-dashboard'))return 0;
+ const open=document.querySelector('section.on');
+ return open&&open.id==='profile'?2:1;
+}
+function animatePageSwipe(cls){
+ if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ document.body.classList.remove('swipe-next','swipe-prev','swipe-end-next','swipe-end-prev');
+ void document.body.offsetWidth;
+ document.body.classList.add(cls);
+ setTimeout(()=>document.body.classList.remove(cls),420);
+}
+function goMainPage(idx,dir){
+ idx=Math.max(0,Math.min(2,idx));
+ const cur=mainPageIndex();
+ if(idx===cur){animatePageSwipe(dir>0?'swipe-end-next':'swipe-end-prev');return}
+ animatePageSwipe(dir>0?'swipe-next':'swipe-prev');
+ if(idx===0)showPage('dashboard');
+ else if(idx===1)showPage('menu');
+ else openProfilePage();
+}
+const SWIPE_EXCLUDE='input,textarea,select,button,a,label,[contenteditable="true"],nav,#tabs,.page-pill,.day-chips,table,.greeting-overlay,.who-overlay,.crop-overlay,#imgOverlay,.pin-pad,[data-no-swipe]';
+function swipeExcluded(target){
+ if(!target||!target.closest)return true;
+ if(target.closest(SWIPE_EXCLUDE))return true;
+ // Koi bhi horizontal scroller (chat/gallery rows, tables) chhodo.
+ let el=target;
+ while(el&&el!==document.body){
+  if(el.scrollWidth>el.clientWidth+8){
+   const ox=getComputedStyle(el).overflowX;
+   if(ox==='auto'||ox==='scroll')return true;
+  }
+  el=el.parentElement;
+ }
+ // Khula modal/popup ho to page swipe bilkul nahi.
+ if(document.querySelector('.greeting-overlay.open,.who-overlay.open,.crop-overlay.open,#imgOverlay.open'))return true;
+ return false;
+}
+(function initPageSwipe(){
+ let startX=0,startY=0,startT=0,tracking=false,locked=0,pointerId=null;
+ document.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='mouse'||!e.isPrimary)return;
+  if(swipeExcluded(e.target)){tracking=false;return}
+  startX=e.clientX;startY=e.clientY;startT=Date.now();tracking=true;locked=0;pointerId=e.pointerId;
+ },{passive:true});
+ document.addEventListener('pointermove',e=>{
+  if(!tracking||e.pointerId!==pointerId)return;
+  const dx=e.clientX-startX,dy=e.clientY-startY;
+  if(!locked&&Math.max(Math.abs(dx),Math.abs(dy))>14)
+   locked=Math.abs(dx)>Math.abs(dy)*1.6?1:-1; // 1=horizontal, -1=vertical scroll
+ },{passive:true});
+ const finish=e=>{
+  if(!tracking||e.pointerId!==pointerId)return;
+  tracking=false;
+  const dx=e.clientX-startX,dy=e.clientY-startY,dt=Date.now()-startT;
+  if(locked!==1)return;
+  if(Math.abs(dx)<56||Math.abs(dx)<Math.abs(dy)*1.6||dt>900)return;
+  const dir=dx<0?1:-1; // left swipe = next page
+  goMainPage(mainPageIndex()+dir,dir);
+ };
+ document.addEventListener('pointerup',finish,{passive:true});
+ document.addEventListener('pointercancel',()=>{tracking=false},{passive:true});
+})();
 function openTopSection(id){
  showSection(id);
  $(id).scrollIntoView({behavior:'smooth',block:'start'});

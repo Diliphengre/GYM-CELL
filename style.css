@@ -938,12 +938,12 @@ body.page-menu #dashboardPage{display:none!important}
 /* Round Profile icon button, bottom pill ke last mein (Dilip,
    2026-12-31): sirf icon/photo, koi text nahi. Photo circle ko poora
    bharti hai; active par wahi laal glow jo Dashboard/Menu par hai. */
-.page-pill button.page-profile-btn{flex:none;width:52px;height:52px;padding:0;border-radius:50%;overflow:hidden;align-self:center}
+.page-pill button.page-profile-btn{flex:none;width:46px;height:46px;padding:0;border-radius:50%;overflow:hidden;align-self:center}
 .page-pill button.page-profile-btn .ic{width:100%;height:100%}
-.page-pill button.page-profile-btn .ic svg{width:25px;height:25px}
+.page-pill button.page-profile-btn .ic svg{width:22px;height:22px}
 .page-pill button.page-profile-btn.has-photo{border-color:rgba(255,217,122,.65)}
 .page-pill button.page-profile-btn img{width:100%;height:100%;display:block;object-fit:cover;border-radius:50%}
-.page-profile-initial{font-size:20px;font-weight:900;color:#ffd97a;line-height:1}
+.page-profile-initial{font-size:18px;font-weight:900;color:#ffd97a;line-height:1}
 .page-pill button:focus-visible{outline:2px solid #ffd97a;outline-offset:2px}
 body.page-menu #tabs{bottom:calc(86px + env(safe-area-inset-bottom,0px))}
 body.page-menu footer{padding-bottom:calc(206px + env(safe-area-inset-bottom,0px))}
@@ -1037,12 +1037,6 @@ body.greeting-open{overflow:hidden}
 
 
 /* MY TRAINER refresh — scoped styles, consistent with the new 3D studio. */
-.trainer-card{gap:14px;padding:13px;min-height:100px;background:linear-gradient(115deg,#202d38,#101a24);border:1px solid rgba(231,191,118,.36);box-shadow:0 10px 30px rgba(0,0,0,.21);border-radius:20px;overflow:hidden}
-.tc-preview{display:block;width:100px;height:82px;flex:none;border-radius:12px;overflow:hidden;background:#46545e}
-.tc-preview img{width:100%;height:100%;object-fit:cover;display:block}
-.trainer-card .tc-title{font-size:21px;letter-spacing:.04em}
-.trainer-card .tc-sub{line-height:1.35;font-size:12.5px;color:#d0dae4}
-.trainer-card .tc-open{background:#e8bd77;color:#1b2731;padding:9px 13px}
 #trainer .tr-hero{display:flex;align-items:center;justify-content:space-between;overflow:hidden;min-height:150px;margin-bottom:13px;position:relative;background:#46545e;border-radius:22px;border:1px solid rgba(255,255,255,.14)}
 #trainer .tr-hero>div{z-index:1;position:relative;flex:1;padding:20px 0 20px 20px}
 #trainer .tr-kicker{color:#f0c782;font-size:11px;font-weight:800;letter-spacing:.12em}
@@ -1093,4 +1087,4 @@ body.greeting-open{overflow:hidden}
 #trainer .tr-video-failure{padding:16px}
 #trainer .tr-form-note{background:#273945;color:#dbe6ed;border-left:3px solid #e8bd77;padding:8px 10px;border-radius:5px}
 #trainer .tr-anim-wrap{max-width:none}
-@media(max-width:380px){.tc-preview{width:74px;height:68px}.trainer-card .tc-title{font-size:17px}.trainer-card .tc-open{padding:7px 9px}.trainer-card{gap:8px}#trainer .tr-hero>div{padding-left:12px}#trainer .tr-plan{padding:10px}#trainer .tr-day span{font-size:9px}}
+@media(max-width:380px){#trainer .tr-hero>div{padding-left:12px}#trainer .tr-plan{padding:10px}#trainer .tr-day span{font-size:9px}}
