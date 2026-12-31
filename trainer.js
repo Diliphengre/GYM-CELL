@@ -66,7 +66,7 @@ function trainerTodayIST() {
 }
 function openTrainer() {
   showSection('trainer');
-  $('trainer').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('trainer').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   renderTrainer();
 }
 function trainerLastSet(name) {

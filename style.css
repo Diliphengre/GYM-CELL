@@ -935,6 +935,16 @@ body.page-menu #dashboardPage{display:none!important}
 .page-pill button .ic svg{width:21px;height:21px;display:block}
 .page-pill button.on{background:linear-gradient(150deg,rgba(255,110,120,.85),rgba(193,20,39,.82) 55%,rgba(122,16,32,.85));border-color:rgba(255,255,255,.45);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 8px 22px rgba(225,29,46,.45)}
 .page-pill button.on .ic svg{stroke:#ffd97a}
+/* Round Profile icon button, bottom pill ke last mein (Dilip,
+   2026-12-31): sirf icon/photo, koi text nahi. Photo circle ko poora
+   bharti hai; active par wahi laal glow jo Dashboard/Menu par hai. */
+.page-pill button.page-profile-btn{flex:none;width:52px;height:52px;padding:0;border-radius:50%;overflow:hidden;align-self:center}
+.page-pill button.page-profile-btn .ic{width:100%;height:100%}
+.page-pill button.page-profile-btn .ic svg{width:25px;height:25px}
+.page-pill button.page-profile-btn.has-photo{border-color:rgba(255,217,122,.65)}
+.page-pill button.page-profile-btn img{width:100%;height:100%;display:block;object-fit:cover;border-radius:50%}
+.page-profile-initial{font-size:20px;font-weight:900;color:#ffd97a;line-height:1}
+.page-pill button:focus-visible{outline:2px solid #ffd97a;outline-offset:2px}
 body.page-menu #tabs{bottom:calc(86px + env(safe-area-inset-bottom,0px))}
 body.page-menu footer{padding-bottom:calc(206px + env(safe-area-inset-bottom,0px))}
 .dash-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}

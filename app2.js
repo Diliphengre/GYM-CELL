@@ -724,19 +724,23 @@ const BOTTOM_TABS=['profile','attendance','members','leaderboardTab','records','
 function showPage(page){
  document.body.classList.toggle('page-dashboard',page==='dashboard');
  document.body.classList.toggle('page-menu',page==='menu');
- const d=$('pageDashBtn'),m=$('pageMenuBtn');
- if(d)d.classList.toggle('on',page==='dashboard');
- if(m)m.classList.toggle('on',page==='menu');
  if(page==='menu'&&!document.querySelector('section.on'))showSection(lastMainTab||'profile');
+ const open=document.querySelector('section.on');
+ const d=$('pageDashBtn'),m=$('pageMenuBtn'),pr=$('pageProfileBtn');
+ if(d)d.classList.toggle('on',page==='dashboard');
+ if(m)m.classList.toggle('on',page==='menu'&&(!open||open.id!=='profile'));
+ if(pr)pr.classList.toggle('on',page==='menu'&&!!open&&open.id==='profile');
  window.scrollTo({top:0,behavior:'smooth'});
 }
+function openProfilePage(){showSection('profile');window.scrollTo({top:0,behavior:'smooth'})}
 function openDashSection(id){showSection(id);window.scrollTo({top:0,behavior:'smooth'})}
 function showSection(id){
  document.body.classList.remove('page-dashboard');
  document.body.classList.add('page-menu');
- const d=$('pageDashBtn'),m=$('pageMenuBtn');
+ const d=$('pageDashBtn'),m=$('pageMenuBtn'),pr=$('pageProfileBtn');
  if(d)d.classList.remove('on');
- if(m)m.classList.add('on');
+ if(m)m.classList.toggle('on',id!=='profile');
+ if(pr)pr.classList.toggle('on',id==='profile');
  document.querySelectorAll('section').forEach(s=>s.classList.remove('on'));
  $(id).classList.add('on');
  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x.dataset.t===id));
@@ -771,7 +775,7 @@ $('rBatch').onchange=render;$('rSearch').oninput=render;
   const peerId=location.hash.slice(6);showSection('chat');
   if(S.members.some(m=>m.id===peerId))setTimeout(()=>openChatThread(peerId),80);
  }else if(location.hash){const t=location.hash.slice(1)==='join'?'profile':location.hash.slice(1);
-  if(document.querySelector('section#'+CSS.escape(t)))setTimeout(()=>$(t).scrollIntoView({block:'start'}),60)}
+  if(document.querySelector('section#'+CSS.escape(t)))setTimeout(()=>{showSection(t);$(t).scrollIntoView({block:'start'})},60)}
 }catch(e){show('Could not load app data: '+e.message,false)}})();
 // Live auto-refresh: every 25 seconds pull fresh data (stats, members,
 // notices, records, maintenance, equipment) without reloading the page,

@@ -292,7 +292,13 @@ function showLoginGreeting(){
  document.body.classList.add('greeting-open');
  ov.addEventListener('click',e=>{if(e.target===ov)closeLoginGreeting()});
  ov.querySelector('.greeting-close').onclick=closeLoginGreeting;
- ov.querySelector('.greeting-btn').onclick=closeLoginGreeting;
+ ov.querySelector('.greeting-btn').onclick=()=>{
+  // Dilip, 2026-12-31: Let's Train dabate hi Attendance screen samne,
+  // taki member seedha IN mark kar sake (already IN hai to EXIT dikhega).
+  closeLoginGreeting();
+  showSection('attendance');
+  window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+ };
  if(window.loadProfilePics)loadProfilePics();
  requestAnimationFrame(()=>{ov.classList.add('open');const btn=ov.querySelector('.greeting-btn');if(btn)btn.focus()});
  buzzOk();
@@ -474,10 +480,29 @@ async function loadMaintImages(){
    if(d.image)img.src=d.image;}catch(e){}
  }
 }
+// Round Profile button (Dilip, 2026-12-31): bottom navigation ke
+// last mein gol icon-only button; login member ki photo ho to wahi
+// photo circle mein, photo na ho to naam ka pehla akshar, logout par
+// person icon. render() har login/logout/photo change par chalta hai,
+// isliye bina refresh turant update hota hai.
+const PROFILE_ICON_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c.8-3.6 3.9-5.5 7.5-5.5s6.7 1.9 7.5 5.5"/></svg>';
+function renderProfileNavBtn(){
+ const btn=$('pageProfileBtn'),icon=$('pageProfileIcon');
+ if(!btn||!icon)return;
+ const m=me()?S.me:null;
+ const key=m?(m.id+'|'+(m.hasPic?'pic|'+(m.picUpdatedAt||''):'initial|'+initialOf(m.name))):'logged-out';
+ if(btn.dataset.profileKey===key)return;
+ btn.dataset.profileKey=key;
+ btn.classList.toggle('has-photo',!!(m&&m.hasPic));
+ icon.innerHTML=m&&m.hasPic
+  ?'<img data-pic-id="'+esc(m.id)+'" data-pic-v="'+esc(m.picUpdatedAt||'')+'" alt="">'
+  :(m?'<span class="page-profile-initial" aria-hidden="true">'+esc(initialOf(m.name))+'</span>':PROFILE_ICON_SVG);
+}
 function render(){
  const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
  const tv=S.visits.filter(v=>new Date(v.inAt).toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'})===today);
  if(me())selected=S.me.id;
+ renderProfileNavBtn();
  applyLocks();
  const cnt=S.counts||{};
  setStat('totalMembers',cnt.totalMembers??S.members.length);
@@ -918,6 +943,10 @@ async function markAttendance(){
    const prevStreak=streakOfMember(selected);
    try{const d=await api({action:'attendance',memberId:selected,lat:pos.coords.latitude,lng:pos.coords.longitude});
      S=d.state;render();show(cheerInMessage(d.member,prevStreak));
+     // Dilip, 2026-12-31: attendance IN hote hi MY TRAINER samne, taki
+     // member trainer ki help le sake. Success toast upar dikhta rahega.
+     // EXIT/blocked/failed par trainer nahi khulta.
+     if(window.openTrainer)openTrainer();
    }catch(e){show(e.message,false);render()}
    markingAttendance=false;
  },()=>{markingAttendance=false;render();show('Location permission is needed to mark IN. Please allow location and try again — IN is marked only at the gym location.',false)},
