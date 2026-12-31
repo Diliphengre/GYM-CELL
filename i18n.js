@@ -31,8 +31,8 @@ const HI = {
   '🔒 Admin Login': '🔒 एडमिन लॉगिन',
   // Trainer
   'MY TRAINER': 'मेरा ट्रेनर', 'My Trainer': 'मेरा ट्रेनर', 'Open': 'खोलें', 'Live Trainer': 'लाइव ट्रेनर',
-  "Today's plan • Exercise guide • Sets • Water • Progress":
-    'आज का प्लान • एक्सरसाइज़ गाइड • सेट • पानी • प्रगति',
+  "Weekly plan • 3D exercise videos • Sets • Water • Progress":
+    'साप्ताहिक प्लान • 3D एक्सरसाइज़ वीडियो • सेट • पानी • प्रगति',
   "Your personal training corner. Follow today's plan, write your sets, and watch your own progress. Only you can see your record.":
     'आपका अपना ट्रेनिंग कोना। आज का प्लान देखें, अपने सेट लिखें,  अपनी प्रगति देखें। आपका रिकॉर्ड सिर्फ़ आप देख सकते हैं।',
   "Today's workout": 'आज का वर्कआउट', 'Muscle:': 'मांसपेशी:', 'How to do it:': 'कैसे करें:',
