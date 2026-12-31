@@ -21,8 +21,8 @@
 #trainer .tr-head .wo-day{color:#acc0d0;font-size:12px}
 #trainer .tr-head .wo-title{color:#fff;font-size:25px;line-height:1.1;font-weight:800}
 #trainer .tr-progress-text{font-size:12px;color:#e8bd77}
-#trainer .tr-bar{height:6px;background:#334550}
-#trainer .tr-bar span{background:#e8bd77}
+#trainer .tr-progress-bar{height:6px;border-radius:999px;background:#334550;overflow:hidden;margin-bottom:12px}
+#trainer .tr-progress-bar span{display:block;height:100%;border-radius:999px;background:#e8bd77;transition:width .4s ease}
 #trainer .tr-preview-note{color:#d1dde6;background:#223541;border-radius:9px;padding:9px;font-size:12px}
 #trainer .tr-ex{background:#1b2a34;border:1px solid #364754;border-radius:13px;margin-top:10px;overflow:hidden}
 #trainer .tr-ex-head{padding:12px 10px;gap:10px}

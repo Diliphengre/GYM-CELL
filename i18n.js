@@ -31,28 +31,23 @@ const HI = {
   '🔒 Admin Login': '🔒 एडमिन लॉगिन',
   // Trainer
   'MY TRAINER': 'मेरा ट्रेनर', 'My Trainer': 'मेरा ट्रेनर', 'Open': 'खोलें', 'Live Trainer': 'लाइव ट्रेनर',
-  "Today's plan • Exercise guide • Sets • Rest timer • BMI • Water":
-    'आज का प्लान • एक्सरसाइज़ गाइड • सेट • रेस्ट टाइमर • BMI • पानी',
-  "Your personal training corner. Follow today's plan, write your sets, rest with the timer, and watch your own progress. Only you can see your record.":
-    'आपका अपना ट्रेनिंग कोना। आज का प्लान देखें, अपने सेट लिखें, टाइमर से आराम करें और अपनी प्रगति देखें। आपका रिकॉर्ड सिर्फ़ आप देख सकते हैं।',
+  "Today's plan • Exercise guide • Sets • Water • Progress":
+    'आज का प्लान • एक्सरसाइज़ गाइड • सेट • पानी • प्रगति',
+  "Your personal training corner. Follow today's plan, write your sets, and watch your own progress. Only you can see your record.":
+    'आपका अपना ट्रेनिंग कोना। आज का प्लान देखें, अपने सेट लिखें,  अपनी प्रगति देखें। आपका रिकॉर्ड सिर्फ़ आप देख सकते हैं।',
   "Today's workout": 'आज का वर्कआउट', 'Muscle:': 'मांसपेशी:', 'How to do it:': 'कैसे करें:',
-  'Save set': 'सेट सेव करें', 'Rest timer': 'रेस्ट टाइमर', '60 sec': '60 सेकंड', '90 sec': '90 सेकंड',
-  'Stop': 'रोकें',
-  'Rest 60–90 seconds between sets. The phone will buzz and beep when the rest is over.':
-    'सेट के बीच 60–90 सेकंड आराम करें। आराम पूरा होने पर फ़ोन बजेगा।',
+  'Save set': 'सेट सेव करें',
   'Water today': 'आज का पानी',
   'Aim for about 8 glasses a day. Tap + after every glass.':
     'रोज़ करीब 8 गिलास पानी पिएँ। हर गिलास के बाद + दबाएँ।',
-  'My BMI': 'मेरा BMI', 'Save': 'सेव करें',
-  'BMI is only a rough guide. For personal advice, talk to the IC Gym Cell.':
-    'BMI सिर्फ़ एक मोटा अंदाज़ा है। अपनी सलाह के लिए IC Gym Cell से बात करें।',
+  'Save': 'सेव करें',
   'My progress': 'मेरी प्रगति',
   'No sets written yet. Open an exercise above and save your first set.':
     'अभी कोई सेट नहीं लिखा है। ऊपर कोई एक्सरसाइज़ खोलकर अपना पहला सेट सेव करें।',
   'Login from the Profile tab to write your sets and see your progress.':
     'अपने सेट लिखने और प्रगति देखने के लिए प्रोफ़ाइल टैब से लॉगिन करें।',
-  'Login from the Profile tab to write sets, count water, save your BMI and see your progress. The exercise guide above is open for everyone.':
-    'सेट लिखने, पानी गिनने, BMI सेव करने और प्रगति देखने के लिए प्रोफ़ाइल टैब से लॉगिन करें। ऊपर की एक्सरसाइज़ गाइड सबके लिए खुली है।',
+  'Login from the Profile tab to write sets, count water and see your progress. The exercise guide above is open for everyone.':
+    'सेट लिखने, पानी गिनने और प्रगति देखने के लिए प्रोफ़ाइल टैब से लॉगिन करें। ऊपर की एक्सरसाइज़ गाइड सबके लिए खुली है।',
   'Chest, shoulders, triceps': 'छाती, कंधे, ट्राइसेप्स',
   'Upper chest, shoulders': 'ऊपरी छाती, कंधे', 'Chest': 'छाती', 'Triceps': 'ट्राइसेप्स',
   'Back (lats), biceps': 'पीठ, बाइसेप्स', 'Back, biceps': 'पीठ, बाइसेप्स', 'Biceps': 'बाइसेप्स',
@@ -389,12 +384,8 @@ document.addEventListener('DOMContentLoaded', () => {
 // Toast message bhi Hindi mein (aam wale).
 Object.assign(HI, {
   'Set saved. Rest well, then next set.': 'सेट सेव हो गया। आराम करें, फिर अगला सेट।',
-  'BMI saved.': 'BMI सेव हो गया।',
-  'Rest over. Next set!': 'आराम पूरा। अगला सेट!',
   'Enter the weight in kg (0 for bodyweight).': 'वज़न किलो में लिखें (बॉडीवेट के लिए 0)।',
   'Enter how many reps you did.': 'बताएँ कितने रेप्स किए।',
-  'Enter your height in cm, like 170.': 'अपनी ऊँचाई सेमी में लिखें, जैसे 170।',
-  'Enter your weight in kg, like 65.': 'अपना वज़न किलो में लिखें, जैसे 65।',
   'Members only. Please join and login first.': 'सिर्फ़ सदस्यों के लिए। पहले जुड़ें और लॉगिन करें।',
   'Something went wrong. Please try again.': 'कुछ गड़बड़ हुई। फिर से कोशिश करें।',
   '✅ Photo posted! It will disappear after 24 hours.': '✅ फ़ोटो लग गई! 24 घंटे बाद हट जाएगी।',

@@ -4,9 +4,6 @@
 // ek baar mein undo ho jaye, baki app na bigde. Naam, text aur design
 // apna original hai — kisi dusri app ki copy nahi.
 let trainerOpenEx = null;      // guide khula hua exercise naam
-let trainerTimer = null;       // rest timer interval
-let trainerTimerLeft = 0;      // bache hue second
-let trainerTimerTotal = 0;
 
 // HD trainer animation (Dilip, 2026-12-30: "Gif proper nhi h kuchh hisse
 // gayab ho rhe h body se or clear and HD nhi h gif") — dobara saaf
@@ -483,13 +480,6 @@ function renderTrainer() {
   const d = trainerData();
   const todaySets = d.sets.filter(x => x.date === trainerTodayIST());
   const water = d.water && d.water.date === trainerTodayIST() ? d.water.glasses : 0;
-  const body = d.body || {};
-  let bmiHtml = '';
-  if (body.height && body.weight) {
-    const m = body.height / 100, bmi = body.weight / (m * m);
-    const label = bmi < 18.5 ? 'Underweight' : bmi < 25 ? 'Healthy range' : bmi < 30 ? 'Overweight' : 'Obese range';
-    bmiHtml = `<div class="tr-bmi"><b>${bmi.toFixed(1)}</b><span>BMI — ${label}</span></div>`;
-  }
   const progress = [...d.sets].reverse().slice(0, 12);
   box.innerHTML = `
   <div class="tr-hero">
@@ -510,7 +500,7 @@ function renderTrainer() {
         <span class="tr-progress-text">${isToday ? doneCount+'/'+plan.tasks.length+' tasks done' : plan.tasks.length+' exercises'}</span>
       </span>
     </div>
-    ${isToday ? `<div class="tr-bar"><span style="width:${plan.tasks.length ? Math.round(doneCount / plan.tasks.length * 100) : 0}%"></span></div>` : '<p class="tr-preview-note">Preview only. Workout logging is available on the current day.</p>'}
+    ${isToday ? `<div class="tr-progress-bar"><span style="width:${plan.tasks.length ? Math.round(doneCount / plan.tasks.length * 100) : 0}%"></span></div>` : '<p class="tr-preview-note">Preview only. Workout logging is available on the current day.</p>'}
     ${isToday ? (logged ? (allDone
       ? `<p class="tr-complete">Workout complete${taskDay && taskDay.finishedAt ? ' at ' + esc(trainerClock(taskDay.finishedAt)) : ''}${taskDay && taskDay.startedAt && taskDay.finishedAt ? ' • Total time ' + esc(trainerDuration(taskDay.startedAt, taskDay.finishedAt)) : ''}</p>`
       : taskDay && taskDay.startedAt
@@ -550,16 +540,6 @@ function renderTrainer() {
       </div>`;
     }).join('')}
   </div>
-  <div class="card">
-    <h3 style="margin-top:0">Rest timer</h3>
-    <div class="tr-timer" id="trTimerText">${trainerTimerLeft > 0 ? trainerFmtTime(trainerTimerLeft) : '0:00'}</div>
-    <div class="tr-timer-row">
-      <button class="btn small" onclick="trainerStartTimer(60)">60 sec</button>
-      <button class="btn small" onclick="trainerStartTimer(90)">90 sec</button>
-      <button class="btn small grey" onclick="trainerStopTimer()">Stop</button>
-    </div>
-    <p class="muted">Rest 60–90 seconds between sets. The phone will buzz and beep when the rest is over.</p>
-  </div>
   ${logged ? `
   <div class="card">
     <h3 style="margin-top:0">Water today</h3>
@@ -571,21 +551,11 @@ function renderTrainer() {
     <p class="muted">Aim for about 8 glasses a day. Tap + after every glass.</p>
   </div>
   <div class="card">
-    <h3 style="margin-top:0">My BMI</h3>
-    ${bmiHtml}
-    <div class="tr-set-row">
-      <input id="trHeight" inputmode="decimal" placeholder="Height (cm)" value="${body.height ? esc(body.height) : ''}">
-      <input id="trWeight" inputmode="decimal" placeholder="Weight (kg)" value="${body.weight ? esc(body.weight) : ''}">
-      <button class="btn small" onclick="trainerSaveBody()">Save</button>
-    </div>
-    <p class="muted">BMI is only a rough guide. For personal advice, talk to the IC Gym Cell.</p>
-  </div>
-  <div class="card">
     <h3 style="margin-top:0">My progress</h3>
     ${progress.length ? progress.map(x => `<div class="tr-prog"><span><b>${esc(x.ex)}</b><small>${esc(x.date)}</small></span><span>${esc(x.weight)} kg × ${esc(x.reps)}</span><button class="tr-del" onclick="trainerDeleteSet('${esc(x.id)}')" aria-label="Delete this set">✕</button></div>`).join('')
       : '<p class="muted">No sets written yet. Open an exercise above and save your first set.</p>'}
   </div>` : `
-  <div class="card"><p class="muted" style="margin:0">Login from the Profile tab to write sets, count water, save your BMI and see your progress. The exercise guide above is open for everyone.</p>
+  <div class="card"><p class="muted" style="margin:0">Login from the Profile tab to write sets, count water and see your progress. The exercise guide above is open for everyone.</p>
   <button class="btn" onclick="goJoinLogin()">Join / Login</button></div>`}`;
   const currentVideo = document.getElementById('trVideo');
   trainerStopAnim();
@@ -625,55 +595,11 @@ async function trainerDeleteSet(id) {
     renderTrainer();
   } catch (e) { show(e.message, false); }
 }
-async function trainerSaveBody() {
-  const height = parseFloat($('trHeight').value), weight = parseFloat($('trWeight').value);
-  if (!(height >= 100 && height <= 250)) return show('Enter your height in cm, like 170.', false);
-  if (!(weight >= 25 && weight <= 300)) return show('Enter your weight in kg, like 65.', false);
-  try {
-    const d = await api({ action: 'trainerBodySave', height, weight });
-    if (d.trainer) S.trainer = d.trainer;
-    renderTrainer();
-    show('BMI saved.');
-  } catch (e) { show(e.message, false); }
-}
 async function trainerWater(delta) {
   try {
     const d = await api({ action: 'trainerWater', delta });
     if (d.trainer) S.trainer = d.trainer;
     renderTrainer();
   } catch (e) { show(e.message, false); }
-}
-function trainerFmtTime(sec) {
-  return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
-}
-function trainerStartTimer(sec) {
-  trainerStopTimer();
-  trainerTimerTotal = trainerTimerLeft = sec;
-  const el = $('trTimerText');
-  if (el) el.textContent = trainerFmtTime(sec);
-  buzzTick();
-  trainerTimer = setInterval(() => {
-    trainerTimerLeft--;
-    const t = $('trTimerText');
-    if (t) t.textContent = trainerFmtTime(Math.max(0, trainerTimerLeft));
-    if (trainerTimerLeft <= 0) {
-      trainerStopTimer();
-      buzz([200, 100, 200, 100, 300]);
-      try {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (AC) {
-          const ctx = new AC(), o = ctx.createOscillator(), g = ctx.createGain();
-          o.connect(g); g.connect(ctx.destination);
-          o.frequency.value = 880; g.gain.value = 0.15;
-          o.start(); o.stop(ctx.currentTime + 0.5);
-        }
-      } catch (e) {}
-      show('Rest over. Next set!');
-    }
-  }, 1000);
-}
-function trainerStopTimer() {
-  if (trainerTimer) clearInterval(trainerTimer);
-  trainerTimer = null;
 }
 
