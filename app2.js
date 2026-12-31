@@ -1042,7 +1042,13 @@ function toggleCoffeeFallback(){
   const btn = document.querySelector('.coffee-fallback-btn');
   if (!box) return;
   box.hidden = !box.hidden;
-  if (btn) btn.setAttribute('aria-expanded', String(!box.hidden));
+  if (btn) {
+    btn.setAttribute('aria-expanded', String(!box.hidden));
+    const hi = typeof gymLang !== 'undefined' && gymLang === 'hi';
+    btn.textContent = box.hidden
+      ? (hi ? 'UPI ID / QR दिखाएँ' : 'Show UPI ID / QR')
+      : (hi ? 'QR छिपाएँ' : 'Hide QR');
+  }
 }
 function openCoffeeChooser(){
   const box = document.getElementById('coffeeChooser');
