@@ -538,3 +538,13 @@ Object.assign(HI_TRAINER, {
   'Move gently until you feel a mild stretch, never pain. Hold each position and breathe slowly through your nose.':'हल्का खिंचाव महसूस होने तक धीरे बढ़ें, दर्द नहीं होना चाहिए। स्थिति रोककर नाक से धीरे साँस लें।',
   'Breathe normally; exhale during the effort and inhale on the return.':'सामान्य साँस लेते रहें; जोर लगाते समय साँस छोड़ें और वापस आते समय साँस लें।',
 });
+
+Object.assign(HI, {
+  '☕ Buy Me a Coffee': '☕ कॉफ़ी पिलाएँ',
+  'Voluntary support for the GYM CELL project. Gym and attendance are free, and donating gives no extra benefit.':
+    'GYM CELL प्रोजेक्ट के लिए स्वैच्छिक सहयोग। जिम और उपस्थिति मुफ़्त हैं, और दान देने से कोई अतिरिक्त लाभ नहीं मिलेगा।',
+  'Show UPI ID / QR': 'UPI ID / QR दिखाएँ',
+  'Copy UPI ID': 'UPI ID कॉपी करें',
+  '✅ UPI ID copied: bhooramistrii@axl': '✅ UPI ID कॉपी हो गई: bhooramistrii@axl',
+  'Copy this UPI ID: bhooramistrii@axl': 'यह UPI ID कॉपी करें: bhooramistrii@axl'
+});

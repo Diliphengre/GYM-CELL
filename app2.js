@@ -1020,3 +1020,21 @@ function downloadPoster(){
  document.body.appendChild(a);a.click();a.remove();
  show('✅ Poster downloading — full HD, A4 print ready.');
 }
+
+// Buy Me a Coffee (Dilip, 2026-12-31): main button is a direct UPI
+// deep link; QR/copy fallback is for desktop or no UPI app.
+const COFFEE_UPI_LINK = 'upi://pay?pa=bhooramistrii@axl&pn=Dilip%20Hengre&cu=INR&tn=GYM%20CELL%20Project%20Support';
+function toggleCoffeeFallback(){
+  const box = document.getElementById('coffeeFallback');
+  const btn = document.querySelector('.coffee-fallback-btn');
+  if (!box) return;
+  box.hidden = !box.hidden;
+  if (btn) btn.setAttribute('aria-expanded', String(!box.hidden));
+  if (!box.hidden) drawQr('coffeeQr', COFFEE_UPI_LINK, 180);
+}
+async function copyCoffeeUpi(){
+  try {
+    await navigator.clipboard.writeText('bhooramistrii@axl');
+    show('✅ UPI ID copied: bhooramistrii@axl');
+  } catch (e) { show('Copy this UPI ID: bhooramistrii@axl'); }
+}
