@@ -71,8 +71,11 @@
 .coffee-note{margin:10px auto 8px;max-width:360px;color:#d8c8c4;font-size:12.5px;line-height:1.5;letter-spacing:normal}
 .coffee-fallback-btn,.coffee-copy-btn{border:1px solid rgba(255,217,122,.5);background:rgba(255,255,255,.07);color:#ffd97a;border-radius:999px;padding:7px 14px;font:inherit;font-size:12.5px;font-weight:800;letter-spacing:normal;cursor:pointer}
 .coffee-fallback{margin-top:12px}
-.coffee-qr{display:flex;justify-content:center}
-.coffee-qr img,.coffee-qr canvas{background:#fff;padding:8px;border-radius:12px}
+.coffee-qr-link{display:inline-block;text-decoration:none;-webkit-tap-highlight-color:transparent}
+.coffee-qr-link:active{transform:scale(.98)}
+.coffee-qr{display:flex;justify-content:center;background:#fff;padding:14px;border-radius:24px;border:2px solid rgba(232,184,75,.85);box-shadow:0 14px 34px rgba(0,0,0,.45),0 0 24px rgba(194,20,39,.35)}
+.coffee-qr img,.coffee-qr canvas{background:#fff;border-radius:8px;width:248px;height:248px;max-width:72vw;max-height:72vw}
+.coffee-tap-hint{margin:10px 0 0;color:#ffd97a;font-size:13px;font-weight:800;letter-spacing:normal}
 .coffee-upi{margin:10px 0;color:#fff;font-size:14px;letter-spacing:normal;overflow-wrap:anywhere}
 
 /* Quick response (Dilip, 2026-12-31): instant tap feedback, less blur cost. */

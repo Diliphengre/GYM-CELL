@@ -544,6 +544,7 @@ Object.assign(HI, {
   'Voluntary support for the GYM CELL project. Gym and attendance are free, and donating gives no extra benefit.':
     'GYM CELL प्रोजेक्ट के लिए स्वैच्छिक सहयोग। जिम और उपस्थिति मुफ़्त हैं, और दान देने से कोई अतिरिक्त लाभ नहीं मिलेगा।',
   'Show UPI ID / QR': 'UPI ID / QR दिखाएँ',
+  'Tap QR to pay': 'भुगतान के लिए QR पर टैप करें',
   'Copy UPI ID': 'UPI ID कॉपी करें',
   '✅ UPI ID copied: bhooramistrii@axl': '✅ UPI ID कॉपी हो गई: bhooramistrii@axl',
   'Copy this UPI ID: bhooramistrii@axl': 'यह UPI ID कॉपी करें: bhooramistrii@axl'

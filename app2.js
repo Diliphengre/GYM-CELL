@@ -1040,7 +1040,51 @@ function toggleCoffeeFallback(){
   if (!box) return;
   box.hidden = !box.hidden;
   if (btn) btn.setAttribute('aria-expanded', String(!box.hidden));
-  if (!box.hidden) drawQr('coffeeQr', COFFEE_UPI_LINK, 180);
+  if (!box.hidden) drawFancyCoffeeQr();
+}
+// Special GYM CELL UPI QR (Dilip, 2026-12-31): Instagram-style round
+// dots, rounded finder corners, maroon-red-gold gradient, white card.
+// NO logo in the centre (unlike the app QR) — centre modules stay normal.
+function drawFancyCoffeeQr(){
+  const el = document.getElementById('coffeeQr');
+  if (!el || el.dataset.done) return;
+  if (!window.QRCode) return;
+  let qr;
+  try {
+    const tmp = document.createElement('div');
+    tmp.style.display = 'none'; document.body.appendChild(tmp);
+    const made = new QRCode(tmp, {text: COFFEE_UPI_LINK, width: 10, height: 10, correctLevel: QRCode.CorrectLevel.Q});
+    qr = made && made._oQRCode;
+    tmp.remove();
+  } catch (e) { qr = null; }
+  if (!qr || !qr.getModuleCount) { drawQr('coffeeQr', COFFEE_UPI_LINK, 220); return; }
+  el.dataset.done = 1;
+  const n = qr.getModuleCount(), quiet = 3, total = n + quiet * 2;
+  const scale = 3, css = 248, size = css * scale, cell = size / total;
+  const canvas = document.createElement('canvas');
+  canvas.width = size; canvas.height = size; canvas.className = 'coffee-qr-canvas';
+  canvas.setAttribute('aria-label', 'Scan or tap to pay with a UPI app');
+  el.appendChild(canvas);
+  const ctx = canvas.getContext('2d');
+  const grad = ctx.createLinearGradient(0, size, size, 0);
+  grad.addColorStop(0, '#5c0a18'); grad.addColorStop(.38, '#a31224');
+  grad.addColorStop(.72, '#d61c30'); grad.addColorStop(1, '#964608');
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, size, size);
+  ctx.fillStyle = grad;
+  const inFinder = (x, y) => (x < 7 && y < 7) || (x >= n - 7 && y < 7) || (x < 7 && y >= n - 7);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    if (!qr.isDark(y, x) || inFinder(x, y)) continue;
+    const px = (x + quiet + .5) * cell, py = (y + quiet + .5) * cell;
+    ctx.beginPath(); ctx.arc(px, py, cell * .53, 0, Math.PI * 2); ctx.fill();
+  }
+  const rr = (rx, ry, rw, r) => { ctx.beginPath(); ctx.roundRect(rx, ry, rw, rw, r); };
+  const finder = (fx, fy) => {
+    const x = (fx + quiet) * cell, y = (fy + quiet) * cell, s7 = 7 * cell;
+    ctx.fillStyle = grad; rr(x, y, s7, s7 * .30); ctx.fill();
+    ctx.fillStyle = '#ffffff'; rr(x + cell, y + cell, 5 * cell, 5 * cell * .30); ctx.fill();
+    ctx.fillStyle = grad; rr(x + 2 * cell, y + 2 * cell, 3 * cell, 3 * cell * .34); ctx.fill();
+  };
+  finder(0, 0); finder(n - 7, 0); finder(0, n - 7);
 }
 async function copyCoffeeUpi(){
   try {
