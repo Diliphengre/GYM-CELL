@@ -1034,3 +1034,4 @@ body.greeting-open{overflow:hidden}
 .points-example{padding:12px 14px;border-radius:14px;background:rgba(255,217,122,.10);border:1px solid rgba(255,217,122,.34)}
 .greeting-sheet h2{border:0!important;padding-left:0!important}
 .greeting-sheet h2::before,.greeting-sheet h2::after{display:none!important;content:none!important}
+
