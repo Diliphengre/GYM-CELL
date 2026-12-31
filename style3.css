@@ -86,3 +86,7 @@ section,.contact-always,.dash-card{-webkit-backdrop-filter:blur(14px) saturate(1
 nav,.page-pill{-webkit-backdrop-filter:blur(16px) saturate(160%);backdrop-filter:blur(16px) saturate(160%)}
 .pin-key:active{transform:scale(.94);background:rgba(255,217,122,.28)}
 .tr-water .btn:active{transform:scale(.92)}
+
+/* Stylish member QR (Dilip, 2026-12-31): same theme as app/UPI QR, no logo. */
+.qr:not(.app-qr){border:2px solid rgba(232,184,75,.85);border-radius:24px;padding:14px;background:linear-gradient(160deg,#ffffff,#fff7f7 55%,#fff1e6);box-shadow:0 14px 34px rgba(0,0,0,.45),0 0 24px rgba(194,20,39,.30)}
+.fancy-qr-img{display:block;width:168px;height:168px;max-width:62vw;max-height:62vw;border-radius:8px;background:#fff}

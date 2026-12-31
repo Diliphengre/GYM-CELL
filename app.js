@@ -204,6 +204,47 @@ ${avatarHtml(m,'member-ava')}<b>${esc(m.name)}</b> ${o?'<span class="tag" style=
 ${batchTag(m.batch)}<span class="tag">${esc(m.shift)} shift</span>${m.designation?`<span class="tag">${esc(m.designation)}</span>`:''}${streakTag(m.id)}
 ${clickable?`<div class="qr" id="qr-${m.id}"></div><p class="muted" style="text-align:center">Your QR — scan to open the app with your name selected</p>`:''}</div>`}
 function drawQr(id,text,size=150){const el=$(id);if(el&&window.QRCode&&!el.dataset.done){el.dataset.done=1;new QRCode(el,{text,width:size,height:size})}}
+// Stylish GYM CELL QR (Dilip, 2026-12-31): member QRs same theme as app/UPI
+// QR — round dots, rounded finder corners, maroon-red-gold gradient, white
+// card, NO centre logo. Rendered once per member URL and cached as data URL
+// so long member lists stay fast.
+const fancyQrCache=new Map();
+function drawFancyQr(id,text,css=168){
+ const el=$(id);if(!el||el.dataset.done||!window.QRCode)return;
+ el.dataset.done=1;
+ const cached=fancyQrCache.get(text);
+ if(cached){const img=document.createElement('img');img.src=cached;img.className='fancy-qr-img';img.alt='Member QR code';el.appendChild(img);return}
+ let qr;
+ try{
+  const tmp=document.createElement('div');tmp.style.display='none';document.body.appendChild(tmp);
+  const made=new QRCode(tmp,{text,width:10,height:10,correctLevel:QRCode.CorrectLevel.Q});
+  qr=made&&made._oQRCode;tmp.remove();
+ }catch(e){qr=null}
+ if(!qr||!qr.getModuleCount){el.dataset.done='';drawQr(id,text,css);return}
+ const n=qr.getModuleCount(),quiet=3,total=n+quiet*2,scale=3,size=css*scale,cell=size/total;
+ const canvas=document.createElement('canvas');canvas.width=size;canvas.height=size;canvas.className='fancy-qr-img';
+ canvas.setAttribute('aria-label','Member QR code');
+ const ctx=canvas.getContext('2d');
+ const grad=ctx.createLinearGradient(0,size,size,0);
+ grad.addColorStop(0,'#5c0a18');grad.addColorStop(.38,'#a31224');grad.addColorStop(.72,'#d61c30');grad.addColorStop(1,'#964608');
+ ctx.fillStyle='#ffffff';ctx.fillRect(0,0,size,size);ctx.fillStyle=grad;
+ const inFinder=(x,y)=>(x<7&&y<7)||(x>=n-7&&y<7)||(x<7&&y>=n-7);
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  if(!qr.isDark(y,x)||inFinder(x,y))continue;
+  const px=(x+quiet+.5)*cell,py=(y+quiet+.5)*cell;
+  ctx.beginPath();ctx.arc(px,py,cell*.53,0,Math.PI*2);ctx.fill();
+ }
+ const rr=(rx,ry,rw,r)=>{ctx.beginPath();ctx.roundRect(rx,ry,rw,rw,r)};
+ const finder=(fx,fy)=>{
+  const x=(fx+quiet)*cell,y=(fy+quiet)*cell,s7=7*cell;
+  ctx.fillStyle=grad;rr(x,y,s7,s7*.30);ctx.fill();
+  ctx.fillStyle='#ffffff';rr(x+cell,y+cell,5*cell,5*cell*.30);ctx.fill();
+  ctx.fillStyle=grad;rr(x+2*cell,y+2*cell,3*cell,3*cell*.34);ctx.fill();
+ };
+ finder(0,0);finder(n-7,0);finder(0,n-7);
+ el.appendChild(canvas);
+ try{fancyQrCache.set(text,canvas.toDataURL('image/png'))}catch(e){}
+}
 // Feedback App share QR — Instagram nametag style: round dots, rounded
 // finder corners, maroon-red gradient and the GYM CELL logo in the middle.
 // Error correction stays at level H so it still scans with the logo.
@@ -575,7 +616,7 @@ function render(){
  setStat('inToday',cnt.entriesToday??tv.length);setStat('outToday',cnt.exitsToday??tv.filter(v=>v.outAt).length);
  const list=me()?S.members.filter(m=>m.id===S.me.id):[];
  $('memberList').innerHTML=list.length?list.map(m=>memberCard(m,true)).join(''):'<p class="muted">No member found. New here? Join from the Profile tab first.</p>';
- list.forEach(m=>drawQr('qr-'+m.id,location.origin+'/?member='+m.id,130));
+ list.forEach(m=>drawFancyQr('qr-'+m.id,location.origin+'/?member='+m.id,168));
  const inside=S.visits.filter(v=>!v.outAt);
  $('insideList').innerHTML=inside.length?inside.map(v=>{const m=S.members.find(x=>x.id===v.memberId);return `<div class="card"><b>${esc(m?m.name:'Member')}</b><br><span class="muted">In at ${fmt(v.inAt)}</span></div>`}).join(''):'<p class="muted">Nobody is inside right now.</p>';
  $('history').innerHTML=tv.length?[...tv].reverse().map(v=>{const m=S.members.find(x=>x.id===v.memberId);return `<div class="card"><b>${esc(m?m.name:'Member')}</b><br><span class="muted">In: ${fmt(v.inAt)} &nbsp;•&nbsp; Out: ${fmt(v.outAt)}${v.autoOut?' (auto)':''}</span></div>`}).join(''):'<p class="muted">No entries today yet.</p>';
