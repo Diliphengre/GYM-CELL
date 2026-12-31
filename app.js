@@ -512,9 +512,9 @@ async function loadMaintImages(){
 // Round Profile button (Dilip, 2026-12-31): bottom navigation ke
 // last mein gol icon-only button; login member ki photo ho to wahi
 // photo circle mein, photo na ho ya logout ho to reference jaisa
-// bada solid person silhouette (koi ring/badge nahi). render() har login/logout/photo change par chalta hai,
+// smooth round person silhouette circular ring badge ke andar. render() har login/logout/photo change par chalta hai,
 // isliye bina refresh turant update hota hai.
-const PROFILE_ICON_SVG='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="6.7" r="4.7"/><path d="M2.2 21.8c.8-5 4.6-7.8 9.8-7.8s9 2.8 9.8 7.8z"/></svg>';
+const PROFILE_ICON_SVG='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="6.8" r="3.5"/><path d="M4.4 19.4a7.6 6.1 0 0 1 15.2 0c0 1-.8 1.8-1.8 1.8H6.2c-1 0-1.8-.8-1.8-1.8z"/></svg>';
 function renderProfileNavBtn(){
  const btn=$('pageProfileBtn'),icon=$('pageProfileIcon');
  if(!btn||!icon)return;

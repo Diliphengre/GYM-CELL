@@ -2,8 +2,8 @@
 // PC Chrome/Edge and Android Chrome.
 // Network-first for everything so live updates are always fresh;
 // the cache is only an offline fallback. /api/ is NEVER cached.
-const CACHE = 'gym-cell-v65';
-const CORE = ['/', '/index.html', '/style.css?v=63', '/style2.css?v=63', '/style3.css?v=64', '/app.js?v=64', '/admin.js?v=54', '/app2.js?v=62', '/chat.js?v=46', '/trainer.js?v=63', '/i18n.js?v=63', '/manifest.json',
+const CACHE = 'gym-cell-v66';
+const CORE = ['/', '/index.html', '/style.css?v=63', '/style2.css?v=64', '/style3.css?v=64', '/app.js?v=65', '/admin.js?v=54', '/app2.js?v=62', '/chat.js?v=46', '/trainer.js?v=63', '/i18n.js?v=63', '/manifest.json',
   '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png',
   '/trainer-videos/trainer-poster.jpg?v=1', '/trainer-poster.png?v=45', '/trainer-hd-0.bin?v=45', '/trainer-hd-1.bin?v=45', '/trainer-hd-2.bin?v=45', '/trainer-hd-3.bin?v=45', '/trainer-hd-4.bin?v=45', '/trainer-hd-5.bin?v=45', '/trainer-hd-6.bin?v=45', '/trainer-hd-7.bin?v=45', '/trainer-hd-8.bin?v=45', '/trainer-hd-9.bin?v=45', '/college-logo.jpg', '/hero.jpg', '/logo.jpg', '/principal.jpg', '/yog.jpg', '/dilip.jpg'];
 
