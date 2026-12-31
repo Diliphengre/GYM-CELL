@@ -1,145 +1,149 @@
 {
- "$schema": "https://openapi.vercel.sh/vercel.json",
- "headers": [
-  {
-   "headers": [
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "headers": [
     {
-     "key": "Cache-Control",
-     "value": "no-cache, no-store, must-revalidate"
-    }
-   ],
-   "source": "/"
-  },
-  {
-   "headers": [
-    {
-     "key": "Cache-Control",
-     "value": "no-cache, no-store, must-revalidate"
-    }
-   ],
-   "source": "/index.html"
-  },
-  {
-   "headers": [
-    {
-     "key": "Cache-Control",
-     "value": "no-cache, no-store, must-revalidate"
-    }
-   ],
-   "source": "/manifest.json"
-  },
-  {
-   "source": "/style.css",
-   "headers": [
-    {
-     "key": "Cache-Control",
-     "value": "no-cache, no-store, must-revalidate"
-    }
-   ]
-  },
-  {
-   "source": "/app.js",
-   "headers": [
-    {
-     "key": "Cache-Control",
-     "value": "no-cache, no-store, must-revalidate"
-    }
-   ]
-  },
-  {
-   "source": "/sw.js",
-   "headers": [
-    {
-     "key": "Cache-Control",
-     "value": "no-cache, no-store, must-revalidate"
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ],
+      "source": "/"
     },
     {
-     "key": "Service-Worker-Allowed",
-     "value": "/"
-    }
-   ]
-  },
-  {
-   "source": "/admin.js",
-   "headers": [
-    {
-     "key": "Cache-Control",
-     "value": "no-cache, no-store, must-revalidate"
-    }
-   ]
-  },
-  {
-   "source": "/chat.js",
-   "headers": [
-    {
-     "key": "Cache-Control",
-     "value": "no-cache, no-store, must-revalidate"
-    }
-   ]
-  },
-  {
-   "source": "/trainer.js",
-   "headers": [
-    {
-     "key": "Cache-Control",
-     "value": "no-cache, no-store, must-revalidate"
-    }
-   ]
-  },
-  {
-   "source": "/i18n.js",
-   "headers": [
-    {
-     "key": "Cache-Control",
-     "value": "no-cache, no-store, must-revalidate"
-    }
-   ]
-  },
-  {
-   "source": "/app2.js",
-   "headers": [
-    {
-     "key": "Cache-Control",
-     "value": "no-cache, no-store, must-revalidate"
-    }
-   ]
-  },
-  {
-   "source": "/(.*)",
-   "headers": [
-    {
-     "key": "X-Content-Type-Options",
-     "value": "nosniff"
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ],
+      "source": "/index.html"
     },
     {
-     "key": "X-Frame-Options",
-     "value": "SAMEORIGIN"
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ],
+      "source": "/manifest.json"
     },
     {
-     "key": "Referrer-Policy",
-     "value": "strict-origin-when-cross-origin"
+      "source": "/style.css",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/app.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        },
+        {
+          "key": "Service-Worker-Allowed",
+          "value": "/"
+        }
+      ]
+    },
+    {
+      "source": "/admin.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/chat.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/trainer.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/i18n.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/app2.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        }
+      ]
     }
-   ]
+  ],
+  "regions": [
+    "bom1"
+  ],
+  "rewrites": [
+    {
+      "destination": "/api/icon-1024",
+      "source": "/icon-1024.png"
+    },
+    {
+      "destination": "/api/poster",
+      "source": "/poster.jpg"
+    },
+    {
+      "destination": "/api/trainer-transparent",
+      "source": "/trainer-transparent.webp"
+    },
+    {
+      "destination": "/api/payment-qr",
+      "source": "/payment-qr.webp"
+    }
+  ],
+  "git": {
+    "deploymentEnabled": false
   }
- ],
- "regions": [
-  "bom1"
- ],
- "rewrites": [
-  {
-   "destination": "/api/icon-1024",
-   "source": "/icon-1024.png"
-  },
-  {
-   "destination": "/api/poster",
-   "source": "/poster.jpg"
-  },
-  {
-   "destination": "/api/trainer-clear",
-   "source": "/trainer-clear.mp4"
-  }
- ],
- "git": {
-  "deploymentEnabled": false
- }
 }

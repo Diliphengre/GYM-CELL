@@ -541,6 +541,9 @@ Object.assign(HI_TRAINER, {
 
 Object.assign(HI, {
   '☕ Buy Me a Coffee': '☕ कॉफ़ी पिलाएँ',
+  'Choose payment app': 'भुगतान ऐप चुनें',
+  'BHIM / Other UPI': 'BHIM / अन्य UPI',
+  'Cancel': 'रद्द करें',
   'Voluntary support for the GYM CELL project. Gym and attendance are free, and donating gives no extra benefit.':
     'GYM CELL प्रोजेक्ट के लिए स्वैच्छिक सहयोग। जिम और उपस्थिति मुफ़्त हैं, और दान देने से कोई अतिरिक्त लाभ नहीं मिलेगा।',
   'Show UPI ID / QR': 'UPI ID / QR दिखाएँ',

@@ -5,17 +5,20 @@
 // apna original hai — kisi dusri app ki copy nahi.
 let trainerOpenEx = null;      // guide khula hua exercise naam
 
-// Maximum-clear Trainer top visual (Dilip, 2026-12-31): the same
-// weight-lifting animation as the HD GIF he approved, served as a
-// 720x880 20fps MP4 (white background, denoise + clean chroma-key,
-// ~547KB) from api/trainer-clear.js base64 chunks. Poster shows
-// instantly; reduced-motion users get the still poster.
-(function respectTrainerMotion(){
+// Clear Trainer top visual, previous transparent look restored
+// (Dilip, 2027-01-01): 720x880 animated WebP with alpha from
+// api/trainer-transparent.js chunks. No white background/panel;
+// the red/maroon card shows through. Reduced-motion users get
+// the transparent still poster.
+function respectTrainerMotion(root){
   try{
     if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    document.querySelectorAll('.tr-clear-video').forEach(function(v){ v.removeAttribute('autoplay'); v.pause(); });
+    (root || document).querySelectorAll('.tr-clear-video').forEach(function(img){
+      if(img.dataset.posterSrc) img.src = img.dataset.posterSrc;
+    });
   }catch(e){}
-})();
+}
+respectTrainerMotion(document);
 
 // Original, locally hosted 3D guide clips. Exact exercise names only;
 // do not substitute a similar-looking movement for a different machine.
@@ -475,7 +478,7 @@ function renderTrainer() {
   box.innerHTML = `
   <div class="tr-hero">
     <div><span class="tr-kicker">GYM CELL</span><h3>Train with confidence</h3><p>Weekly training · 3D exercise guides</p></div>
-    <span class="tr-hero-visual"><video class="tr-hero-art tr-clear-video" src="trainer-clear.mp4?v=1" poster="trainer-poster.png?v=45" width="720" height="880" autoplay muted loop playsinline preload="metadata" aria-label="Trainer lifting a barbell"></video></span>
+    <span class="tr-hero-visual"><img class="tr-hero-art tr-clear-video" src="trainer-transparent.webp?v=1" data-animated-src="trainer-transparent.webp?v=1" data-poster-src="trainer-poster.png?v=45" width="720" height="880" alt="Trainer lifting a barbell"></span>
   </div>
   <div class="card tr-plan">
     <div class="tr-levels" role="group" aria-label="Training level">
@@ -548,7 +551,7 @@ function renderTrainer() {
   </div>` : `
   <div class="card"><p class="muted" style="margin:0">Login from the Profile tab to write sets, count water and see your progress. The exercise guide above is open for everyone.</p>
   <button class="btn" onclick="goJoinLogin()">Join / Login</button></div>`}`;
-  try { if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) box.querySelectorAll('.tr-clear-video').forEach(v => { v.removeAttribute('autoplay'); v.pause(); }); } catch (e) {}
+  respectTrainerMotion(box);
   const currentVideo = document.getElementById('trVideo');
   trainerStopAnim();
   if (currentVideo && videoState && currentVideo.dataset.exercise === videoState.slug) {

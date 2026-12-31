@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="GYM CELL">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<link rel="stylesheet" href="style.css?v=63"><link rel="stylesheet" href="style2.css?v=64"><link rel="stylesheet" href="style3.css?v=70"></head><body class="page-dashboard">
+<link rel="stylesheet" href="style.css?v=63"><link rel="stylesheet" href="style2.css?v=64"><link rel="stylesheet" href="style3.css?v=75"></head><body class="page-dashboard">
 <div id="splash" aria-hidden="true">
 <img class="s-logo" src="college-logo.jpg" alt="">
 <svg class="s-barbell" viewBox="0 0 320 124" role="img" aria-label="Barbell">
@@ -51,7 +51,7 @@
 <p class="hint" id="markHint">Login first, then mark IN at the gym (within 50 m). EXIT can be marked from anywhere.</p>
 <div class="banner" id="reminder"></div>
 <button class="trainer-card" onclick="openTrainer()" aria-label="Open My Trainer">
-<span class="tr-body-wrap tc-body tr-clear-wrap"><video class="tr-gif tr-clear-video" id="trainerGif" src="trainer-clear.mp4?v=1" poster="trainer-poster.png?v=45" width="720" height="880" autoplay muted loop playsinline preload="metadata" aria-label="Live trainer lifting weights"></video><span class="tr-live-dot"></span></span>
+<span class="tr-body-wrap tc-body tr-clear-wrap"><img class="tr-gif tr-clear-video" id="trainerGif" src="trainer-transparent.webp?v=1" data-animated-src="trainer-transparent.webp?v=1" data-poster-src="trainer-poster.png?v=45" width="720" height="880" alt="Live trainer lifting weights" fetchpriority="high"><span class="tr-live-dot"></span></span>
 <span class="tc-main"><span class="tc-title">MY TRAINER</span><span class="tc-sub">Weekly plan • 3D exercise videos • Sets • Water • Progress</span></span>
 <span class="tc-open">Open</span>
 </button>
@@ -268,11 +268,11 @@
 </div>
 <footer><button class="admin-login-btn" onclick="openAdmin()">🔒 Admin Login <span class="notif-bell">🔔<span class="notif-badge" id="adminBadge" style="display:none">0</span></span></button>
 <div class="coffee-box">
-<a class="coffee-btn" href="upi://pay?pa=bhooramistrii@axl&amp;pn=Dilip%20Hengre&amp;cu=INR&amp;tn=GYM%20CELL%20Project%20Support">☕ Buy Me a Coffee</a>
+<button class="coffee-btn" type="button" onclick="openCoffeeChooser()" aria-haspopup="dialog">☕ Buy Me a Coffee</button>
 <p class="coffee-note">Voluntary support for the GYM CELL project. Gym and attendance are free, and donating gives no extra benefit.</p>
 <button class="coffee-fallback-btn" type="button" onclick="toggleCoffeeFallback()" aria-expanded="false" aria-controls="coffeeFallback">Show UPI ID / QR</button>
 <div class="coffee-fallback" id="coffeeFallback" hidden>
-<a class="coffee-qr-link" href="upi://pay?pa=bhooramistrii@axl&amp;pn=Dilip%20Hengre&amp;cu=INR&amp;tn=GYM%20CELL%20Project%20Support" aria-label="Tap QR to pay with a UPI app for GYM CELL project support"><span class="coffee-qr" id="coffeeQr" role="img" aria-label="UPI QR code for GYM CELL project support"></span></a>
+<button class="coffee-qr-link" type="button" onclick="openCoffeeChooser()" aria-haspopup="dialog" aria-label="Tap QR to choose a UPI payment app for GYM CELL project support"><span class="coffee-qr"><img id="coffeeQr" src="payment-qr.webp?v=1" width="720" height="720" alt="UPI QR code for GYM CELL project support" loading="lazy"></span></button>
 <p class="coffee-tap-hint">Tap QR to pay</p>
 <p class="coffee-upi">UPI ID: <b>bhooramistrii@axl</b></p>
 <button class="coffee-copy-btn" type="button" onclick="copyCoffeeUpi()">Copy UPI ID</button>
@@ -288,6 +288,19 @@
 </div>
 </div></footer>
 
+<div id="coffeeChooser" class="coffee-chooser" hidden role="dialog" aria-modal="true" aria-labelledby="coffeeChooserTitle">
+<div class="coffee-chooser-backdrop" onclick="closeCoffeeChooser()"></div>
+<div class="coffee-chooser-sheet">
+<h2 id="coffeeChooserTitle">Choose payment app</h2>
+<p>Pay Dilip Hengre · bhooramistrii@axl<br>Enter the amount in your payment app.</p>
+<div class="coffee-app-list">
+<a href="phonepe://pay?pa=bhooramistrii@axl&amp;pn=Dilip%20Hengre&amp;cu=INR&amp;tn=GYM%20CELL%20Project%20Support">PhonePe</a>
+<a href="paytmmp://pay?pa=bhooramistrii@axl&amp;pn=Dilip%20Hengre&amp;cu=INR&amp;tn=GYM%20CELL%20Project%20Support">Paytm</a>
+<a href="tez://upi/pay?pa=bhooramistrii@axl&amp;pn=Dilip%20Hengre&amp;cu=INR&amp;tn=GYM%20CELL%20Project%20Support">Google Pay</a>
+<a href="upi://pay?pa=bhooramistrii@axl&amp;pn=Dilip%20Hengre&amp;cu=INR&amp;tn=GYM%20CELL%20Project%20Support">BHIM / Other UPI</a>
+</div>
+<button type="button" class="coffee-chooser-cancel" onclick="closeCoffeeChooser()">Cancel</button>
+</div></div>
 <div id="whoOverlay" class="who-overlay" role="dialog" aria-label="Who is in the Admin Panel">
 <div class="who-sheet">
 <h3>👋 Who is in the Admin Panel?</h3>
@@ -304,4 +317,4 @@
 <button class="btn grey" style="width:100%;margin-top:14px" onclick="closeDangerView()">Close — back to Danger Zone</button>
 </div></div>
 <div id="imgOverlay" onclick="closeNoticeImage()" role="dialog" aria-label="Notice image, tap to close"><img id="imgOverlayImg" alt="Notice image"></div>
-<script src="admin.js?v=55"></script><script src="app.js?v=69"></script><script src="app2.js?v=67"></script><script src="chat.js?v=47"></script><script src="trainer.js?v=66"></script><script src="i18n.js?v=67"></script></body></html>
+<script src="admin.js?v=55"></script><script src="app.js?v=69"></script><script src="app2.js?v=68"></script><script src="chat.js?v=47"></script><script src="trainer.js?v=67"></script><script src="i18n.js?v=68"></script></body></html>

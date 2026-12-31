@@ -2,10 +2,10 @@
 // PC Chrome/Edge and Android Chrome.
 // Network-first for everything so live updates are always fresh;
 // the cache is only an offline fallback. /api/ is NEVER cached.
-const CACHE = 'gym-cell-v74';
-const CORE = ['/', '/index.html', '/style.css?v=63', '/style2.css?v=64', '/style3.css?v=70', '/app.js?v=69', '/admin.js?v=55', '/app2.js?v=67', '/chat.js?v=47', '/trainer.js?v=66', '/i18n.js?v=67', '/manifest.json',
+const CACHE = 'gym-cell-v75';
+const CORE = ['/', '/index.html', '/style.css?v=63', '/style2.css?v=64', '/style3.css?v=75', '/app.js?v=69', '/admin.js?v=55', '/app2.js?v=68', '/chat.js?v=47', '/trainer.js?v=67', '/i18n.js?v=68', '/manifest.json',
   '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png',
-  '/trainer-videos/trainer-poster.jpg?v=1', '/trainer-clear.mp4?v=1', '/trainer-poster.png?v=45', '/trainer-hd-0.bin?v=45', '/trainer-hd-1.bin?v=45', '/trainer-hd-2.bin?v=45', '/trainer-hd-3.bin?v=45', '/trainer-hd-4.bin?v=45', '/trainer-hd-5.bin?v=45', '/trainer-hd-6.bin?v=45', '/trainer-hd-7.bin?v=45', '/trainer-hd-8.bin?v=45', '/trainer-hd-9.bin?v=45', '/college-logo.jpg', '/hero.jpg', '/logo.jpg', '/principal.jpg', '/yog.jpg', '/dilip.jpg'];
+  '/trainer-videos/trainer-poster.jpg?v=1', '/trainer-transparent.webp?v=1', '/payment-qr.webp?v=1', '/trainer-poster.png?v=45', '/trainer-hd-0.bin?v=45', '/trainer-hd-1.bin?v=45', '/trainer-hd-2.bin?v=45', '/trainer-hd-3.bin?v=45', '/trainer-hd-4.bin?v=45', '/trainer-hd-5.bin?v=45', '/trainer-hd-6.bin?v=45', '/trainer-hd-7.bin?v=45', '/trainer-hd-8.bin?v=45', '/trainer-hd-9.bin?v=45', '/college-logo.jpg', '/hero.jpg', '/logo.jpg', '/principal.jpg', '/yog.jpg', '/dilip.jpg'];
 
 self.addEventListener('install', event => {
   event.waitUntil(
@@ -32,7 +32,7 @@ self.addEventListener('fetch', event => {
   if (url.pathname.startsWith('/api/')) return;          // live data, never cached
   // Exercise MP4s use HTTP range requests; let the browser handle them.
   if (url.pathname.startsWith('/trainer-videos/') && url.pathname.endsWith('.mp4')) return;
-  if (/trainer-(hd-\d+\.bin|poster\.png|clear\.mp4)$/.test(url.pathname)) {
+  if (/trainer-(hd-\d+\.bin|poster\.png|transparent\.webp|transparent-poster\.png)$|payment-qr\.webp$/.test(url.pathname)) {
     // HD trainer animation chunks: cache-first (version query badalne par naya)
     event.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => {
       if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {}); }
