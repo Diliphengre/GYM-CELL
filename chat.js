@@ -390,6 +390,26 @@ function chatPreviewText(peerId,info){
 // ---- Member chat notifications (push, app band ho tab bhi) ----
 const urlB64ToUint8Chat=s=>{const pad='='.repeat((4-s.length%4)%4);const b=(s+pad).replace(/-/g,'+').replace(/_/g,'/');
  const raw=atob(b);const out=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);return out};
+// Single active session: purana device logout ho to chat ki memory wali
+// private state saaf (key phone par rehti hai, server chat delete nahi).
+function clearChatSessionState(){
+ chatKeyPair=null;chatKeyFor='';chatMsgs=[];chatNewFromId=null;chatRequestState='';
+ for(const k of Object.keys(chatDecCache))delete chatDecCache[k];
+ stopChatPoll();updateChatBadge();
+}
+// Login ke baad is device ki push subscription chup-chaap dobara register:
+// server login par purani subscriptions hata deta hai, taki chat/feedback
+// alert sirf abhi wale (live session) phone par aayein.
+let pushResyncBusy=false;
+async function resyncMemberPush(){
+ if(pushResyncBusy||!me())return;
+ pushResyncBusy=true;
+ try{
+  if(!('Notification' in window)||Notification.permission!=='granted')return;
+  const sub=await memberPushSub();
+  if(sub)await api({action:'memberPushSubscribe',subscription:sub.toJSON()});
+ }catch(e){}finally{pushResyncBusy=false}
+}
 async function memberPushSub(){
  try{
   if(!('serviceWorker' in navigator)||!('PushManager' in window))return null;

@@ -41,6 +41,32 @@ function show(t,ok=true){
  toastTimer=setTimeout(()=>toast.classList.remove('show'),4500);
  if(ok)buzzOk();else buzzErr();
 }
+// Single active session (Dilip, 2026-12-31): dusre device par login hone
+// se ye device server par logout ho jata hai. Agli refresh/action par
+// server sessionRevoked bhejta hai — yahan saved login saaf karke saaf
+// message dikhta hai. Chat ki private key phone par hi rehti hai (manual
+// logout jaisi), sirf screen/memory ki private state saaf hoti hai.
+let sessionRevokedHandling=false;
+function sessionRevokedMessage(){
+ try{if(localStorage.getItem('gymcell-lang')==='hi')
+  return 'आप लॉग आउट हो गए हैं क्योंकि आपका अकाउंट किसी दूसरे डिवाइस पर लॉग इन किया गया है।'}catch(e){}
+ return 'You were logged out because your account was logged in on another device.';
+}
+function handleSessionRevoked(anonState,showMessage=true){
+ if(!authToken||sessionRevokedHandling)return;
+ sessionRevokedHandling=true;
+ authToken='';selected=null;profileFormDirty=false;
+ try{localStorage.removeItem('gymcell-token')}catch(e){}
+ try{closeChatThread()}catch(e){}
+ if(window.clearChatSessionState)try{clearChatSessionState()}catch(e){}
+ for(const k of Object.keys(photoImages))delete photoImages[k];
+ if(anonState&&anonState.members)S=anonState;
+ if(S){S.me=null;render()}
+ if($('profile'))showSection('profile');
+ if(showMessage)show(sessionRevokedMessage(),false);
+ if(!anonState){api().then(fresh=>{if(fresh&&fresh.members){S=fresh;render()}}).catch(()=>{})}
+ setTimeout(()=>{sessionRevokedHandling=false},1500);
+}
 async function api(body){
  const retryable=!body||['adminState','noticeAdd','noticeEdit','noticeDelete','myCertificate','trainerWater','trainerTaskDone','trainerTaskStart','trainerLevel','trainerBodySave'].includes(body.action);
  for(let attempt=0;attempt<2;attempt++){
@@ -49,6 +75,11 @@ async function api(body){
     headers:{'Content-Type':'application/json',...(authToken?{Authorization:'Bearer '+authToken}:{})},
     body:body?JSON.stringify({...(authToken&&!body.token?{token:authToken}:{}),...body}):undefined});
    const d=await r.json().catch(()=>({}));
+   if(d&&d.sessionRevoked&&authToken&&(!body||body.action!=='login')){
+    if(r.ok){handleSessionRevoked(d);return d}
+    handleSessionRevoked(null,false);
+    throw new Error(sessionRevokedMessage());
+   }
    if(!r.ok){
     // Kabhi-kabhi wala server error: padhne wale kaam ek baar khud dobara
     // try ho jayein (certificate download isi se rukta tha).
@@ -344,6 +375,7 @@ async function doLogin(){
  try{const d=await api({action:'login',phone,memberPin});
   authToken=d.token;try{localStorage.setItem('gymcell-token',authToken)}catch(e){}
   S=d.state;selected=S.me?S.me.id:null;$('lPin').value='';render();if(window.ensureChatKey)ensureChatKey();
+  if(window.resyncMemberPush)resyncMemberPush();
   if(S.me)showLoginGreeting();else show('✅ Welcome, member! You are logged in.');
  }catch(e){show(e.message,false)}
  busyLogin=false;

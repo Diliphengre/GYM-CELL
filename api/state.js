@@ -37,27 +37,36 @@ function adminPinOk(s, pin) {
   return !!(process.env.ADMIN_PIN && String(pin || '') === process.env.ADMIN_PIN);
 }
 const validPin = pin => /^\d{4}$/.test(String(pin || ''));
-function authMember(s, token) {
-  if (!token) return null;
-  const th = crypto.createHash('sha256').update(String(token)).digest('hex');
+// Single active member session (Dilip, 2026-12-31): a member account stays
+// logged in on only ONE device. A successful manual login on a new device
+// revokes every earlier session of that member server-side. Revoked
+// sessions are kept (until their original expiry) only as tombstones so
+// the old device can be told why it was logged out; they give no access.
+// No device lock: login is still allowed from any phone with mobile + PIN.
+const SESSION_REVOKED_MSG = 'You were logged out because your account was logged in on another device.';
+const tokenHashOf = token => crypto.createHash('sha256').update(String(token)).digest('hex');
+function liveSessions(s) {
   const now = Date.now();
   s.sessions = (s.sessions || []).filter(x => Date.parse(x.expiresAt) > now);
-  const sess = s.sessions.find(x => x.tokenHash === th);
+  return s.sessions;
+}
+function authMember(s, token) {
+  if (!token) return null;
+  const sess = liveSessions(s).find(x => x.tokenHash === tokenHashOf(token) && !x.revoked);
   if (!sess) return null;
   return s.members.find(m => m.id === sess.memberId) || null;
 }
-// No device lock (sir, 2026-12-30): a member can login from any phone with
-// mobile number + PIN. Any old deviceHash left in stored data is ignored.
 function authSession(s, token) {
   if (!token) return null;
-  const th = crypto.createHash('sha256').update(String(token)).digest('hex');
-  const now = Date.now();
-  s.sessions = (s.sessions || []).filter(x => Date.parse(x.expiresAt) > now);
-  const sess = s.sessions.find(x => x.tokenHash === th);
+  const sess = liveSessions(s).find(x => x.tokenHash === tokenHashOf(token) && !x.revoked);
   if (!sess) return null;
   const member = s.members.find(m => m.id === sess.memberId) || null;
   if (!member) return null;
   return { sess, member };
+}
+function sessionWasRevoked(s, token) {
+  if (!token) return false;
+  return liveSessions(s).some(x => x.tokenHash === tokenHashOf(token) && x.revoked);
 }
 // Duplicate mobile: one mobile number = one account (approved or pending).
 function phoneTaken(s, phone, excludeMemberId = '') {
@@ -135,7 +144,8 @@ export default async function handler(req, res) {
       const picId = req.query && req.query.pic;
       if (picId) {
         const tok2 = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
-        if (!authSession(s0, tok2)) return res.status(403).json({ error: 'Members only.' });
+        if (!authSession(s0, tok2)) return res.status(403).json(sessionWasRevoked(s0, tok2)
+          ? { error: SESSION_REVOKED_MSG, code: 'SESSION_REVOKED', sessionRevoked: true } : { error: 'Members only.' });
         const member = (s0.members || []).find(m => m.id === String(picId));
         if (!member || !member.profilePic || !member.profilePic.path)
           return res.status(404).json({ error: 'Photo not found.' });
@@ -167,7 +177,8 @@ export default async function handler(req, res) {
       const maintImgId = req.query && req.query.maintImg;
       if (maintImgId) {
         const tokM = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
-        if (!authSession(s0, tokM)) return res.status(403).json({ error: 'Members only.' });
+        if (!authSession(s0, tokM)) return res.status(403).json(sessionWasRevoked(s0, tokM)
+          ? { error: SESSION_REVOKED_MSG, code: 'SESSION_REVOKED', sessionRevoked: true } : { error: 'Members only.' });
         const entry = (s0.maintenance || []).find(m => m.id === String(maintImgId));
         if (!entry || !entry.image) return res.status(404).json({ error: 'Photo not found.' });
         return sendDataImage(entry.image);
@@ -188,7 +199,14 @@ export default async function handler(req, res) {
       const tok = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
       const sess0 = authSession(s0, tok);
       if (sess0 && markChatDelivered(s0, sess0.member)) await save(s0);
-      return res.status(200).json(publicState(s0, sess0 ? sess0.member : null));
+      const stateOut = publicState(s0, sess0 ? sess0.member : null);
+      // Old device refresh: tell it clearly it was logged out from
+      // another device, so the app clears the saved login + message.
+      if (!sess0 && sessionWasRevoked(s0, tok)) {
+        stateOut.sessionRevoked = true;
+        stateOut.sessionRevokedMessage = SESSION_REVOKED_MSG;
+      }
+      return res.status(200).json(stateOut);
     }
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
     const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
@@ -203,7 +221,10 @@ export default async function handler(req, res) {
     const token = b.token || String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
     const authSess = authSession(s, token);
     const me = authSess ? authSess.member : null;
-    const needMember = () => { if (!me) { res.status(403).json({ error: 'Members only. Please join and login first.' }); return true; } return false; };
+    const revokedHere = !me && sessionWasRevoked(s, token);
+    const needMember = () => { if (!me) { res.status(403).json(revokedHere
+      ? { error: SESSION_REVOKED_MSG, code: 'SESSION_REVOKED', sessionRevoked: true }
+      : { error: 'Members only. Please join and login first.' }); return true; } return false; };
     const needAdmin = () => { if (!admin()) { res.status(403).json({ error: 'Wrong admin PIN.' }); return true; } return false; };
     let stripEchoImageId = '';
     const pendingPush = [];
@@ -248,6 +269,15 @@ export default async function handler(req, res) {
       }
       if (s.adminFails[clientIp]) delete s.adminFails[clientIp];
     }
+    // Single active session: a revoked (old-device) token gets no member
+    // action at all. Login/join/logout and Admin actions (own PIN/Face ID)
+    // are exempt, so the member can login again and Admin is unaffected.
+    const REVOKED_EXEMPT = new Set(['login', 'join', 'logout', 'setPin',
+      'adminAuthOptions', 'adminAuthVerify', 'adminRegOptions', 'adminRegVerify',
+      'adminCredDelete', 'adminState', 'adminEmailTest', 'adminPinChangeRequest',
+      'adminPinChangeConfirm', 'adminPinForgotRequest', 'adminPinForgotConfirm']);
+    if (revokedHere && !REVOKED_EXEMPT.has(b.action) && !ADMIN_ACTIONS.has(b.action))
+      return res.status(403).json({ error: SESSION_REVOKED_MSG, code: 'SESSION_REVOKED', sessionRevoked: true });
     switch (b.action) {
       case 'join': {
         if (!joinWindowOpen(s))
@@ -292,10 +322,24 @@ export default async function handler(req, res) {
         const raw = crypto.randomBytes(32).toString('hex');
         if (!Array.isArray(s.sessions)) s.sessions = [];
         s.sessions = s.sessions.filter(x => Date.parse(x.expiresAt) > Date.now());
-        s.sessions.push({ tokenHash: crypto.createHash('sha256').update(raw).digest('hex'),
+        // Single active session (Dilip, 2026-12-31): this successful login
+        // becomes the ONLY live session. Every earlier session of this
+        // member is revoked server-side right now; the old device is
+        // logged out on its next refresh/action with a clear message.
+        // A wrong PIN never reaches here, so it cannot kick anyone out.
+        const revokedAt = new Date().toISOString();
+        for (const x of s.sessions)
+          if (x.memberId === member.id && !x.revoked) { x.revoked = 'other-device'; x.revokedAt = revokedAt; }
+        // Push alerts follow the live session only: drop this member's old
+        // push subscriptions; the device that just logged in re-registers
+        // its own subscription silently from the app.
+        if (Array.isArray(s.memberPushSubs))
+          s.memberPushSubs = s.memberPushSubs.filter(x => x.memberId !== member.id);
+        s.sessions.push({ tokenHash: tokenHashOf(raw),
           memberId: member.id, expiresAt: new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString() });
-        const mineSess = s.sessions.filter(x => x.memberId === member.id);
-        if (mineSess.length > 10) { const drop = new Set(mineSess.slice(0, mineSess.length - 10));
+        // Keep only the newest few revoked tombstones per member.
+        const myRevoked = s.sessions.filter(x => x.memberId === member.id && x.revoked);
+        if (myRevoked.length > 10) { const drop = new Set(myRevoked.slice(0, myRevoked.length - 10));
           s.sessions = s.sessions.filter(x => !drop.has(x)); }
         await save(s);
         return res.status(200).json({ ok: true, token: raw, state: publicState(s, member) });
@@ -687,7 +731,8 @@ export default async function handler(req, res) {
           return res.status(400).json({ error: 'Notifications could not be turned on on this phone.' });
         if (!Array.isArray(s.memberPushSubs)) s.memberPushSubs = [];
         s.memberPushSubs = s.memberPushSubs.filter(x => x.endpoint !== endpoint);
-        s.memberPushSubs.push({ memberId: me.id, endpoint, keys: { p256dh, auth }, createdAt: new Date().toISOString() });
+        s.memberPushSubs.push({ memberId: me.id, endpoint, keys: { p256dh, auth },
+          sessionHash: authSess ? authSess.sess.tokenHash : '', createdAt: new Date().toISOString() });
         const mine = s.memberPushSubs.filter(x => x.memberId === me.id);
         if (mine.length > 5) { const drop = new Set(mine.slice(0, mine.length - 5).map(x => x.endpoint));
           s.memberPushSubs = s.memberPushSubs.filter(x => !drop.has(x.endpoint)); }

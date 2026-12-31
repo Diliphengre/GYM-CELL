@@ -921,7 +921,7 @@ $('fBatch').onchange=render;$('fShift').onchange=render;
 $('rBatch').onchange=render;$('rSearch').oninput=render;
 (async()=>{try{S=await api();
  if(S.me)selected=S.me.id;
- render();if(window.ensureChatKey)ensureChatKey();
+ render();if(window.ensureChatKey)ensureChatKey();if(window.resyncMemberPush)resyncMemberPush();
  if(location.hash.startsWith('#chat-')&&S.me){
   const peerId=location.hash.slice(6);showSection('chat');
   if(S.members.some(m=>m.id===peerId))setTimeout(()=>openChatThread(peerId),80);
