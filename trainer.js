@@ -29,16 +29,80 @@ let trainerTimerTotal = 0;
   }catch(e){}
 })();
 
+// Original, locally hosted 3D guide clips. Exact exercise names only;
+// do not substitute a similar-looking movement for a different machine.
+const TRAINER_VIDEO_NAMES = new Set([
+  'bodyweight-squat','push-up','lat-pulldown','dumbbell-curl','plank',
+  'treadmill-walk','crunch','calf-raise','stretching','leg-press',
+  'chest-press','seated-row','shoulder-press','leg-curl','cycling','leg-extension'
+]);
+const TRAINER_DAYS = [['mon','Mon'],['tue','Tue'],['wed','Wed'],['thu','Thu'],['fri','Fri'],['sat','Sat'],['sun','Sun']];
+let trainerSelectedDay = null;
+function trainerVideoSlug(name) {
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return TRAINER_VIDEO_NAMES.has(slug) ? slug : null;
+}
+function trainerPickDay(day) {
+  if (!TRAINER_DAYS.some(([k]) => k === day)) return;
+  trainerSelectedDay = day === todayKeyIST() ? null : day;
+  trainerOpenEx = null;
+  renderTrainer();
+}
+function trainerIsToday() { return !trainerSelectedDay || trainerSelectedDay === todayKeyIST(); }
+function trainerVideoSpeed(rate) {
+  const video = document.getElementById('trVideo');
+  if (!video) return;
+  video.playbackRate = rate;
+  document.querySelectorAll('[data-tr-speed]').forEach(btn => btn.setAttribute('aria-pressed', String(Number(btn.dataset.trSpeed) === rate)));
+}
+function trainerReplay() {
+  const video = document.getElementById('trVideo');
+  if (video) { video.currentTime = 0; video.play().catch(() => {}); }
+}
+function trainerVideoFailure(video) {
+  video.hidden = true;
+  const failure = document.getElementById('trVideoFailure');
+  if (failure) failure.hidden = false;
+}
+function trainerRetryVideo() {
+  const video = document.getElementById('trVideo');
+  const failure = document.getElementById('trVideoFailure');
+  if (!video) return;
+  video.hidden = false;
+  if (failure) failure.hidden = true;
+  video.load();
+}
+function trainerVideoMarkup(name) {
+  const slug = trainerVideoSlug(name);
+  if (!slug) return `<div class="tr-anim-wrap">
+    <canvas id="trAnimCanvas" class="tr-anim" width="320" height="190" aria-label="Illustrated movement guide"></canvas>
+    <div class="tr-anim-bar"><span>Illustrated guide</span><button id="trAnimBtn" class="tr-anim-btn" onclick="trainerToggleAnim()">Pause</button></div>
+  </div>`;
+  return `<div class="tr-video-wrap">
+    <div class="tr-video-head"><span>3D exercise guide</span><span class="tr-video-quality">HD · 720p</span></div>
+    <video class="tr-video" id="trVideo" data-exercise="${slug}" src="trainer-videos/${slug}.mp4?v=1" controls playsinline muted loop preload="metadata" aria-label="${esc(name)} 3D demonstration" onerror="trainerVideoFailure(this)"></video>
+    <div id="trVideoFailure" class="tr-video-failure" hidden><p>Video unavailable. Follow the instructions below or try again.</p><button class="tr-video-button" onclick="trainerRetryVideo()">Retry video</button></div>
+    <div class="tr-video-tools"><span class="tr-speed-label">Speed</span>
+      <button class="tr-video-button" data-tr-speed="0.5" aria-pressed="false" onclick="trainerVideoSpeed(0.5)">0.5×</button>
+      <button class="tr-video-button" data-tr-speed="1" aria-pressed="true" onclick="trainerVideoSpeed(1)">1×</button>
+      <button class="tr-video-button tr-replay" onclick="trainerReplay()">↻ Replay</button>
+    </div>
+    <p class="tr-video-caption"><span class="tr-muscle-dot"></span> Red areas indicate the approximate working region.</p>
+  </div>`;
+}
+
 const TRAINER_GUIDES = [
   [/push-?up/i, 'Chest, shoulders, triceps', 'Hands under your shoulders, body in one straight line. Bend the elbows to lower your chest towards the floor, then push the floor away. Keep your stomach tight and do not let your hips drop.'],
-  [/bench press|chest press/i, 'Chest, shoulders, triceps', 'Lie flat with feet on the floor. Lower the weight slowly to chest level, elbows a little below the shoulders, then press it up without locking your elbows hard.'],
+  [/chest press/i, 'Chest, shoulders, triceps', 'Adjust the seat so the handles are at mid-chest height. Keep your back supported. Press forward smoothly, then return without letting the weight slam.'],
+  [/bench press/i, 'Chest, shoulders, triceps', 'Lie flat with feet on the floor. Lower the weight slowly to chest level, elbows a little below the shoulders, then press it up without locking your elbows hard.'],
   [/incline.*press/i, 'Upper chest, shoulders', 'On a slightly inclined bench, press the weights up above your upper chest. Lower them slowly with control on every rep.'],
   [/fly/i, 'Chest', 'Keep a soft bend in the elbows and open your arms wide like a big hug, then bring the weights together above your chest. Move slowly, do not swing.'],
   [/triceps pushdown/i, 'Triceps', 'Elbows stay close to your body. Push the handle down until your arms are straight, then let it come up slowly. Only the forearms move.'],
   [/overhead.*extension|bench dips/i, 'Triceps', 'Keep your elbows pointing forward and close to your head. Lower slowly, then straighten the arms fully. Start light until the movement feels smooth.'],
   [/lat pulldown|pulldown/i, 'Back (lats), biceps', 'Sit tall, hold the bar wide. Pull it down to your upper chest while squeezing your shoulder blades together, then let it rise slowly.'],
+  [/seated row/i, 'Back, biceps', 'Sit tall with feet supported. Pull the handle towards your lower ribs without leaning back, then straighten your arms slowly.'],
   [/row/i, 'Back, biceps', 'Keep your back flat and chest up. Pull the weight towards your stomach, squeeze your back for a second, then return slowly.'],
-  [/curl/i, 'Biceps', 'Elbows stay beside your body. Curl the weight up without swinging your back, then lower it slowly all the way down.'],
+  [/^(?!.*leg).*curl/i, 'Biceps', 'Elbows stay beside your body. Curl the weight up without swinging your back, then lower it slowly all the way down.'],
   [/squat/i, 'Legs, glutes', 'Feet shoulder-width apart. Sit your hips back and down like sitting on a chair, knees following your toes, then stand up pushing through your heels.'],
   [/leg press/i, 'Legs, glutes', 'Feet flat on the plate. Lower the plate until your knees bend comfortably, then push it away without locking your knees.'],
   [/lunge/i, 'Legs, glutes, balance', 'Take a long step, lower your body straight down, front knee above the ankle. Push back up and change the leg. Hold support if balance is hard.'],
@@ -50,7 +114,8 @@ const TRAINER_GUIDES = [
   [/plank/i, 'Core, shoulders', 'Forearms on the floor, body in one straight line from head to heels. Breathe normally and stop when your hips start to drop.'],
   [/crunch/i, 'Abs', 'Lie on your back, knees bent. Curl your shoulders off the floor using your stomach, not your neck, then lower slowly.'],
   [/deadlift/i, 'Back, glutes, legs', 'Hinge from the hips with a flat back, weights close to your legs. Stand up by pushing the floor away and squeezing your glutes. Keep the weight light while learning.'],
-  [/treadmill|walk|cycling|cardio/i, 'Heart, legs, stamina', 'Keep a pace where you can still speak in short sentences. Stand tall, swing your arms naturally, and slow down for the last minute.'],
+  [/cycling/i, 'Heart, legs, stamina', 'Set the saddle so your knee stays slightly bent at the bottom of the pedal stroke. Pedal at an easy, steady pace.'],
+  [/treadmill|walk|cardio/i, 'Heart, legs, stamina', 'Keep a pace where you can still speak in short sentences. Stand tall, swing your arms naturally, and slow down for the last minute.'],
   [/stretch|breathing/i, 'Recovery, flexibility', 'Move gently until you feel a mild stretch, never pain. Hold each position and breathe slowly through your nose.'],
 ];
 function trainerGuide(name) {
@@ -65,6 +130,8 @@ function trainerTodayIST() {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 }
 function openTrainer() {
+  trainerSelectedDay = null;
+  trainerOpenEx = null;
   showSection('trainer');
   $('trainer').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   renderTrainer();
@@ -114,12 +181,13 @@ function trainerLevel() {
   if (me() && d.level) return d.level;
   return TRAINER_LEVELS.some(l => l[0] === trainerLevelLocal) ? trainerLevelLocal : 'beginner';
 }
-function trainerPlanToday() {
+function trainerPlanForDay(day = todayKeyIST()) {
   const lvl = trainerLevel();
-  const plan = (TRAINER_PLANS[lvl] || TRAINER_PLANS.beginner)[todayKeyIST()] ||
+  const plan = (TRAINER_PLANS[lvl] || TRAINER_PLANS.beginner)[day] ||
     ['Workout', []];
   return { level: lvl, title: plan[0], tasks: plan[1].map(t => ({ name: t[0], sets: t[1] })) };
 }
+function trainerPlanToday() { return trainerPlanForDay(todayKeyIST()); }
 async function trainerPickLevel(level) {
   trainerLevelLocal = level;
   try { localStorage.setItem('gymcell-trainer-level', level); } catch (e) {}
@@ -133,6 +201,7 @@ async function trainerPickLevel(level) {
   renderTrainer();
 }
 async function trainerStartWorkout() {
+  if (!trainerIsToday()) return;
   try {
     const d = await api({ action: 'trainerTaskStart', level: trainerLevel() });
     if (d.trainer) S.trainer = d.trainer;
@@ -141,6 +210,7 @@ async function trainerStartWorkout() {
   } catch (e) { show(e.message, false); }
 }
 async function trainerTaskDone(name, done) {
+  if (!trainerIsToday()) return;
   const plan = trainerPlanToday();
   try {
     const d = await api({ action: 'trainerTaskDone', level: plan.level, ex: name, done, total: plan.tasks.length });
@@ -398,13 +468,17 @@ function renderTrainer() {
   const ae = document.activeElement;
   if (ae && box.contains(ae) && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ae.tagName)) return;
   const today = todayKeyIST();
-  const plan = trainerPlanToday();
+  const selected = trainerSelectedDay || today;
+  const isToday = selected === today;
+  const plan = trainerPlanForDay(selected);
+  const previousVideo = document.getElementById('trVideo');
+  const videoState = previousVideo ? { slug: previousVideo.dataset.exercise, time: previousVideo.currentTime, paused: previousVideo.paused, rate: previousVideo.playbackRate } : null;
   const day = { title: plan.title, exercises: plan.tasks.map(t => t.name + ' — ' + t.sets) };
   const taskDay = (d => d && d.level === plan.level ? d : null)(trainerData().taskDay);
-  const doneMap = (taskDay && taskDay.done) || {};
+  const doneMap = (isToday && taskDay && taskDay.done) || {};
   const doneCount = plan.tasks.filter(t => doneMap[t.name]).length;
   const allDone = plan.tasks.length > 0 && doneCount >= plan.tasks.length;
-  const dayName = (WO_DAYS.find(d => d[0] === today) || [])[1] || '';
+  const dayName = (WO_DAYS.find(d => d[0] === selected) || [])[1] || '';
   const logged = !!me();
   const d = trainerData();
   const todaySets = d.sets.filter(x => x.date === trainerTodayIST());
@@ -418,55 +492,60 @@ function renderTrainer() {
   }
   const progress = [...d.sets].reverse().slice(0, 12);
   box.innerHTML = `
-  <p class="muted">Your personal training corner. Follow today's plan, write your sets, rest with the timer, and watch your own progress. Only you can see your record.</p>
+  <div class="tr-hero">
+    <div><span class="tr-kicker">GYM CELL</span><h3>Train with confidence</h3><p>Weekly training · 3D exercise guides</p></div>
+    <img class="tr-hero-art" src="trainer-videos/trainer-poster.jpg?v=1" alt="3D training mannequin demonstrating a dumbbell curl" width="320" height="180">
+  </div>
   <div class="card tr-plan">
+    <div class="tr-levels" role="group" aria-label="Training level">
+      ${TRAINER_LEVELS.map(([k, label]) => `<button class="tr-level ${plan.level === k ? 'on' : ''}" aria-pressed="${plan.level === k}" onclick="trainerPickLevel('${k}')">${label}</button>`).join('')}
+    </div>
+    <div class="tr-week" role="group" aria-label="Day of week">
+      ${TRAINER_DAYS.map(([k,label],i) => `<button class="tr-day ${selected === k ? 'on' : ''}" aria-pressed="${selected === k}" onclick="trainerPickDay('${k}')"><span>${label}</span><b>${i+1}</b>${k===today ? '<i aria-label="Today"></i>' : ''}</button>`).join('')}
+    </div>
     <div class="tr-head">
       <span class="tr-head-text">
-        <span class="wo-day">${esc(dayName)} • Today's tasks</span>
+        <span class="wo-day">${esc(dayName)} • ${isToday ? "Today's workout" : 'Preview'}</span>
         <span class="wo-title">${esc(day.title)}</span>
-        <span class="tr-progress-text">${doneCount}/${plan.tasks.length} tasks done</span>
+        <span class="tr-progress-text">${isToday ? doneCount+'/'+plan.tasks.length+' tasks done' : plan.tasks.length+' exercises'}</span>
       </span>
     </div>
-    <div class="tr-levels" role="tablist" aria-label="Level">
-      ${TRAINER_LEVELS.map(([k, label]) => `<button class="tr-level ${plan.level === k ? 'on' : ''}" onclick="trainerPickLevel('${k}')">${label}</button>`).join('')}
-    </div>
-    <div class="tr-bar"><span style="width:${plan.tasks.length ? Math.round(doneCount / plan.tasks.length * 100) : 0}%"></span></div>
-    ${logged ? (allDone
+    ${isToday ? `<div class="tr-bar"><span style="width:${plan.tasks.length ? Math.round(doneCount / plan.tasks.length * 100) : 0}%"></span></div>` : '<p class="tr-preview-note">Preview only. Workout logging is available on the current day.</p>'}
+    ${isToday ? (logged ? (allDone
       ? `<p class="tr-complete">Workout complete${taskDay && taskDay.finishedAt ? ' at ' + esc(trainerClock(taskDay.finishedAt)) : ''}${taskDay && taskDay.startedAt && taskDay.finishedAt ? ' • Total time ' + esc(trainerDuration(taskDay.startedAt, taskDay.finishedAt)) : ''}</p>`
       : taskDay && taskDay.startedAt
         ? `<p class="muted tr-started">Started at ${esc(trainerClock(taskDay.startedAt))} — tap Done as you finish each task.</p>`
         : `<button class="btn small tr-start" onclick="trainerStartWorkout()">Start workout</button>`)
-    : '<p class="muted tr-started">Login from the Profile tab to mark tasks Done with timing.</p>'}
+    : '<p class="muted tr-started">Login from the Profile tab to mark tasks Done with timing.</p>') : ''}
     ${(day.exercises || []).map((ex, i) => {
       const parts = String(ex).split('—');
       const name = parts[0].trim();
       const setsText = parts.slice(1).join('—').trim();
       const g = trainerGuide(name);
       const last = trainerLastSet(name);
-      const doneToday = todaySets.filter(x => x.ex === name).length;
+      const doneToday = isToday ? todaySets.filter(x => x.ex === name).length : 0;
       const open = trainerOpenEx === name;
       return `<div class="tr-ex">
         <button class="tr-ex-head" onclick="trainerToggleGuide('${esc(name).replace(/'/g, "\\'")}')" aria-expanded="${open}">
-          <span class="ex-num">${i + 1}</span>
+          <span class="tr-ex-thumb" aria-hidden="true">${trainerVideoSlug(name) ? '▶' : i+1}</span>
           <span class="tr-ex-name">${esc(name)}<small>${esc(g.muscle)}${setsText ? ' • ' + esc(setsText) : ''}${doneToday ? ' • ' + doneToday + ' set' + (doneToday > 1 ? 's' : '') + ' done today' : ''}</small></span>
           <span class="tr-chev">${open ? '−' : '+'}</span>
         </button>
-        ${logged ? (doneMap[name]
+        ${logged && isToday ? (doneMap[name]
           ? `<div class="tr-done-row"><span class="tr-done-tick">✓ Done at ${esc(trainerClock(doneMap[name]))}</span><button class="tr-undo" onclick="trainerTaskDone('${esc(name).replace(/'/g, "\'")}', false)">Undo</button></div>`
           : `<div class="tr-done-row"><button class="btn small tr-done-btn" onclick="trainerTaskDone('${esc(name).replace(/'/g, "\'")}', true)">Done</button></div>`) : ''}
         ${open ? `<div class="tr-guide">
-          <div class="tr-anim-wrap">
-            <canvas id="trAnimCanvas" class="tr-anim" width="320" height="190" aria-label="Animated exercise guide"></canvas>
-            <div class="tr-anim-bar"><span>Animated guide</span><button id="trAnimBtn" class="tr-anim-btn" onclick="trainerToggleAnim()">Pause</button></div>
-          </div>
+          ${trainerVideoMarkup(name)}
           <p><b>Muscle:</b> ${esc(g.muscle)}</p>
           <p><b>How to do it:</b> ${esc(g.how)}</p>
+          <p class="tr-breathing">Breathe normally; exhale during the effort and inhale on the return.</p>
+          <p class="tr-form-note">Practice slowly with light resistance. Stop if you feel sharp pain; ask the gym trainer to check your form.</p>
           ${last ? `<p class="muted">Last time: ${esc(last.weight)} kg × ${esc(last.reps)} reps (${esc(last.date)})</p>` : ''}
-          ${logged ? `<div class="tr-set-row">
+          ${logged && isToday ? `<div class="tr-set-row">
             <input id="trW" inputmode="decimal" placeholder="Weight (kg)" value="${last ? esc(last.weight) : ''}">
             <input id="trR" inputmode="numeric" placeholder="Reps" value="${last ? esc(last.reps) : ''}">
             <button class="btn small" onclick="trainerSaveSet('${esc(name).replace(/'/g, "\\'")}')">Save set</button>
-          </div>` : '<p class="muted">Login from the Profile tab to write your sets and see your progress.</p>'}
+          </div>` : !logged ? '<p class="muted">Login from the Profile tab to write your sets and see your progress.</p>' : ''}
         </div>` : ''}
       </div>`;
     }).join('')}
@@ -508,6 +587,16 @@ function renderTrainer() {
   </div>` : `
   <div class="card"><p class="muted" style="margin:0">Login from the Profile tab to write sets, count water, save your BMI and see your progress. The exercise guide above is open for everyone.</p>
   <button class="btn" onclick="goJoinLogin()">Join / Login</button></div>`}`;
+  const currentVideo = document.getElementById('trVideo');
+  trainerStopAnim();
+  if (currentVideo && videoState && currentVideo.dataset.exercise === videoState.slug) {
+    const restore = () => {
+      try { currentVideo.currentTime = Math.min(videoState.time, currentVideo.duration || videoState.time); } catch (e) {}
+      trainerVideoSpeed(videoState.rate);
+      if (!videoState.paused) currentVideo.play().catch(() => {});
+    };
+    if (currentVideo.readyState) restore(); else currentVideo.addEventListener('loadedmetadata', restore, {once:true});
+  }
   if (trainerOpenEx) {
     const cv = document.getElementById('trAnimCanvas');
     if (cv) trainerStartAnim(cv, trainerMoveType(trainerOpenEx));
@@ -518,6 +607,7 @@ function trainerToggleGuide(name) {
   renderTrainer();
 }
 async function trainerSaveSet(name) {
+  if (!trainerIsToday()) return;
   const weight = parseFloat($('trW').value), reps = parseInt($('trR').value, 10);
   if (!(weight >= 0 && weight <= 500)) return show('Enter the weight in kg (0 for bodyweight).', false);
   if (!(reps >= 1 && reps <= 200)) return show('Enter how many reps you did.', false);
@@ -586,3 +676,4 @@ function trainerStopTimer() {
   if (trainerTimer) clearInterval(trainerTimer);
   trainerTimer = null;
 }
+
