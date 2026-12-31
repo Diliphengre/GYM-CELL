@@ -262,6 +262,33 @@ function closeLoginGreeting(){
  if(greetingReturnFocus&&document.contains(greetingReturnFocus)&&greetingReturnFocus.offsetParent!==null)greetingReturnFocus.focus();
  greetingReturnFocus=null;
 }
+function centerMarkAttendanceCard(){
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const doScroll=()=>{
+  const sec=$('attendance');if(!sec||!sec.classList.contains('on'))return;
+  const title=sec.querySelector('h2'),card=sec.querySelector('.my-att');
+  if(!title||!card)return;
+  const tr=title.getBoundingClientRect(),cr=card.getBoundingClientRect();
+  const unitTop=Math.min(tr.top,cr.top),unitBottom=Math.max(tr.bottom,cr.bottom);
+  // Visible area = screen top se fixed bottom bars (Menu tabs + liquid
+  // glass pill) ke upar tak; card usi hisse ke beech mein rahe.
+  let visibleBottom=window.innerHeight;
+  [$('tabs'),$('pagePill')].forEach(el=>{
+   if(!el||getComputedStyle(el).display==='none')return;
+   const r=el.getBoundingClientRect();
+   if(r.height>0&&r.top>0)visibleBottom=Math.min(visibleBottom,r.top);
+  });
+  const targetCenter=visibleBottom/2;
+  const currentCenter=(unitTop+unitBottom)/2;
+  const maxScroll=Math.max(0,document.documentElement.scrollHeight-window.innerHeight);
+  const y=Math.max(0,Math.min(maxScroll,window.scrollY+currentCenter-targetCenter));
+  window.scrollTo({top:y,behavior:reduced?'auto':'smooth'});
+ };
+ requestAnimationFrame(()=>requestAnimationFrame(doScroll));
+ // Section animation/render settle hone ke baad ek correction pass —
+ // document position se hisaab hai, isliye wahi target dobara milega.
+ setTimeout(doScroll,420);
+}
 function showLoginGreeting(){
  if(!me())return;
  closeLoginGreeting();
@@ -295,9 +322,11 @@ function showLoginGreeting(){
  ov.querySelector('.greeting-btn').onclick=()=>{
   // Dilip, 2026-12-31: Let's Train dabate hi Attendance screen samne,
   // taki member seedha IN mark kar sake (already IN hai to EXIT dikhega).
+  // Mark Attendance card screen ke beech mein aaye — bottom liquid-glass
+  // nav + Menu tab bar ke upar wale visible hisse ke center mein.
   closeLoginGreeting();
   showSection('attendance');
-  window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  centerMarkAttendanceCard();
  };
  if(window.loadProfilePics)loadProfilePics();
  requestAnimationFrame(()=>{ov.classList.add('open');const btn=ov.querySelector('.greeting-btn');if(btn)btn.focus()});
