@@ -938,12 +938,12 @@ body.page-menu #dashboardPage{display:none!important}
 /* Round Profile icon button, bottom pill ke last mein (Dilip,
    2026-12-31): sirf icon/photo, koi text nahi. Photo circle ko poora
    bharti hai; active par wahi laal glow jo Dashboard/Menu par hai. */
-.page-pill button.page-profile-btn{flex:none;width:52px;height:52px;padding:0;border-radius:50%;overflow:hidden;align-self:center}
+.page-pill button.page-profile-btn{flex:none;width:46px;height:46px;padding:0;border-radius:50%;overflow:hidden;align-self:center}
 .page-pill button.page-profile-btn .ic{width:100%;height:100%}
-.page-pill button.page-profile-btn .ic svg{width:25px;height:25px}
+.page-pill button.page-profile-btn .ic svg{width:22px;height:22px}
 .page-pill button.page-profile-btn.has-photo{border-color:rgba(255,217,122,.65)}
 .page-pill button.page-profile-btn img{width:100%;height:100%;display:block;object-fit:cover;border-radius:50%}
-.page-profile-initial{font-size:20px;font-weight:900;color:#ffd97a;line-height:1}
+.page-profile-initial{font-size:18px;font-weight:900;color:#ffd97a;line-height:1}
 .page-pill button:focus-visible{outline:2px solid #ffd97a;outline-offset:2px}
 body.page-menu #tabs{bottom:calc(86px + env(safe-area-inset-bottom,0px))}
 body.page-menu footer{padding-bottom:calc(206px + env(safe-area-inset-bottom,0px))}
