@@ -312,7 +312,7 @@ async function markFeedbackSeen(){
  }catch(e){/* badge stays; next open retries */}
  feedbackSeenBusy=false;
 }
-const NOTIF_ICONS={join:'🙋',complaint:'🛠️',photo:'📸',chat:'🚫',profile:'👤',test:'🔔',admin:'✅',feedback:'⭐'};
+const NOTIF_ICONS={join:'🙋',complaint:'🛠️',photo:'📸',chat:'🚫',profile:'👤',test:'🔔',admin:'✅',feedback:'⭐',bug:'🐞'};
 function notifCardHtml(){
  const list=(adminData&&adminData.notifications)||[];
  const unread=(adminData&&adminData.notifUnread)||0;
@@ -455,6 +455,24 @@ function renderAdmin(){
  <div style="margin-top:8px"><button class="btn small green" onclick="replyFeedback('${f.id}')">↩ Reply</button></div>`
  :'<p class="muted" style="margin-top:8px">Sent without login — a reply cannot be sent to this person.</p>'}
  <div style="margin-top:8px"><button class="btn small" onclick="delFeedback('${f.id}')">🗑️ Delete feedback</button></div></div>`).join(''):'<p class="muted">No feedback yet. Members can send feedback from the Feedback tab.</p>'}
+ <h3>Bug Reports (${(adminData.bugReports||[]).length})</h3>
+ ${(adminData.bugReports||[]).length?(adminData.bugReports||[]).map(r=>`<div class="card ${(r.status||'new')==='new'?'fb-new':'fb-read'}"><b>${esc(r.name||'Guest')}</b>
+ <span class="tag ${(r.status||'new')==='resolved'?'green':(r.status||'new')==='read'?'amber':'red'}">${(r.status||'new')==='resolved'?'Resolved':(r.status||'new')==='read'?'Read':'New'}</span>
+ ${r.hasScreenshot?'<span class="tag">Screenshot</span>':''}<br>
+ <span class="muted">${r.batch?'Batch '+esc(r.batch)+' • ':''}${r.shift?esc(r.shift)+' shift • ':''}${r.phone?'📞 +91 '+esc(phoneDigits(r.phone))+' • ':''}${fmt(r.createdAt)}</span>
+ <p>${esc(r.description)}</p>
+ <p class="muted bug-meta">Page: ${esc(r.page||'—')}${r.device?' • '+esc(r.device):''}${r.screen?' • Screen '+esc(r.screen):''}${r.appVersion?' • '+esc(r.appVersion):''}${r.language?' • '+esc(r.language):''}</p>
+ ${r.hasScreenshot?`<img class="notice-thumb bug-thumb" data-bug-img="${esc(r.id)}" alt="Bug screenshot by ${esc(r.name||'Guest')}" loading="lazy" onclick="if(this.src)openNoticeImage(this.src)">`:''}
+ ${r.reply?`<div class="fb-reply"><b>Your reply</b><p>${esc(r.reply)}</p><span class="muted">${esc(r.replyBy||'')} • ${fmt(r.replyAt)}</span></div>`:''}
+ ${r.status==='resolved'?`<div class="by-line">✅ Resolved by ${esc(r.resolvedBy||'Admin')} • ${fmt(r.resolvedAt)}</div>`:''}
+ <label style="display:flex;align-items:center;gap:9px;font-weight:800;margin-top:10px"><input type="checkbox" ${(r.status||'new')!=='new'?'checked':''} onchange="setBugStatus('${r.id}',this.checked?'read':'new')"> Mark as read</label>
+ <div class="row" style="margin-top:8px">${r.status==='resolved'
+   ?`<button class="btn small grey" onclick="setBugStatus('${r.id}','read')">Reopen</button>`
+   :`<button class="btn small green" onclick="setBugStatus('${r.id}','resolved')">✅ Mark resolved</button>`}</div>
+ ${r.memberId?`<label>Reply to ${esc(r.name)}</label><textarea id="bugReply-${r.id}" rows="2" maxlength="1000" placeholder="Write your reply…"></textarea>
+ <div style="margin-top:8px"><button class="btn small green" onclick="replyBug('${r.id}')">↩ Reply</button></div>`
+ :'<p class="muted" style="margin-top:8px">Sent without login — a reply cannot be sent to this person.</p>'}
+ <div style="margin-top:8px"><button class="btn small" onclick="delBug('${r.id}')">🗑️ Delete bug report</button></div></div>`).join(''):'<p class="muted">No bug reports yet. Members can report a bug from the Feedback tab.</p>'}
  <h3>Attendance Records</h3><div id="adminAttendanceBox"></div>
  <h3>Download Record</h3>
  <p class="muted">Choose a month and download the full monthly attendance record — every member, batch, shift, mobile, visit days and entry/exit times.</p>
@@ -657,6 +675,7 @@ const DANGER_ITEMS=[
  ['chat','💬 Chat messages','All 1-to-1 chat messages will be deleted. Members will stay.'],
  ['complaints','🛠️ Complaints & demands','All member complaints and demands will be deleted. Maintenance entries will stay.'],
  ['feedback','⭐ Feedback','All feedback messages will be deleted. Everything else will stay.'],
+ ['bugReports','🐞 Bug Reports','All bug reports and their screenshots will be deleted. Everything else will stay.'],
  ['maintenance','🔧 Maintenance entries','All maintenance entries will be deleted. Complaints and equipment will stay.'],
  ['equipment','🏋️ Equipment list','The full equipment list will be deleted. Everything else will stay.'],
  ['notifications','🔔 Admin notifications','All admin notifications will be deleted. Everything else will stay.']
@@ -725,6 +744,7 @@ let lastMenuTab='attendance';
 function showPage(page){
  document.body.classList.toggle('page-dashboard',page==='dashboard');
  document.body.classList.toggle('page-menu',page==='menu');
+ if(page==='dashboard')window.__bugLastPage='dashboard';
  if(page==='menu'){const openNow=document.querySelector('section.on');
   if(!openNow||openNow.id==='profile')showSection(lastMenuTab||'attendance');}
  const open=document.querySelector('section.on');
@@ -752,7 +772,9 @@ function showSection(id){
  if(BOTTOM_TABS.includes(id))lastMainTab=id;
  if(id!=='profile'&&BOTTOM_TABS.includes(id))lastMenuTab=id;
  if(id==='gallery'&&S)loadPhotoImages();
+ if(id!=='more'&&id!=='admin')window.__bugLastPage=id;
  if(id==='more'&&typeof markFeedbackRepliesSeen==='function')markFeedbackRepliesSeen();
+ if(id==='more'&&typeof markBugRepliesSeen==='function')markBugRepliesSeen();
  if(window.syncPageLens)syncPageLens();
 }
 

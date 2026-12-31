@@ -50,3 +50,12 @@
 #trainer .tr-form-note{background:#273945;color:#dbe6ed;border-left:3px solid #e8bd77;padding:8px 10px;border-radius:5px}
 #trainer .tr-anim-wrap{max-width:none}
 @media(max-width:380px){#trainer .tr-hero>div{padding-left:12px}#trainer .tr-plan{padding:10px}#trainer .tr-day span{font-size:9px}}
+
+/* Report a Bug (Dilip, 2026-12-31) — Feedback section, existing look. */
+.bug-report-box{margin-top:24px;padding-top:4px}
+.bug-report-box h2{margin-top:0}
+.bug-shot-btn{width:100%;margin-top:10px}
+.bug-shot-help{margin:7px 0 0;text-align:center}
+#bugShotPreview img{max-height:360px}
+.bug-meta{overflow-wrap:anywhere}
+.bug-thumb{object-fit:contain;background:rgba(0,0,0,.45);max-height:260px}

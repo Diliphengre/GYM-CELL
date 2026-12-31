@@ -27,7 +27,7 @@ function workoutPlan(s) {
   }
   return plan;
 }
-const empty = () => ({ adminPinHash: '', adminPinSalt: '', pinChange: null, pinForgot: null, members: [], visits: [], joinRequests: [], notices: [], maintenance: [], equipment: [], complaints: [], feedbacks: [], workout: {}, photos: [], pendingPhotos: [], settings: { whatsappLink: '', joinOpen: false, joinChangedBy: '', joinChangedAt: '' }, sessions: [], loginFails: {}, adminCreds: [], adminSessions: [], webauthnChallenges: [], notifications: [], pushSubs: [], profileRequests: [], adminLog: [], chats: [], memberPushSubs: [], chatRequests: [], chatAccepted: [], trainer: {} });
+const empty = () => ({ adminPinHash: '', adminPinSalt: '', pinChange: null, pinForgot: null, members: [], visits: [], joinRequests: [], notices: [], maintenance: [], equipment: [], complaints: [], feedbacks: [], bugReports: [], workout: {}, photos: [], pendingPhotos: [], settings: { whatsappLink: '', joinOpen: false, joinChangedBy: '', joinChangedAt: '' }, sessions: [], loginFails: {}, adminCreds: [], adminSessions: [], webauthnChallenges: [], notifications: [], pushSubs: [], profileRequests: [], adminLog: [], chats: [], memberPushSubs: [], chatRequests: [], chatAccepted: [], trainer: {} });
 
 async function load() {
   // get() returns null only when the state file does not exist yet (first run).
@@ -40,7 +40,31 @@ async function load() {
   let parsed;
   try { parsed = JSON.parse(text); } catch { throw new Error('Saved data could not be read. Please try again.'); }
   const state = { ...empty(), ...parsed };
-  // Join Window (Dilip, 2026-12-30): shuruaat mein OFF — purane data
+  // Bug report reply/status push: no report text or screenshot in payload.
+async function sendMemberBugPush(s, memberId, by, resolved) {
+  if (!process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) return 0;
+  const subs = (s.memberPushSubs || []).filter(x => x.memberId === memberId);
+  if (!subs.length) return 0;
+  const payload = JSON.stringify({ title: resolved ? 'GYM CELL — Bug fixed' : 'GYM CELL — Bug report reply',
+    body: resolved ? 'Your reported bug is marked resolved. Tap to see the update.' : ((by || 'IC Gym Cell') + ' replied to your bug report. Tap to read it.'),
+    url: '/#more', tag: 'gymcell-bug-report' });
+  let sent = 0, changed = false;
+  for (const sub of subs) {
+    try {
+      const aud = new URL(sub.endpoint).origin;
+      const res = await fetch(sub.endpoint, { method: 'POST', headers: {
+        Authorization: 'vapid t=' + vapidJwt(aud) + ', k=' + process.env.VAPID_PUBLIC_KEY,
+        'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream'
+      }, body: encryptPush(sub, payload) });
+      if (res.status === 404 || res.status === 410) {
+        s.memberPushSubs = s.memberPushSubs.filter(x => x.endpoint !== sub.endpoint); changed = true;
+      } else if (res.status >= 200 && res.status < 300) sent++;
+    } catch { /* push offline — update app mein dikhega */ }
+  }
+  if (changed) await save(s);
+  return sent;
+}
+// Join Window (Dilip, 2026-12-30): shuruaat mein OFF — purane data
   // mein joinOpen na ho to band hi rahega, Admin ON kare tab khulega.
   state.settings = { whatsappLink: '', joinOpen: false, joinChangedBy: '', joinChangedAt: '', ...(parsed.settings || {}) };
   if (prunePhotos(state)) await save(state);
@@ -308,6 +332,7 @@ const unreadCount = s => (s.notifications || []).filter(n => !n.read).length;
 // feedback aane par badge saaf dikhe. Purane feedback (seen field nahi
 // hai) na dekhe hue mane jate hain, pehli baar dekhne par badge hatega.
 const feedbackUnreadCount = s => (s.feedbacks || []).filter(f => !f.seen).length;
+const bugUnreadCount = s => (s.bugReports || []).filter(r => (r.status || 'new') === 'new').length;
 function hkdfExpand(prk, info, len) {
   const out = []; let t = Buffer.alloc(0), counter = 1;
   while (Buffer.concat(out).length < len) {
@@ -422,6 +447,30 @@ async function sendMemberFeedbackPush(s, memberId, replyBy) {
   if (changed) await save(s);
   return sent;
 }
+// Bug report reply/status push: no report text or screenshot in payload.
+async function sendMemberBugPush(s, memberId, by, resolved) {
+  if (!process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) return 0;
+  const subs = (s.memberPushSubs || []).filter(x => x.memberId === memberId);
+  if (!subs.length) return 0;
+  const payload = JSON.stringify({ title: resolved ? 'GYM CELL — Bug fixed' : 'GYM CELL — Bug report reply',
+    body: resolved ? 'Your reported bug is marked resolved. Tap to see the update.' : ((by || 'IC Gym Cell') + ' replied to your bug report. Tap to read it.'),
+    url: '/#more', tag: 'gymcell-bug-report' });
+  let sent = 0, changed = false;
+  for (const sub of subs) {
+    try {
+      const aud = new URL(sub.endpoint).origin;
+      const res = await fetch(sub.endpoint, { method: 'POST', headers: {
+        Authorization: 'vapid t=' + vapidJwt(aud) + ', k=' + process.env.VAPID_PUBLIC_KEY,
+        'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream'
+      }, body: encryptPush(sub, payload) });
+      if (res.status === 404 || res.status === 410) {
+        s.memberPushSubs = s.memberPushSubs.filter(x => x.endpoint !== sub.endpoint); changed = true;
+      } else if (res.status >= 200 && res.status < 300) sent++;
+    } catch { /* push offline — update app mein dikhega */ }
+  }
+  if (changed) await save(s);
+  return sent;
+}
 // Join Window (Dilip, 2026-12-30): Admin Panel se ON/OFF. ON ho tab
 // hi naye member join request bhej sakte hain; OFF ho to form ki jagah
 // "Join window is closed" dikhta hai aur server bhi request rokta hai.
@@ -439,6 +488,8 @@ function adminStatePayload(s) {
       .map(({ image, ...c }) => ({ ...c, hasImage: !!image })),
     profileRequests: (s.profileRequests || []).filter(r => r.status === 'pending'),
     feedbacks: [...(s.feedbacks || [])].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 100),
+    bugReports: [...(s.bugReports || [])].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 100)
+      .map(({ screenshot, clientId, reporterKey, ...r }) => ({ ...r, hasScreenshot: !!(screenshot && screenshot.path) })),
     members: s.members.map(({ pinHash, pinSalt, deviceHash, profilePic, email, chatPrePrivWrapped, chatPrePub, ...m }) => ({ ...m, hasPin: !!pinHash, hasPic: !!profilePic,
       chatWarnings: m.chatWarnings || 0, chatBlocked: !!m.chatBlocked })),
     adminCreds: (s.adminCreds || []).map(c => ({ id: c.id, label: c.label, createdAt: c.createdAt })),
@@ -451,12 +502,13 @@ function adminStatePayload(s) {
     adminLog: (s.adminLog || []).slice(0, 50),
     notifUnread: unreadCount(s),
     feedbackUnread: feedbackUnreadCount(s),
+    bugUnread: bugUnreadCount(s),
     push: { vapidPublicKey: process.env.VAPID_PUBLIC_KEY || '', devices: (s.pushSubs || []).length },
     memberStats: memberStats(s),
     dangerCounts: { attendance: (s.visits||[]).length, members: (s.members||[]).length,
       joinRequests: (s.joinRequests||[]).length, notices: (s.notices||[]).length,
       gallery: (s.photos||[]).length, chat: (s.chats||[]).length,
-      complaints: (s.complaints||[]).length, feedback: (s.feedbacks||[]).length,
+      complaints: (s.complaints||[]).length, feedback: (s.feedbacks||[]).length, bugReports: (s.bugReports||[]).length,
       maintenance: (s.maintenance||[]).length, equipment: (s.equipment||[]).length,
       notifications: (s.notifications||[]).length },
     settings: publicSettings(s),
@@ -596,7 +648,7 @@ function publicState(s, me = null) {
       equipment: s.equipment || [],
       memberStats: {}, leaderboard: [], competition: null, streakChampions: [],
       workout: workoutPlan(s), photos: [], trainer: null,
-      settings: publicSettings(s), gym: GYM, pendingCount: 0, notifUnread: unreadCount(s), myFeedbacks: []
+      settings: publicSettings(s), gym: GYM, pendingCount: 0, notifUnread: unreadCount(s), myFeedbacks: [], myBugReports: []
     };
   }
   const competition = currentCompetition(s);
@@ -632,9 +684,15 @@ function publicState(s, me = null) {
     myFeedbacks: (s.feedbacks || []).filter(f => f.memberId === me.id)
       .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 20)
       .map(f => ({ id: f.id, rating: f.rating, message: f.message, createdAt: f.createdAt,
-        reply: f.reply || '', replyBy: f.replyBy || '', replyAt: f.replyAt || '', replySeen: !!f.replySeen }))
+        reply: f.reply || '', replyBy: f.replyBy || '', replyAt: f.replyAt || '', replySeen: !!f.replySeen })),
+    myBugReports: (s.bugReports || []).filter(r => r.memberId === me.id)
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 20)
+      .map(r => ({ id: r.id, description: r.description, page: r.page || '', status: r.status || 'new',
+        hasScreenshot: !!(r.screenshot && r.screenshot.path), createdAt: r.createdAt,
+        reply: r.reply || '', replyBy: r.replyBy || '', replyAt: r.replyAt || '',
+        resolvedBy: r.resolvedBy || '', resolvedAt: r.resolvedAt || '', memberSeen: r.memberSeen !== false }))
   };
 }
 
-return { DEFAULT_WORKOUT, WORKOUT_DAYS, workoutPlan, empty, load, PHOTO_TTL_MS, prunePhotos, save, distM, streakOf, bestStreakOf, nextDay, weekOf, memberStats, currentCompetition, leaderboard, myCompetition, streakChampions, ABUSIVE, squeeze, abusiveHit, b64url, fromB64url, cborDecode, coseToJwk, rpIdOf, checkClientData, takeChallenge, newChallenge, adminTokenOk, addNotification, unreadCount, feedbackUnreadCount, hkdfExpand, hkdfExtract, vapidJwt, encryptPush, sendPushes, sendMemberChatPush, sendMemberFeedbackPush, joinWindowOpen, publicSettings, adminStatePayload, counts, chatPair, chatWrapKey, wrapChatPriv, unwrapChatPriv, validPubJwk, chatSummary, chatThreadMsgs, markChatDelivered, pruneChats, sortedNotices, escHtml, trainerOf, trainerPayload, publicState };
+return { DEFAULT_WORKOUT, WORKOUT_DAYS, workoutPlan, empty, load, PHOTO_TTL_MS, prunePhotos, save, distM, streakOf, bestStreakOf, nextDay, weekOf, memberStats, currentCompetition, leaderboard, myCompetition, streakChampions, ABUSIVE, squeeze, abusiveHit, b64url, fromB64url, cborDecode, coseToJwk, rpIdOf, checkClientData, takeChallenge, newChallenge, adminTokenOk, addNotification, unreadCount, feedbackUnreadCount, bugUnreadCount, hkdfExpand, hkdfExtract, vapidJwt, encryptPush, sendPushes, sendMemberChatPush, sendMemberFeedbackPush, sendMemberBugPush, joinWindowOpen, publicSettings, adminStatePayload, counts, chatPair, chatWrapKey, wrapChatPriv, unwrapChatPriv, validPubJwk, chatSummary, chatThreadMsgs, markChatDelivered, pruneChats, sortedNotices, escHtml, trainerOf, trainerPayload, publicState };
 }

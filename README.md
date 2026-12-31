@@ -67,6 +67,7 @@ Both apps open the live GYM CELL web app full-screen, so every update appears au
 - In the Important Notices tab, the admin can post notices with photos and PDFs, and **pin** an important notice on top.
 - Members can post photos in the Gallery; they disappear automatically after 24 hours, and the admin can remove any photo from the Admin Panel.
 - The Feedback tab has the WhatsApp Group section.
+- Members can **Report a Bug** from the Feedback tab with a description and an optional screenshot; reports go only to the Admin Panel, where they can be marked read/resolved and replied to.
 
 ## Contact and Admin
 - Contact Us is always visible at the bottom of the page, with tap-to-call numbers.

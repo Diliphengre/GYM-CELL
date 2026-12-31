@@ -40,7 +40,7 @@ function adminBottomHtml(){
 // order as premium collapsible cards — pending work first and open,
 // then Members, Notices, Maintenance, Equipment, Workout, Gallery,
 // Recent admin actions, and the Notification | Face ID row last.
-const adminSecOpen=new Set(['joinWindow','join','profileReq','complaints','attendance']);
+const adminSecOpen=new Set(['joinWindow','join','profileReq','complaints','attendance','bugs']);
 function adminSectionToggled(key,open){if(open)adminSecOpen.add(key);else adminSecOpen.delete(key);
 }
 function organiseAdminPanel(){
@@ -58,6 +58,7 @@ function organiseAdminPanel(){
   ['download','⬇️ Download Record',/^Download Record/],
   ['certificate','🏆 Monthly Certificate',/^Monthly Certificate/],
   ['feedback','⭐ Feedback',/^Feedback \(/],
+  ['bugs','🐞 Bug Reports',/^Bug Reports \(/],
   ['members','👥 Members',/^(Members \(|Add member directly|Chat blocked members)/],
   ['notices','📢 Notices',/^(Post a notice|Manage notices)/],
   ['maintenance','🔧 Maintenance',/^Maintenance record/],
@@ -96,7 +97,7 @@ function organiseAdminPanel(){
   g.subs.sort((a,b)=>a.prio-b.prio);
   const counts=g.subs.map(x=>{const m=x.title.match(/\((\d+)\)/);return m?Number(m[1]):0});
   const pending=['join','profileReq','complaints'].includes(key)?counts.reduce((a,b)=>a+b,0):0;
-  const fbCount=key==='feedback'?((adminData&&adminData.feedbackUnread!=null)?adminData.feedbackUnread:((adminData&&adminData.feedbacks)||[]).filter(f=>!f.seen).length):0;
+  const fbCount=key==='feedback'?((adminData&&adminData.feedbackUnread!=null)?adminData.feedbackUnread:((adminData&&adminData.feedbacks)||[]).filter(f=>!f.seen).length):key==='bugs'?((adminData&&adminData.bugUnread!=null)?adminData.bugUnread:((adminData&&adminData.bugReports)||[]).filter(r=>(r.status||'new')==='new').length):0;
   const insideNow=key==='attendance'?((adminData&&adminData.visits)||[]).filter(v=>!v.outAt).length:0;
   const joinOpenBadge=key==='joinWindow'?(((adminData&&adminData.settings)||S.settings||{}).joinOpen===true):null;
   const det=document.createElement('details');
@@ -853,6 +854,7 @@ function setFeedbackStars(n){
 }
 function fillFeedbackForm(){
  fillMyFeedback();
+ fillBugForm();
  if(!me())return;
  const el=$('fbName');
  if(el&&S.me.name&&!el.value)el.value=S.me.name;
@@ -927,6 +929,120 @@ const delFeedback=id=>{
  const f=((adminData&&adminData.feedbacks)||[]).find(x=>x.id===id);
  if(confirm('Delete this feedback'+(f?' from '+f.name:'')+'? This cannot be undone.'))
   adminAct({action:'feedbackDelete',id},'Feedback deleted.');
+};
+// ---------- Report a Bug with screenshot (Dilip, 2026-12-31) ----------
+let pendingBugScreenshot='',busyBug=false,bugClientId='';
+function bugNewClientId(){return 'bug-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10)}
+function bugDeviceLabel(){
+ const ua=navigator.userAgent||'';
+ const os=/iPhone|iPad|iPod/i.test(ua)?'iPhone/iPad':/Android/i.test(ua)?'Android':/Windows/i.test(ua)?'Windows':/Macintosh/i.test(ua)?'Mac':'Device';
+ const br=/CriOS|Chrome/i.test(ua)?'Chrome':/FxiOS|Firefox/i.test(ua)?'Firefox':/Safari/i.test(ua)?'Safari':'Browser';
+ const standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+ return os+' • '+br+(standalone?' • Installed app':'');
+}
+function fillBugForm(){
+ const wrap=$('bugNameWrap'),name=$('bugName');
+ if(wrap)wrap.style.display=me()?'none':'';
+ if(name&&me()&&S.me.name&&!name.value)name.value=S.me.name;
+ fillMyBugReports();
+}
+function fillMyBugReports(){
+ const box=$('myBugBox');if(!box)return;
+ const list=(S&&S.myBugReports)||[];
+ const fbUnread=((S&&S.myFeedbacks)||[]).filter(f=>f.reply&&!f.replySeen).length;
+ const bugUnread=list.filter(r=>r.memberSeen===false).length;
+ document.querySelectorAll('nav button[data-t="more"] .fb-reply-badge').forEach(e=>e.remove());
+ if(fbUnread+bugUnread){const btn=document.querySelector('nav button[data-t="more"]');
+  if(btn)btn.insertAdjacentHTML('beforeend','<span class="fb-reply-badge">'+(fbUnread+bugUnread)+'</span>');}
+ if(!me()||!list.length){box.innerHTML='';return}
+ const statusText=r=>r.status==='resolved'?'Resolved':r.status==='read'?'Read by Admin':'Sent — waiting';
+ const statusCls=r=>r.status==='resolved'?'green':r.status==='read'?'amber':'red';
+ box.innerHTML='<h3 style="margin-top:20px">My bug reports</h3>'+list.map(r=>
+  '<div class="card'+(r.memberSeen===false?' fb-reply-new':'')+'"><span class="tag '+statusCls(r)+'">'+statusText(r)+'</span> '
+  +(r.hasScreenshot?'<span class="tag">Screenshot sent</span> ':'')
+  +'<span class="muted">'+fmt(r.createdAt)+(r.page?' • '+esc(r.page):'')+'</span><p>'+esc(r.description)+'</p>'
+  +(r.reply?'<div class="fb-reply"><b>Reply from '+esc(r.replyBy||'IC Gym Cell')+'</b>'
+    +(r.memberSeen===false?' <span class="tag green">New reply</span>':'')
+    +'<p>'+esc(r.reply)+'</p><span class="muted">'+fmt(r.replyAt)+'</span></div>':'')
+  +(r.status==='resolved'?'<p class="muted">✅ Resolved'+(r.resolvedBy?' by '+esc(r.resolvedBy):'')+(r.resolvedAt?' • '+fmt(r.resolvedAt):'')+'</p>':'')
+  +'</div>').join('');
+}
+let bugSeenBusy=false;
+async function markBugRepliesSeen(){
+ if(bugSeenBusy||!me())return;
+ if(!((S&&S.myBugReports)||[]).some(r=>r.memberSeen===false))return;
+ bugSeenBusy=true;
+ try{await api({action:'bugReplySeen'});
+  (S.myBugReports||[]).forEach(r=>{r.memberSeen=true});fillMyBugReports();
+ }catch(e){}
+ bugSeenBusy=false;
+}
+async function bugScreenshotChosen(input){
+ const file=input.files&&input.files[0];if(!file)return;
+ const btn=$('bugShotBtn');if(btn)btn.textContent='Compressing screenshot…';
+ try{
+  pendingBugScreenshot=await fileToNoticeImage(file,1080,520000);
+  $('bugShotPreview').innerHTML='<img src="'+pendingBugScreenshot+'" alt="Bug screenshot preview">'
+   +'<div class="row" style="margin-top:8px"><button type="button" class="btn small grey" onclick="document.getElementById(\'bugShotInput\').click()">Change screenshot</button>'
+   +'<button type="button" class="btn small" onclick="clearBugScreenshot()">Remove screenshot</button></div>';
+  if(btn)btn.textContent='📷 Screenshot added';
+ }catch(e){pendingBugScreenshot='';show(e.message,false);if(btn)btn.textContent='📷 Add screenshot';}
+ input.value='';
+}
+function clearBugScreenshot(){
+ pendingBugScreenshot='';
+ const input=$('bugShotInput');if(input)input.value='';
+ const p=$('bugShotPreview');if(p)p.innerHTML='';
+ const btn=$('bugShotBtn');if(btn)btn.textContent='📷 Add screenshot';
+}
+async function sendBugReport(){
+ if(busyBug)return;
+ const desc=$('bugDesc').value.trim();
+ if(!desc)return show('Please describe what went wrong.',false);
+ busyBug=true;
+ const btn=$('bugSendBtn');if(btn){btn.disabled=true;btn.textContent='Sending…';}
+ if(!bugClientId)bugClientId=bugNewClientId();
+ try{
+  const appScript=document.querySelector('script[src^="app.js"]');
+  const d=await api({action:'bugAdd',clientId:bugClientId,
+   name:me()?S.me.name:$('bugName').value,
+   description:desc,screenshot:pendingBugScreenshot||undefined,
+   context:{page:window.__bugLastPage||'more',
+    appVersion:appScript?('app '+appScript.getAttribute('src')):'',
+    device:bugDeviceLabel(),screen:window.innerWidth+'x'+window.innerHeight,
+    language:(typeof gymLang!=='undefined'?gymLang:'en')}});
+  if(d.state)S=d.state;
+  $('bugDesc').value='';if(!me())$('bugName').value='';
+  clearBugScreenshot();bugClientId='';
+  render();fillBugForm();
+  show('🐞 Thank you! Your bug report has been sent to the Admin Panel.');
+ }catch(e){show(e.message,false)}
+ busyBug=false;
+ if(btn){btn.disabled=false;btn.textContent='Send Bug Report';}
+}
+// Admin bug report actions
+async function setBugStatus(id,status){
+ try{
+  const d=await api({action:'bugStatus',pin:pin(),adminToken,adminName,id,status});
+  adminData=await api({action:'adminState',pin:pin(),adminToken});
+  renderAdmin();
+  show(status==='resolved'?'✅ Bug report marked resolved.':status==='read'?'✅ Bug report marked as read.':'Bug report marked as new.');
+ }catch(e){show(e.message,false);renderAdmin()}
+}
+async function replyBug(id){
+ const el=$('bugReply-'+id);const reply=el?el.value.trim():'';
+ if(!reply)return show('Please write a reply first.',false);
+ try{
+  const d=await api({action:'bugReply',pin:pin(),adminToken,adminName,id,reply});
+  adminData=await api({action:'adminState',pin:pin(),adminToken});
+  renderAdmin();
+  show(d.pushed?'✅ Reply sent — notification gaya member ke phone par.':'✅ Reply sent — member ko app mein dikhega.');
+ }catch(e){show(e.message,false)}
+}
+const delBug=id=>{
+ const r=((adminData&&adminData.bugReports)||[]).find(x=>x.id===id);
+ if(confirm('Delete this bug report'+(r?' from '+r.name:'')+'? Its screenshot will also be deleted. This cannot be undone.'))
+  adminAct({action:'bugDelete',id},'Bug report deleted.');
 };
 const delComplaint=id=>{
  const c=((adminData&&adminData.complaints)||[]).find(x=>x.id===id);

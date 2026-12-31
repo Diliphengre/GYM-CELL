@@ -185,6 +185,35 @@ const HI = {
     'आपका जिम का अनुभव कैसा है? स्टार दें और अपनी प्रतिक्रिया लिखें — यह सीधे IC Gym Cell को जाएगी।',
   'Your rating': 'आपकी रेटिंग', 'Tap the stars': 'स्टार दबाएँ',
   'Your feedback': 'आपकी प्रतिक्रिया', 'Send Feedback': 'प्रतिक्रिया भेजें',
+  'Report a Bug': 'बग रिपोर्ट करें',
+  'Something not working in the app? Tell us what went wrong and add a screenshot if you can. It goes only to the Admin Panel.':
+    'ऐप में कुछ काम नहीं कर रहा है? बताएँ क्या गड़बड़ हुई और हो सके तो स्क्रीनशॉट लगाएँ। यह सिर्फ़ एडमिन पैनल में जाएगा।',
+  'Your name (optional)': 'आपका नाम (चाहें तो)',
+  'What went wrong?': 'क्या गड़बड़ हुई?',
+  'Example: Attendance button is not working. What did you tap, and what happened?':
+    'जैसे: उपस्थिति बटन काम नहीं कर रहा है। आपने क्या दबाया और क्या हुआ?',
+  '📷 Add screenshot': '📷 स्क्रीनशॉट लगाएँ',
+  'Screenshot is optional, but it helps us fix the problem faster.':
+    'स्क्रीनशॉट चाहें तो लगाएँ, इससे समस्या जल्दी ठीक करने में मदद मिलेगी।',
+  'Send Bug Report': 'बग रिपोर्ट भेजें',
+  'My bug reports': 'मेरी बग रिपोर्ट',
+  'Screenshot sent': 'स्क्रीनशॉट भेजा गया',
+  'Sent — waiting': 'भेज दी — इंतज़ार में',
+  'Read by Admin': 'एडमिन ने पढ़ लिया',
+  'Resolved': 'ठीक हो गया',
+  'Change screenshot': 'स्क्रीनशॉट बदलें',
+  'Remove screenshot': 'स्क्रीनशॉट हटाएँ',
+  '📷 Screenshot added': '📷 स्क्रीनशॉट लग गया',
+  'Compressing screenshot…': 'स्क्रीनशॉट छोटा कर रहे हैं…',
+  'Please describe what went wrong.': 'कृपया बताएँ क्या गड़बड़ हुई।',
+  '🐞 Thank you! Your bug report has been sent to the Admin Panel.':
+    '🐞 धन्यवाद! आपकी बग रिपोर्ट एडमिन पैनल में भेज दी गई है।',
+  'No bug reports yet. Members can report a bug from the Feedback tab.':
+    'अभी कोई बग रिपोर्ट नहीं है। सदस्य प्रतिक्रिया टैब से बग रिपोर्ट भेज सकते हैं।',
+  '✅ Mark resolved': '✅ ठीक हुआ मानें',
+  'Reopen': 'फिर खोलें',
+  '🗑️ Delete bug report': '🗑️ बग रिपोर्ट हटाएँ',
+  'Screenshot': 'स्क्रीनशॉट',
   'WhatsApp Group': 'WhatsApp समूह', 'Join WhatsApp Group': 'WhatsApp समूह से जुड़ें',
   'WhatsApp group link coming soon.': 'WhatsApp समूह का लिंक जल्द आएगा।',
   'App QR Code': 'ऐप QR कोड', 'Print or share this QR. Scanning it opens this app.':

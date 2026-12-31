@@ -15,7 +15,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const clean = (v, n = 120) => String(v ?? '').trim().slice(0, n);
 const dayIST = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 const prevDay = day => { const d = new Date(day + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
-const { DEFAULT_WORKOUT, WORKOUT_DAYS, workoutPlan, empty, load, PHOTO_TTL_MS, prunePhotos, save, distM, streakOf, bestStreakOf, nextDay, weekOf, memberStats, currentCompetition, leaderboard, myCompetition, streakChampions, ABUSIVE, squeeze, abusiveHit, b64url, fromB64url, cborDecode, coseToJwk, rpIdOf, checkClientData, takeChallenge, newChallenge, adminTokenOk, addNotification, unreadCount, feedbackUnreadCount, hkdfExpand, hkdfExtract, vapidJwt, encryptPush, sendPushes, sendMemberChatPush, sendMemberFeedbackPush, joinWindowOpen, publicSettings, adminStatePayload, counts, chatPair, chatWrapKey, wrapChatPriv, unwrapChatPriv, validPubJwk, chatSummary, chatThreadMsgs, markChatDelivered, pruneChats, sortedNotices, escHtml, trainerOf, trainerPayload, publicState } = createHelpers({ PATH, GYM, uid, dayIST, prevDay });
+const { DEFAULT_WORKOUT, WORKOUT_DAYS, workoutPlan, empty, load, PHOTO_TTL_MS, prunePhotos, save, distM, streakOf, bestStreakOf, nextDay, weekOf, memberStats, currentCompetition, leaderboard, myCompetition, streakChampions, ABUSIVE, squeeze, abusiveHit, b64url, fromB64url, cborDecode, coseToJwk, rpIdOf, checkClientData, takeChallenge, newChallenge, adminTokenOk, addNotification, unreadCount, feedbackUnreadCount, bugUnreadCount, hkdfExpand, hkdfExtract, vapidJwt, encryptPush, sendPushes, sendMemberChatPush, sendMemberFeedbackPush, sendMemberBugPush, joinWindowOpen, publicSettings, adminStatePayload, counts, chatPair, chatWrapKey, wrapChatPriv, unwrapChatPriv, validPubJwk, chatSummary, chatThreadMsgs, markChatDelivered, pruneChats, sortedNotices, escHtml, trainerOf, trainerPayload, publicState } = createHelpers({ PATH, GYM, uid, dayIST, prevDay });
 
 const phone10 = v => String(v || '').replace(/\D/g, '').slice(-10);
 const hashPin = (pin, salt) => crypto.createHash('sha256').update(salt + ':' + pin).digest('hex');
@@ -97,7 +97,7 @@ function validNoticeImage(v, label = 'Notice image', maxBytes = MAX_NOTICE_IMAGE
     (type === 'png' && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) ||
     (type === 'webp' && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP');
   if (!magicOk) return { error: `${label} must be a JPEG, PNG or WebP image.` };
-  return { image: v };
+  return { image: v, buf, type: 'image/' + type };
 }
 // Notice PDF (Dilip, 2026-12-30): stored as its own private Blob file,
 // never inside the state JSON, so notices stay light. Max 3 MB
@@ -252,7 +252,7 @@ export default async function handler(req, res) {
       'noticeEdit','noticePin','noticeDelete','maintenanceAdd','maintenanceEdit','maintenanceDelete',
       'equipmentAdd','equipmentEdit','equipmentDelete','workoutSave','workoutReset','photoDelete',
       'setWhatsapp','setJoinWindow','notifMarkRead','pushSubscribe','pushUnsubscribe','pushTest','adminEmailTest',
-      'adminPinChangeRequest','adminPinChangeConfirm','dangerDelete','dangerView','photoGet','complaintDelete','feedbackDelete','feedbackMarkSeen','feedbackReply']);
+      'adminPinChangeRequest','adminPinChangeConfirm','dangerDelete','dangerView','photoGet','complaintDelete','feedbackDelete','feedbackMarkSeen','feedbackReply','bugImage','bugStatus','bugReply','bugDelete']);
     if (ADMIN_ACTIONS.has(b.action) && b.pin && !adminTokenOk(s, b.adminToken)) {
       const left = adminLockLeft();
       if (left) return res.status(429).json({ error: 'Too many wrong PIN tries. Please wait ' + left + ' seconds and try again.' });
@@ -569,6 +569,129 @@ export default async function handler(req, res) {
         const f = s.feedbacks[idx];
         s.feedbacks.splice(idx, 1);
         logAdmin('Feedback deleted: ' + f.name + ' (' + f.rating + ' stars)');
+        break;
+      }
+      case 'bugAdd': {
+        if (!Array.isArray(s.bugReports)) s.bugReports = [];
+        if (String(b.description || '').length > 1500 || String(b.name || '').length > 80)
+          return res.status(400).json({ error: 'Please keep your name and bug description shorter.' });
+        const description = clean(b.description, 1500);
+        if (!description) return res.status(400).json({ error: 'Please describe what went wrong.' });
+        const clientId = clean(b.clientId, 80);
+        const reporterKey = me ? 'member:' + me.id
+          : 'anon:' + crypto.createHash('sha256').update(clientIp).digest('hex').slice(0, 24);
+        const nowMs = Date.now();
+        const dup = clientId && s.bugReports.find(r => r.clientId === clientId && r.reporterKey === reporterKey);
+        if (dup) return res.status(200).json({ ok: true, duplicate: true, bugId: dup.id, state: publicState(s, me) });
+        const recent = s.bugReports.filter(r => r.reporterKey === reporterKey && nowMs - Date.parse(r.createdAt) < 60 * 60 * 1000);
+        const recentDay = s.bugReports.filter(r => r.reporterKey === reporterKey && nowMs - Date.parse(r.createdAt) < 24 * 60 * 60 * 1000);
+        if (recent.length >= (me ? 5 : 3) || recentDay.length >= (me ? 12 : 6))
+          return res.status(429).json({ error: 'Too many bug reports from this device. Please wait some time and try again.' });
+        if (s.bugReports.length >= 200)
+          return res.status(400).json({ error: 'Too many bug reports are already waiting. Please tell the IC Gym Cell directly.' });
+        const sameText = s.bugReports.some(r => r.reporterKey === reporterKey && r.description === description &&
+          nowMs - Date.parse(r.createdAt) < 10 * 60 * 1000);
+        if (sameText) return res.status(400).json({ error: 'This bug report was already sent. Thank you!' });
+        const shot = validNoticeImage(b.screenshot, 'Screenshot', 600 * 1024);
+        if (shot.error) return res.status(400).json({ error: shot.error });
+        const pages = { dashboard:'Dashboard', profile:'Profile', attendance:'Attendance', members:'Members',
+          leaderboardTab:'Leaderboard', records:'Records', workout:'Workout', trainer:'My Trainer',
+          maintenance:'Maintenance', equipment:'Equipment', notices:'Notices', more:'Feedback',
+          gallery:'Gallery', chat:'Chat', admin:'Admin Panel', login:'Login' };
+        const ctx = (b.context && typeof b.context === 'object') ? b.context : {};
+        const page = pages[clean(ctx.page, 30)] || 'Feedback';
+        const appVersion = /^[A-Za-z0-9 ._+\-]{1,40}$/.test(clean(ctx.appVersion, 40)) ? clean(ctx.appVersion, 40) : '';
+        const device = clean(ctx.device, 80).replace(/[<>]/g, '');
+        const screen = /^\d{2,5}\s*x\s*\d{2,5}$/.test(clean(ctx.screen, 20)) ? clean(ctx.screen, 20).replace(/\s+/g, '') : '';
+        const language = ['en', 'hi'].includes(clean(ctx.language, 5)) ? clean(ctx.language, 5) : '';
+        const id = uid();
+        let screenshot = null;
+        if (shot.image) {
+          const ext = shot.type === 'image/png' ? 'png' : shot.type === 'image/webp' ? 'webp' : 'jpg';
+          const path = 'gym-cell/bug-screenshots/' + id + '.' + ext;
+          await put(path, shot.buf, { access: 'private', allowOverwrite: false, contentType: shot.type });
+          screenshot = { path, type: shot.type, size: shot.buf.length };
+        }
+        const report = { id, clientId, reporterKey,
+          name: me ? me.name : (clean(b.name, 80) || 'Guest'),
+          memberId: me ? me.id : '', batch: me ? (me.batch || '') : '', shift: me ? (me.shift || '') : '',
+          phone: me ? phone10(me.phone) : '', description, page, appVersion, device, screen, language,
+          status: 'new', memberSeen: true, createdAt: new Date().toISOString() };
+        if (screenshot) report.screenshot = screenshot;
+        s.bugReports.unshift(report);
+        notify('bug', 'New bug report received',
+          'A bug report is waiting in the Admin Panel. Open it to see the details.');
+        try {
+          await save(s);
+        } catch (e) {
+          if (screenshot) { try { await del(screenshot.path); } catch {} }
+          throw e;
+        }
+        if (await sendPushes(s, pendingPush)) await save(s);
+        return res.status(200).json({ ok: true, bugId: id, state: publicState(s, me) });
+      }
+      case 'bugImage': {
+        if (needAdmin()) return;
+        const r = (s.bugReports || []).find(x => x.id === b.id);
+        if (!r || !r.screenshot || !r.screenshot.path)
+          return res.status(404).json({ error: 'Screenshot not found.' });
+        const got = await get(r.screenshot.path, { access: 'private', useCache: false });
+        if (!got || got.statusCode !== 200) return res.status(404).json({ error: 'Screenshot not found.' });
+        const buf = Buffer.from(await new Response(got.stream).arrayBuffer());
+        return res.status(200).json({ ok: true,
+          image: 'data:' + (r.screenshot.type || 'image/jpeg') + ';base64,' + buf.toString('base64') });
+      }
+      case 'bugStatus': {
+        if (needAdmin()) return;
+        const r = (s.bugReports || []).find(x => x.id === b.id);
+        if (!r) return res.status(400).json({ error: 'Bug report not found.' });
+        const status = ['new', 'read', 'resolved'].includes(b.status) ? b.status : '';
+        if (!status) return res.status(400).json({ error: 'Please choose a valid status.' });
+        const wasResolved = r.status === 'resolved';
+        r.status = status;
+        if (status === 'resolved') {
+          r.resolvedBy = adminName(); r.resolvedAt = new Date().toISOString();
+          if (r.memberId) r.memberSeen = false;
+          logAdmin('Bug report resolved: ' + r.name);
+        } else { delete r.resolvedBy; delete r.resolvedAt; }
+        await save(s);
+        let pushed = 0;
+        if (status === 'resolved' && !wasResolved && r.memberId)
+          pushed = await sendMemberBugPush(s, r.memberId, adminName(), true);
+        return res.status(200).json({ ok: true, bugUnread: bugUnreadCount(s), pushed });
+      }
+      case 'bugReply': {
+        if (needAdmin()) return;
+        const r = (s.bugReports || []).find(x => x.id === b.id);
+        if (!r) return res.status(400).json({ error: 'Bug report not found.' });
+        const reply = clean(b.reply, 1000);
+        if (!reply) return res.status(400).json({ error: 'Please write a reply first.' });
+        if (!r.memberId)
+          return res.status(400).json({ error: 'This bug report was sent without login, so a reply cannot be sent to that person.' });
+        r.reply = reply; r.replyBy = adminName(); r.replyAt = new Date().toISOString();
+        r.memberSeen = false;
+        if ((r.status || 'new') === 'new') r.status = 'read';
+        logAdmin('Bug report reply sent to ' + r.name);
+        await save(s);
+        const pushed = await sendMemberBugPush(s, r.memberId, r.replyBy, false);
+        return res.status(200).json({ ok: true, bugUnread: bugUnreadCount(s), pushed });
+      }
+      case 'bugReplySeen': {
+        if (!me) return res.status(403).json({ error: 'Please login first.' });
+        for (const r of (s.bugReports || []))
+          if (r.memberId === me.id) r.memberSeen = true;
+        await save(s);
+        return res.status(200).json({ ok: true });
+      }
+      case 'bugDelete': {
+        if (needAdmin()) return;
+        if (!Array.isArray(s.bugReports)) s.bugReports = [];
+        const idx = s.bugReports.findIndex(x => x.id === b.id);
+        if (idx < 0) return res.status(400).json({ error: 'Bug report not found.' });
+        const r = s.bugReports[idx];
+        s.bugReports.splice(idx, 1);
+        if (r.screenshot && r.screenshot.path) { try { await del(r.screenshot.path); } catch {} }
+        logAdmin('Bug report deleted: ' + r.name);
         break;
       }
       case 'adminState': {
@@ -1447,6 +1570,8 @@ export default async function handler(req, res) {
           items = (s.maintenance || []).map(m => ({ title: m.title, detail: [m.status || '', m.date || '', m.description || '', m.reportedBy ? 'Reported by ' + m.reportedBy : '', m.cost ? 'Cost ₹' + m.cost : ''].filter(Boolean).join(' • ') }));
         else if (cat === 'equipment')
           items = (s.equipment || []).map(e => ({ title: e.name, detail: ['Qty ' + (e.quantity || 1), e.condition || '', e.note || ''].filter(Boolean).join(' • ') }));
+        else if (cat === 'bugReports')
+          items = (s.bugReports || []).map(r => ({ title: r.name || 'Guest', detail: [r.description || '', 'Page: ' + (r.page || ''), 'Status: ' + (r.status || 'new'), r.screenshot ? 'Screenshot attached' : '', r.phone ? '+91 ' + phone10(r.phone) : '', when(r.createdAt)].filter(Boolean).join(' • ') }));
         else if (cat === 'notifications')
           items = (s.notifications || []).map(n => ({ title: n.title, detail: [n.body || '', when(n.createdAt), n.read ? 'Seen' : 'New'].filter(Boolean).join(' • ') }));
         else return res.status(400).json({ error: 'Please choose one thing to view.' });
@@ -1482,6 +1607,11 @@ export default async function handler(req, res) {
         else if (cat === 'feedback') { s.feedbacks = []; label = 'Feedback deleted'; }
         else if (cat === 'maintenance') { s.maintenance = []; label = 'Maintenance entries deleted'; }
         else if (cat === 'equipment') { s.equipment = []; label = 'Equipment list deleted'; }
+        else if (cat === 'bugReports') {
+          for (const r of (s.bugReports || []))
+            if (r.screenshot && r.screenshot.path) { try { await del(r.screenshot.path); } catch {} }
+          s.bugReports = []; label = 'Bug reports deleted';
+        }
         else if (cat === 'notifications') { s.notifications = []; label = 'Admin notifications deleted'; }
         else return res.status(400).json({ error: 'Please choose one thing to delete.' });
         s.adminLog = [{ id: uid(), text: label, by: adminName(), at: new Date().toISOString() }, ...(s.adminLog || [])].slice(0, 50);

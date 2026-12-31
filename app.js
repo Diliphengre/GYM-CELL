@@ -540,6 +540,10 @@ async function loadMaintImages(){
   try{const d=await api({action:'complaintImage',id:img.dataset.complaintImg,pin:pin(),adminToken});
    if(d.image)img.src=d.image;}catch(e){}
  }
+ for(const img of document.querySelectorAll('img[data-bug-img]:not([src])')){
+  try{const d=await api({action:'bugImage',id:img.dataset.bugImg,pin:pin(),adminToken});
+   if(d.image)img.src=d.image;}catch(e){}
+ }
 }
 // Round Profile button (Dilip, 2026-12-31): bottom navigation ke
 // last mein gol icon-only button; login member ki photo ho to wahi
