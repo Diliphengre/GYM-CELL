@@ -732,6 +732,7 @@ function showPage(page){
  if(d)d.classList.toggle('on',page==='dashboard');
  if(m)m.classList.toggle('on',page==='menu'&&(!open||open.id!=='profile'));
  if(pr)pr.classList.toggle('on',page==='menu'&&!!open&&open.id==='profile');
+ if(window.syncPageLens)syncPageLens();
  window.scrollTo({top:0,behavior:'smooth'});
 }
 function openProfilePage(){showSection('profile');window.scrollTo({top:0,behavior:'smooth'})}
@@ -752,7 +753,86 @@ function showSection(id){
  if(id!=='profile'&&BOTTOM_TABS.includes(id))lastMenuTab=id;
  if(id==='gallery'&&S)loadPhotoImages();
  if(id==='more'&&typeof markFeedbackRepliesSeen==='function')markFeedbackRepliesSeen();
+ if(window.syncPageLens)syncPageLens();
 }
+
+// Unified Liquid Glass lens (Dilip reference video, 2026-12-31):
+// ek hi pill, teen segment, saaf oval glass lens active segment par.
+// Bar par ungli drag karne se lens ungli ke saath chalta hai, halka
+// bada hota hai, chhodne par sabse paas wale segment par snap hokar
+// wahi page khulta hai. Tap pehle jaisa hi hai.
+function navIndexNow(){
+ if(document.body.classList.contains('page-dashboard'))return 0;
+ const open=document.querySelector('section.on');
+ return open&&open.id==='profile'?2:1;
+}
+function lensSegW(){
+ const pill=$('pagePill');if(!pill)return 0;
+ return (pill.clientWidth-12)/3;
+}
+function setLensPos(centerIdx,scale){
+ const lens=$('pageLens');if(!lens)return;
+ const w=lensSegW();
+ const x=Math.max(0,Math.min(2,centerIdx))*w;
+ const reduced=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+ lens.style.transform='translateX('+x+'px) scale('+(reduced?1:(scale||1))+')';
+}
+function syncPageLens(){
+ const pill=$('pagePill');if(!pill||pill.classList.contains('dragging'))return;
+ setLensPos(navIndexNow(),1);
+ pill.querySelectorAll('button[data-nav-index]').forEach(b=>b.classList.remove('lens-preview'));
+}
+window.syncPageLens=syncPageLens;
+(function initPageLensDrag(){
+ const pill=$('pagePill');if(!pill)return;
+ let pid=null,startX=0,startIdx=0,dragging=false,suppressClick=false,curIdx=0;
+ const idxFromClientX=x=>{
+  const r=pill.getBoundingClientRect(),w=(r.width-12)/3;
+  return Math.max(0,Math.min(2,(x-r.left-6)/w-0.5));
+ };
+ const preview=idx=>{
+  const near=Math.round(idx);
+  pill.querySelectorAll('button[data-nav-index]').forEach(b=>
+   b.classList.toggle('lens-preview',Number(b.dataset.navIndex)===near));
+ };
+ pill.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary||(e.pointerType==='mouse'&&e.button!==0))return;
+  pid=e.pointerId;startX=e.clientX;startIdx=navIndexNow();curIdx=startIdx;dragging=false;
+  try{pill.setPointerCapture(pid)}catch(err){}
+ });
+ pill.addEventListener('pointermove',e=>{
+  if(e.pointerId!==pid)return;
+  const dx=e.clientX-startX;
+  if(!dragging&&Math.abs(dx)>7){dragging=true;pill.classList.add('dragging')}
+  if(!dragging)return;
+  e.preventDefault();
+  curIdx=idxFromClientX(e.clientX);
+  setLensPos(curIdx,1.09);
+  preview(curIdx);
+ },{passive:false});
+ const finish=e=>{
+  if(e.pointerId!==pid)return;
+  const wasDragging=dragging;pid=null;dragging=false;
+  pill.classList.remove('dragging');
+  pill.querySelectorAll('button[data-nav-index]').forEach(b=>b.classList.remove('lens-preview'));
+  if(!wasDragging)return;
+  suppressClick=true;setTimeout(()=>{suppressClick=false},350);
+  const idx=Math.round(curIdx);
+  if(idx===startIdx){syncPageLens();return}
+  if(idx===0)showPage('dashboard');
+  else if(idx===1)showPage('menu');
+  else openProfilePage();
+  syncPageLens();
+ };
+ pill.addEventListener('pointerup',finish);
+ pill.addEventListener('pointercancel',finish);
+ pill.addEventListener('click',e=>{
+  if(suppressClick){e.preventDefault();e.stopPropagation()}
+ },true);
+ window.addEventListener('resize',syncPageLens);
+ syncPageLens();
+})();
+
 // Liquid Glass bottom nav swipe (Dilip, 2026-12-31): Dashboard ->
 // Menu -> Profile, swipe left = next, swipe right = previous, ends
 // par ruk jata hai (wrap nahi). Vertical scroll, tab bar, chat/
