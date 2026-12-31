@@ -511,21 +511,21 @@ async function loadMaintImages(){
 }
 // Round Profile button (Dilip, 2026-12-31): bottom navigation ke
 // last mein gol icon-only button; login member ki photo ho to wahi
-// photo circle mein, photo na ho to naam ka pehla akshar, logout par
-// person icon. render() har login/logout/photo change par chalta hai,
+// photo circle mein, photo na ho ya logout ho to reference jaisa
+// bada solid person silhouette (koi ring/badge nahi). render() har login/logout/photo change par chalta hai,
 // isliye bina refresh turant update hota hai.
-const PROFILE_ICON_SVG='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="7.6" r="4.1"/><path d="M3.8 21c.9-4.3 4.2-6.6 8.2-6.6s7.3 2.3 8.2 6.6z"/></svg>';
+const PROFILE_ICON_SVG='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="6.7" r="4.7"/><path d="M2.2 21.8c.8-5 4.6-7.8 9.8-7.8s9 2.8 9.8 7.8z"/></svg>';
 function renderProfileNavBtn(){
  const btn=$('pageProfileBtn'),icon=$('pageProfileIcon');
  if(!btn||!icon)return;
  const m=me()?S.me:null;
- const key=m?(m.id+'|'+(m.hasPic?'pic|'+(m.picUpdatedAt||''):'initial|'+initialOf(m.name))):'logged-out';
+ const key=m?(m.id+'|'+(m.hasPic?'pic|'+(m.picUpdatedAt||''):'icon')):'logged-out';
  if(btn.dataset.profileKey===key)return;
  btn.dataset.profileKey=key;
  btn.classList.toggle('has-photo',!!(m&&m.hasPic));
  icon.innerHTML=m&&m.hasPic
   ?'<img data-pic-id="'+esc(m.id)+'" data-pic-v="'+esc(m.picUpdatedAt||'')+'" alt="">'
-  :(m?'<span class="page-profile-initial" aria-hidden="true">'+esc(initialOf(m.name))+'</span>':PROFILE_ICON_SVG);
+  :PROFILE_ICON_SVG;
 }
 function render(){
  const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});

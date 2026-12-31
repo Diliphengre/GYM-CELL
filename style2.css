@@ -15,9 +15,9 @@
 .page-pill button:active{transform:scale(.97)}
 .page-pill.dragging button:active{transform:none}
 .page-pill button.page-profile-btn{flex:1 1 0;width:auto;height:auto;padding:7px 4px 6px;overflow:visible;align-self:stretch}
-.page-pill button.page-profile-btn .ic{width:34px;height:34px;border-radius:50%;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.35);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 4px 14px rgba(0,0,0,.35)}
-.page-pill button.page-profile-btn .ic svg{width:26px;height:26px}
-.page-pill button.page-profile-btn.has-photo .ic{border-color:rgba(255,217,122,.70)}
+.page-pill button.page-profile-btn .ic{width:38px;height:34px;border-radius:0;overflow:visible;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:0;box-shadow:none}
+.page-pill button.page-profile-btn .ic svg{width:38px;height:34px}
+.page-pill button.page-profile-btn.has-photo .ic{width:34px;height:34px;border-radius:50%;overflow:hidden;background:rgba(255,255,255,.10);border:1px solid rgba(255,217,122,.70);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 4px 14px rgba(0,0,0,.35)}
 .page-pill button.page-profile-btn img{width:100%;height:100%;display:block;object-fit:cover;border-radius:50%;-webkit-user-drag:none;pointer-events:none}
 .page-profile-initial{font-size:17px;font-weight:900;color:#ffd97a;line-height:1}
 .page-pill button:focus-visible{outline:2px solid #ffd97a;outline-offset:-2px}
