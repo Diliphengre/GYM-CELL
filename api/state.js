@@ -2,6 +2,7 @@ import { get, put, del } from '@vercel/blob';
 import crypto from 'node:crypto';
 import { PIN_CODE_TO, emailProvider, sendPinCodeEmail, sendPinForgotEmail, sendTestEmail } from './_email.js';
 import { attendanceShiftStatus } from './_attendance-shift.js';
+import { competitionBreakdown, competitionGaps, monthlyCompetition } from './_competition.js';
 
 const PATH = 'gym-cell/state.json';
 const GYM = { lat: 25.8279574, lng: 71.4003976, radius: 50 };
@@ -156,25 +157,34 @@ function memberStats(s) {
   }
   return stats;
 }
-function leaderboard(s, stats) {
-  // Regular members this IST calendar month: distinct visit days (IST date),
-  // tie-break by this month's total entries, then name. Top 10, no phone.
+function currentCompetition(s) {
   const month = dayIST(new Date().toISOString()).slice(0, 7);
-  const byMember = {};
-  for (const v of s.visits) {
-    const day = dayIST(v.inAt);
-    if (!day.startsWith(month)) continue;
-    const e = byMember[v.memberId] || (byMember[v.memberId] = { days: new Set(), entries: 0 });
-    e.days.add(day); e.entries++;
-  }
-  return s.members
-    .map(m => ({ memberId: m.id, name: m.name, batch: m.batch || '', shift: m.shift,
-      days: byMember[m.id] ? byMember[m.id].days.size : 0,
-      entries: byMember[m.id] ? byMember[m.id].entries : 0,
-      streak: (stats[m.id] || {}).streak || 0 }))
-    .filter(x => x.days > 0)
-    .sort((a, b) => b.days - a.days || b.entries - a.entries || a.name.localeCompare(b.name))
-    .slice(0, 10);
+  return { month, ranked: monthlyCompetition(s.members, s.visits, month, dayIST, bestStreakOf) };
+}
+function leaderboard(s, stats, competition = currentCompetition(s)) {
+  // Monthly Championship Points: rank 1-10, including everyone tied at
+  // rank 10. Ranking is points, then days, then longest monthly streak;
+  // all three equal means a shared rank. No phone numbers.
+  return competition.ranked.filter(x => x.rank <= 10).map(x => ({
+    ...x,
+    currentStreak: (stats[x.memberId] || {}).streak || 0,
+  }));
+}
+function myCompetition(s, me, competition = currentCompetition(s)) {
+  const row = competition.ranked.find(x => x.memberId === me.id) || null;
+  const breakdown = row ? row.breakdown : competitionBreakdown(0, 0);
+  return {
+    ym: competition.month,
+    rank: row ? row.rank : 0,
+    days: row ? row.days : 0,
+    entries: row ? row.entries : 0,
+    longestStreak: row ? row.longestStreak : 0,
+    points: breakdown.points,
+    breakdown,
+    certificateType: row ? row.certificateType : 'none',
+    eligible: !!(row && row.eligible),
+    ...competitionGaps(competition.ranked, row),
+  };
 }
 function streakChampions(s, stats) {
   // Top 5 current streaks (consecutive IST visit days), no phone numbers.
@@ -642,11 +652,12 @@ function publicState(s, me = null) {
       notices: sortedNotices(s), chat: { unread: 0, peers: {}, requests: [], sentRequests: [], accepted: [] },
       maintenance: (s.maintenance || []).map(({ cost, phone, reportedBy, image, ...m }) => ({ ...m, hasImage: false })),
       equipment: s.equipment || [],
-      memberStats: {}, leaderboard: [], streakChampions: [],
+      memberStats: {}, leaderboard: [], competition: null, streakChampions: [],
       workout: workoutPlan(s), photos: [], trainer: null,
       settings: publicSettings(s), gym: GYM, pendingCount: 0, notifUnread: unreadCount(s), myFeedbacks: []
     };
   }
+  const competition = currentCompetition(s);
   return {
     me: { id: me.id, name: me.name, batch: me.batch || '', shift: me.shift, designation: me.designation || '',
       phone: me.phone || '', createdAt: me.createdAt || null, approvedBy: me.approvedBy || me.addedBy || '',
@@ -666,7 +677,8 @@ function publicState(s, me = null) {
     maintenance: (s.maintenance || []).map(({ cost, phone, image, ...m }) => ({ ...m, hasImage: !!image })),
     equipment: s.equipment || [],
     memberStats: stats,
-    leaderboard: leaderboard(s, stats),
+    leaderboard: leaderboard(s, stats, competition),
+    competition: myCompetition(s, me, competition),
     streakChampions: streakChampions(s, stats),
     workout: workoutPlan(s),
     photos: (s.photos || []).map(({ image, likedBy, ...ph }) => ({ ...ph,
@@ -969,31 +981,23 @@ export default async function handler(req, res) {
           return res.status(400).json({ error: 'Please choose a month.' });
         const curYm = dayIST(new Date().toISOString()).slice(0, 7);
         if (ym > curYm) return res.status(400).json({ error: 'That month has not come yet. Please choose this month or a previous month.' });
-        const per = {};
-        for (const v of s.visits || []) {
-          if (!v || !v.inAt || isNaN(Date.parse(v.inAt))) continue; // kharab purani entry par server error na aaye
-          const day = dayIST(v.inAt);
-          if (!day.startsWith(ym)) continue;
-          const e = per[v.memberId] || (per[v.memberId] = { days: new Set(), entries: 0 });
-          e.days.add(day); e.entries++;
-        }
-        const ranked = (s.members || [])
-          .map(m => ({ m, days: per[m.id] ? per[m.id].days : new Set(), entries: per[m.id] ? per[m.id].entries : 0 }))
-          .filter(x => x.days.size > 0)
-          .sort((a, b2) => b2.days.size - a.days.size || b2.entries - a.entries || String(a.m.name).localeCompare(String(b2.m.name)));
-        // Leaderboard certificate icon: a logged-in member may fetch a
-        // top-3 member's certificate data for that month; anyone outside
-        // the top 3 gets eligible:false and no certificate.
+        const ranked = monthlyCompetition(s.members || [], s.visits || [], ym, dayIST, bestStreakOf);
+        // Certificate icon / My Certificate: rank 1-3 place certificate,
+        // rank 4-10 appreciation certificate. Shared rank at the boundary
+        // means everyone with that rank is eligible.
         const targetId = clean(b.memberId, 60) || me.id;
         const target = (s.members || []).find(m => m.id === targetId);
         if (!target) return res.status(404).json({ error: 'Member not found.' });
-        const idx = ranked.findIndex(x => x.m.id === target.id);
-        const mine = idx >= 0 ? ranked[idx] : null;
+        const mine = ranked.find(x => x.memberId === target.id) || null;
+        const breakdown = mine ? mine.breakdown : competitionBreakdown(0, 0);
         return res.json({ certificate: {
-          ym, eligible: idx >= 0 && idx < 3, rank: idx >= 0 ? idx + 1 : 0,
+          ym, eligible: !!(mine && mine.eligible), rank: mine ? mine.rank : 0,
+          certificateType: mine ? mine.certificateType : 'none',
           name: target.name, batch: target.batch || '', shift: target.shift || '', designation: target.designation || '',
-          days: mine ? mine.days.size : 0, entries: mine ? mine.entries : 0,
-          streak: mine ? bestStreakOf(mine.days) : 0 } });
+          days: mine ? mine.days : 0, entries: mine ? mine.entries : 0,
+          streak: mine ? mine.longestStreak : 0, longestStreak: mine ? mine.longestStreak : 0,
+          points: breakdown.points, breakdown,
+          ...competitionGaps(ranked, mine) } });
       }
       case 'complaintAdd': {
         if (!Array.isArray(s.complaints)) s.complaints = [];

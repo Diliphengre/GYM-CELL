@@ -35,7 +35,7 @@ Both apps open the live GYM CELL web app full-screen, so every update appears au
 ## Members and Joining
 - A new member sends a join request from the Join tab — with name, batch, Morning/Evening shift, designation, and mobile number.
 - They become a member only after the admin approves the request.
-- Every member creates their own PIN. One mobile number can have only one account, and members can log in from any phone with their mobile number and PIN.
+- Every member creates their own PIN. One mobile number can have only one account, and members can log in from any phone with their mobile number and PIN. A successful manual login shows a personal greeting popup with the member's name followed by “Ji”, current streak, and shift timing.
 - After login, the member's profile stays at the top of every page. A member can request a profile update (name, mobile number, batch, shift, designation) from their profile; the request goes to the Admin Panel with the old and new details side by side, and the data changes only after the admin approves it.
 - The total members count is shown at the top, and the Members tab has filters by batch and shift.
 
@@ -49,7 +49,7 @@ Both apps open the live GYM CELL web app full-screen, so every update appears au
 ## Member Records
 - Shows how many members are in each batch, and how many are in Morning vs Evening.
 - For every member: visit days, join date, total entries, and last visit.
-- **Regular Members — This Month** leaderboard — the top 10 members who came the most this month, with gold, silver, and bronze for the top three.
+- **Regular Members — This Month** leaderboard uses Monthly Championship Points: 10 points per attendance day, cumulative streak bonuses (7 days +20, 15 days +40, 30 days +80), and cumulative consistency bonuses (20 days +30, 25 days +50). Ranking is by points, then attendance days, then longest streak; all three equal means a shared rank. Ranks 1–3 receive place certificates and ranks 4–10 receive Regular Member Appreciation certificates, including everyone tied at rank 3 or rank 10. A points-rules (i) button on the leaderboard explains the formula.
 - Mobile numbers are visible only in the Admin Panel, not to everyone.
 
 ## Maintenance and Equipment

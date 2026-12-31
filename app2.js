@@ -461,7 +461,7 @@ function renderAdmin(){
  <label>Month</label><input type="month" id="dlMonth">
  <div class="row" style="margin-top:10px"><button class="btn small green" onclick="downloadMonthlyPdf()">⬇ Download PDF</button><button class="btn small grey" onclick="downloadMonthlyExcel()">⬇ Download Excel (CSV)</button></div>
  <h3>Monthly Certificate</h3>
- <p class="muted">Choose a month — the most regular members of that month appear below. Download a premium PDF certificate for the top member, or for any of the top 3.</p>
+ <p class="muted">Choose a month — Monthly Championship Points decide the ranking. Ranks 1–3 receive place certificates and ranks 4–10 receive Regular Member Appreciation certificates; everyone tied at rank 3 or rank 10 is included.</p>
  <label>Month</label><input type="month" id="certMonth" onchange="renderCertTop()">
  <div id="certTopList" style="margin-top:10px"></div>
  <h3>Add member directly</h3>

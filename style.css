@@ -985,3 +985,42 @@ input[type=checkbox]:checked::after{content:"✓";position:absolute;inset:0;disp
 .dash-flame.f0 .flame-svg,.ms-flame.f0 .flame-svg{filter:grayscale(.75);opacity:.6}
 .dash-flame.f0 .fl-out,.dash-flame.f0 .fl-mid,.dash-flame.f0 .fl-in,.ms-flame.f0 .fl-out,.ms-flame.f0 .fl-mid,.ms-flame.f0 .fl-in{animation:none}
 @media (prefers-reduced-motion:reduce){.fl-out,.fl-mid,.fl-in{animation:none!important}}
+
+/* Login greeting popup (Dilip, 2026-12-31) */
+body.greeting-open{overflow:hidden}
+.greeting-overlay{position:fixed;inset:0;z-index:160;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(5,2,4,.72);backdrop-filter:blur(10px) saturate(1.15);-webkit-backdrop-filter:blur(10px) saturate(1.15);opacity:0;transition:opacity .22s ease}
+.greeting-overlay.open{opacity:1}
+.greeting-sheet{position:relative;width:min(390px,100%);max-height:calc(100dvh - 40px);overflow:auto;box-sizing:border-box;text-align:center;padding:34px 26px 28px;border-radius:32px;color:#fff;background:linear-gradient(165deg,rgba(92,18,34,.88),rgba(24,9,16,.94));border:1px solid rgba(255,215,130,.52);box-shadow:0 28px 80px rgba(0,0,0,.58),inset 0 1px 0 rgba(255,255,255,.28);transform:translateY(14px) scale(.98);transition:transform .24s ease}
+.greeting-overlay.open .greeting-sheet{transform:none}
+.greeting-close{position:absolute;top:14px;right:14px;width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.34);background:rgba(255,255,255,.09);color:#fff;font-size:25px;line-height:1;cursor:pointer}
+.greeting-close:focus-visible,.greeting-btn:focus-visible{outline:3px solid rgba(255,215,130,.9);outline-offset:3px}
+.greeting-avatar{width:92px;height:92px;margin:2px auto 18px;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:38px;font-weight:900;color:#ffe1a8;background:linear-gradient(150deg,rgba(225,29,46,.55),rgba(122,16,32,.78));border:2px solid rgba(255,215,130,.72);box-shadow:0 14px 36px rgba(0,0,0,.42),0 0 0 6px rgba(255,215,130,.08)}
+.greeting-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.greeting-kicker{color:#ffd782;font-size:13px;font-weight:900;letter-spacing:.16em;text-transform:uppercase}
+.greeting-sheet h2{margin:8px 0 18px;font-size:clamp(27px,7vw,36px);line-height:1.16;overflow-wrap:anywhere}
+.greeting-streak{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:999px;background:rgba(255,255,255,.09);border:1px solid rgba(255,190,90,.42);font-size:17px;font-weight:900}
+.greeting-streak .flame-svg{font-size:22px}
+.greeting-streak.is-zero .flame-svg{filter:grayscale(.75);opacity:.62}
+.greeting-streak.is-zero .fl-out,.greeting-streak.is-zero .fl-mid,.greeting-streak.is-zero .fl-in{animation:none}
+.greeting-shift{margin-top:16px;color:rgba(255,255,255,.86);font-size:15px;font-weight:750}
+.greeting-sheet p{margin:14px 0 24px;color:rgba(255,255,255,.78);font-size:16px;line-height:1.45}
+.greeting-btn{width:100%;margin:0!important}
+@media (prefers-reduced-motion:reduce){.greeting-overlay,.greeting-sheet{transition:none}.greeting-sheet{transform:none}}
+
+/* Monthly Championship Points + rules (Dilip, 2026-12-31) */
+.lb-heading{display:flex;align-items:center;gap:9px}
+.points-info-btn{flex:0 0 auto;width:27px;height:27px;border-radius:50%;border:1px solid rgba(255,217,122,.65);background:rgba(255,217,122,.12);color:#ffd97a;font:italic 900 16px Georgia,serif;line-height:1;cursor:pointer}
+.points-info-btn:focus-visible{outline:3px solid rgba(255,215,130,.9);outline-offset:2px}
+.lb-own{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin:14px 0 4px;padding:11px 13px;border-radius:15px;background:rgba(255,217,122,.09);border:1px solid rgba(255,217,122,.34)}
+.lb-own span{color:var(--muted);font-size:13px;font-weight:700}
+.lb-breakdown{display:inline-block;margin-top:6px;color:var(--muted);font-size:12px;line-height:1.35}
+.lb-points{font-size:18px;color:#ffd97a}
+.cert-appreciation{border-color:rgba(255,255,255,.42);background:rgba(255,255,255,.08);color:#f3e7d3}
+.points-rules-sheet{width:min(460px,100%);text-align:left;padding-top:30px}
+.points-rules-sheet .greeting-kicker,.points-rules-sheet h2{text-align:center}
+.points-rules-list{margin:4px 0 22px;color:rgba(255,255,255,.88);font-size:15px;line-height:1.5}
+.points-rules-list p{margin:0 0 13px}
+.points-rules-list b{color:#fff}
+.points-example{padding:12px 14px;border-radius:14px;background:rgba(255,217,122,.10);border:1px solid rgba(255,217,122,.34)}
+.greeting-sheet h2{border:0!important;padding-left:0!important}
+.greeting-sheet h2::before,.greeting-sheet h2::after{display:none!important;content:none!important}

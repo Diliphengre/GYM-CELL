@@ -462,3 +462,20 @@ Object.assign(HI, {
 HI_PATTERNS.push(
   [/^Changed by (.*)$/, 'बदला: $1'],
 );
+
+// Monthly Championship Points / certificates (Dilip, 2026-12-31)
+Object.assign(HI, {
+  'Monthly Championship Points': 'मासिक चैंपियनशिप पॉइंट्स',
+  'Points Rules': 'पॉइंट्स के नियम',
+  'Regular Member Appreciation': 'नियमित सदस्य प्रशंसा',
+  'Choose a month — Monthly Championship Points decide the ranking. Ranks 1–3 receive place certificates and ranks 4–10 receive Regular Member Appreciation certificates; everyone tied at rank 3 or rank 10 is included.':
+    'महीना चुनें — मासिक चैंपियनशिप पॉइंट्स से रैंक तय होगी। रैंक 1–3 को स्थान प्रमाणपत्र और रैंक 4–10 को नियमित सदस्य प्रशंसा प्रमाणपत्र मिलेगा; रैंक 3 या 10 पर बराबरी वाले सभी सदस्य शामिल होंगे।',
+  'Certificates are for ranks 1 to 10 in the Monthly Championship.':
+    'प्रमाणपत्र मासिक चैंपियनशिप की रैंक 1 से 10 के लिए हैं।',
+});
+HI_PATTERNS.push(
+  [/^(\d+) points$/, '$1 पॉइंट्स'],
+  [/^Regular Member Appreciation Certificate — (.+) \(Rank (\d+)\)\.$/, 'नियमित सदस्य प्रशंसा प्रमाणपत्र — $1 (रैंक $2)।'],
+  [/^Achieved: attended on (\d+) days?, (\d+) entr(?:y|ies), longest streak (\d+) days?, (\d+) Championship Points \(Attendance (\d+) \+ Streak bonus (\d+) \+ Consistency bonus (\d+)\)\.$/,
+   'उपलब्धि: $1 दिन उपस्थिति, $2 एंट्री, सबसे लंबी स्ट्रीक $3 दिन, $4 चैंपियनशिप पॉइंट्स (उपस्थिति $5 + स्ट्रीक बोनस $6 + नियमितता बोनस $7)।'],
+);

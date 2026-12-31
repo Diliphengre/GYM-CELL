@@ -246,6 +246,60 @@ const me=()=>S&&S.me;
 function goJoinLogin(){showSection('profile');$('profile').scrollIntoView({behavior:'smooth',block:'start'});
  setTimeout(()=>{const el=me()?$('loggedInBox'):$('lPhone');if(el)el.scrollIntoView({behavior:'smooth',block:'center'})},350)}
 let busyLogin=false,busyJoin=false,busyPhoto=false;
+// Login greeting popup (Dilip, 2026-12-31): sirf Profile se manual
+// login safal hone par. Remembered session/refresh/auto-refresh par nahi.
+let greetingReturnFocus=null;
+function greetingLang(){try{return localStorage.getItem('gymcell-lang')==='hi'?'hi':'en'}catch(e){return 'en'}}
+function greetingHourIST(){
+ const part=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).find(p=>p.type==='hour');
+ return Number(part?part.value:0)%24;
+}
+function closeLoginGreeting(){
+ const ov=$('loginGreetingOverlay');if(!ov)return;
+ ov.classList.remove('open');
+ document.body.classList.remove('greeting-open');
+ setTimeout(()=>{if(ov.parentNode)ov.remove()},180);
+ if(greetingReturnFocus&&document.contains(greetingReturnFocus)&&greetingReturnFocus.offsetParent!==null)greetingReturnFocus.focus();
+ greetingReturnFocus=null;
+}
+function showLoginGreeting(){
+ if(!me())return;
+ closeLoginGreeting();
+ const m=S.me,st=(S.memberStats||{})[m.id]||{},streak=Number(st.streak||0);
+ const hi=greetingLang()==='hi',hour=greetingHourIST();
+ const greeting=hi?(hour<12?'शुभ प्रभात':hour<17?'शुभ दोपहर':'शुभ संध्या')
+  :(hour<12?'Good morning':hour<17?'Good afternoon':'Good evening');
+ const shiftKey=String(m.shift||'').trim().toLowerCase();
+ const shiftLine=shiftKey==='morning'?(hi?'सुबह की शिफ़्ट • सुबह 5:00–10:00':'Morning shift • 5:00 AM–10:00 AM')
+  :shiftKey==='evening'?(hi?'शाम की शिफ़्ट • शाम 4:00–रात 10:00':'Evening shift • 4:00 PM–10:00 PM'):'';
+ const streakLine=hi?(streak+' दिन की स्ट्रीक'):(streak+' '+(streak===1?'day':'days')+' streak');
+ const memberName=String(m.name||'').trim();
+ const greetingName=/(?:^|\s)(?:ji|जी)$/i.test(memberName)?memberName:(memberName+(hi?' जी':' Ji'));
+ const ov=document.createElement('div');
+ ov.id='loginGreetingOverlay';ov.className='greeting-overlay';
+ ov.innerHTML=`<div class="greeting-sheet" role="dialog" aria-modal="true" aria-labelledby="greetingTitle" aria-describedby="greetingMotivation">
+  <button type="button" class="greeting-close" aria-label="${hi?'बंद करें':'Close'}">×</button>
+  <div class="greeting-avatar">${m.hasPic?`<img data-pic-id="${esc(m.id)}" data-pic-v="${esc(m.picUpdatedAt||'')}" alt="">`:esc(initialOf(m.name))}</div>
+  <div class="greeting-kicker">${esc(greeting)}</div>
+  <h2 id="greetingTitle">${hi?'फिर से स्वागत है,':'Welcome back,'} ${esc(greetingName)}</h2>
+  <div class="greeting-streak${streak?'':' is-zero'}">${flameSvg('flame-sm')}<span>${esc(streakLine)}</span></div>
+  ${shiftLine?`<div class="greeting-shift">${esc(shiftLine)}</div>`:''}
+  <p id="greetingMotivation">${hi?'मज़बूत ट्रेनिंग करें, नियमित रहें।':'Train strong, stay consistent.'}</p>
+  <button type="button" class="btn greeting-btn">${hi?'चलिए ट्रेनिंग करें':"Let's Train"}</button>
+ </div>`;
+ greetingReturnFocus=document.activeElement;
+ document.body.appendChild(ov);
+ document.body.classList.add('greeting-open');
+ ov.addEventListener('click',e=>{if(e.target===ov)closeLoginGreeting()});
+ ov.querySelector('.greeting-close').onclick=closeLoginGreeting;
+ ov.querySelector('.greeting-btn').onclick=closeLoginGreeting;
+ if(window.loadProfilePics)loadProfilePics();
+ requestAnimationFrame(()=>{ov.classList.add('open');const btn=ov.querySelector('.greeting-btn');if(btn)btn.focus()});
+ buzzOk();
+}
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&$('loginGreetingOverlay'))closeLoginGreeting();
+});
 async function doLogin(){
  if(busyLogin)return;
  const pe=phoneError($('lPhone').value);if(pe)return show(pe,false);
@@ -255,7 +309,7 @@ async function doLogin(){
  try{const d=await api({action:'login',phone,memberPin});
   authToken=d.token;try{localStorage.setItem('gymcell-token',authToken)}catch(e){}
   S=d.state;selected=S.me?S.me.id:null;$('lPin').value='';render();if(window.ensureChatKey)ensureChatKey();
-  show('✅ Welcome, '+(S.me?S.me.name:'member')+'! You are logged in.');
+  if(S.me)showLoginGreeting();else show('✅ Welcome, member! You are logged in.');
  }catch(e){show(e.message,false)}
  busyLogin=false;
 }
@@ -454,15 +508,83 @@ function render(){
  checkReminder();
 }
 const fmtDate=t=>t?new Date(t).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}):'—';
+function competitionBreakdownText(x,hi){
+ const b=x.breakdown||{};
+ return hi
+  ?`उपस्थिति ${b.attendancePoints||0} + स्ट्रीक बोनस ${b.streakBonus||0} + नियमितता बोनस ${b.consistencyBonus||0}`
+  :`Attendance ${b.attendancePoints||0} + Streak bonus ${b.streakBonus||0} + Consistency bonus ${b.consistencyBonus||0}`;
+}
+let pointsRulesReturnFocus=null;
+function closePointsRules(){
+ const ov=$('pointsRulesOverlay');if(!ov)return;
+ ov.classList.remove('open');document.body.classList.remove('greeting-open');
+ setTimeout(()=>{if(ov.parentNode)ov.remove()},180);
+ if(pointsRulesReturnFocus&&document.contains(pointsRulesReturnFocus))pointsRulesReturnFocus.focus();
+ pointsRulesReturnFocus=null;
+}
+function openPointsRules(){
+ closePointsRules();
+ const hi=greetingLang()==='hi';
+ const ov=document.createElement('div');
+ ov.id='pointsRulesOverlay';ov.className='greeting-overlay points-rules-overlay';
+ ov.innerHTML=hi?`<div class="greeting-sheet points-rules-sheet" role="dialog" aria-modal="true" aria-labelledby="pointsRulesTitle">
+  <button type="button" class="greeting-close" aria-label="बंद करें">×</button>
+  <div class="greeting-kicker">मासिक चैंपियनशिप</div>
+  <h2 id="pointsRulesTitle">पॉइंट्स के नियम</h2>
+  <div class="points-rules-list">
+   <p><b>उपस्थिति:</b> हर उपस्थिति वाले दिन <b>10 पॉइंट्स</b>, एक दिन में सिर्फ़ एक बार।</p>
+   <p><b>स्ट्रीक बोनस:</b> 7 दिन +20, 15 दिन +40, 30 दिन +80। ये जुड़ते हैं — 15 दिन की स्ट्रीक पर 60 और 30 दिन पर 140 बोनस पॉइंट्स।</p>
+   <p><b>नियमितता बोनस:</b> महीने में 20 दिन +30, 25 दिन +50। ये भी जुड़ते हैं — 25 दिन पर कुल 80 बोनस पॉइंट्स।</p>
+   <p><b>रैंक:</b> पहले पॉइंट्स, फिर उपस्थिति के दिन, फिर सबसे लंबी स्ट्रीक। तीनों बराबर हों तो रैंक साझा होगी।</p>
+   <p><b>प्रमाणपत्र:</b> रैंक 1–3 को स्थान प्रमाणपत्र और रैंक 4–10 को नियमित सदस्य प्रशंसा प्रमाणपत्र। रैंक 3 या 10 पर बराबरी हो तो उस रैंक वाले सभी सदस्य शामिल होंगे।</p>
+   <p class="points-example"><b>उदाहरण:</b> 24 दिन और 12 दिन की स्ट्रीक = 240 + 20 + 30 = <b>290 पॉइंट्स</b>।</p>
+  </div>
+  <button type="button" class="btn greeting-btn">समझ गया</button>
+ </div>`:`<div class="greeting-sheet points-rules-sheet" role="dialog" aria-modal="true" aria-labelledby="pointsRulesTitle">
+  <button type="button" class="greeting-close" aria-label="Close">×</button>
+  <div class="greeting-kicker">Monthly Championship</div>
+  <h2 id="pointsRulesTitle">Points Rules</h2>
+  <div class="points-rules-list">
+   <p><b>Attendance:</b> <b>10 points</b> for each attendance day, once per day.</p>
+   <p><b>Streak bonus:</b> 7 days +20, 15 days +40, 30 days +80. These add up — a 15-day streak earns 60 bonus points and a 30-day streak earns 140.</p>
+   <p><b>Consistency bonus:</b> 20 days in the month +30, 25 days +50. These also add up — 25 days earns 80 bonus points in total.</p>
+   <p><b>Ranking:</b> points first, then attendance days, then longest streak. If all three are equal, the rank is shared.</p>
+   <p><b>Certificates:</b> ranks 1–3 receive place certificates and ranks 4–10 receive Regular Member Appreciation certificates. Everyone tied at rank 3 or rank 10 is included.</p>
+   <p class="points-example"><b>Example:</b> 24 days with a 12-day streak = 240 + 20 + 30 = <b>290 points</b>.</p>
+  </div>
+  <button type="button" class="btn greeting-btn">Got it</button>
+ </div>`;
+ pointsRulesReturnFocus=document.activeElement;
+ document.body.appendChild(ov);document.body.classList.add('greeting-open');
+ ov.addEventListener('click',e=>{if(e.target===ov)closePointsRules()});
+ ov.querySelector('.greeting-close').onclick=closePointsRules;
+ ov.querySelector('.greeting-btn').onclick=closePointsRules;
+ requestAnimationFrame(()=>{ov.classList.add('open');const btn=ov.querySelector('.greeting-btn');if(btn)btn.focus()});
+}
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&$('pointsRulesOverlay'))closePointsRules();
+});
 function renderLeaderboard(){
  const list=S.leaderboard||[];
- const month=new Date().toLocaleDateString('en-IN',{month:'long',year:'numeric'});
- $('leaderboard').innerHTML=`<div class="card"><b>Regular Members — This Month</b>
- <br><span class="muted">${esc(month)} • Most visit days this month</span>
- ${list.length?list.map((x,i)=>`<div class="lb-row"><div class="lb-rank ${i<3?'r'+(i+1):''}">${i+1}</div>
-  <div class="lb-main"><b>${esc(x.name)}</b>${i<3?`<button class="cert-ic" title="Download certificate" aria-label="Download certificate for ${esc(x.name)}" onclick="downloadLeaderboardCertificate('${esc(x.memberId)}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="5.2"/><path d="M8.8 13.2 7 21l5-2.6L17 21l-1.8-7.8"/><path d="m9.6 9 1.7 1.7 3.1-3.2"/></svg></button>`:''}<br>${batchTag(x.batch)}<span class="tag">${esc(x.shift)} shift</span>${x.streak?`<span class="tag streak">${esc(x.streak)} ${flameSvg('flame-sm')}</span>`:''}${badgeFor(x.streak||0)?`<span class="tag badge">${badgeFor(x.streak)}</span>`:''}</div>
-  <div class="lb-days">${esc(x.days)} ${x.days===1?'day':'days'}<span>${esc(x.entries)} ${x.entries===1?'entry':'entries'}</span></div></div>`).join('')
- :'<p class="muted">No visits yet this month. Be the first regular member!</p>'}
+ const hi=greetingLang()==='hi';
+ const month=new Date().toLocaleDateString(hi?'hi-IN':'en-IN',{month:'long',year:'numeric',timeZone:'Asia/Kolkata'});
+ const own=S.competition||null;
+ let ownHtml='';
+ if(me()&&own){
+  const gapText=own.rank&&own.rank<=3
+   ?(hi?'आप टॉप 3 में हैं।':'You are in the top 3.')
+   :own.gapToTop3>0
+    ?(hi?`टॉप 3 से ${own.gapToTop3} पॉइंट्स पीछे।`:`${own.gapToTop3} points behind the top 3.`)
+    :(hi?'टॉप 3 के बराबर पॉइंट्स हैं; दिन या स्ट्रीक बढ़ाएँ।':'Same points as the top 3; more days or a longer streak will help.');
+  ownHtml=`<div class="lb-own"><b>${hi?'आप':'You'}: ${own.rank?'#'+own.rank:(hi?'अभी रैंक नहीं':'No rank yet')} • ${own.points} ${hi?'पॉइंट्स':'points'}</b><span>${esc(gapText)}</span></div>`;
+ }
+ $('leaderboard').innerHTML=`<div class="card"><div class="lb-heading"><b>${hi?'नियमित सदस्य — इस महीने':'Regular Members — This Month'}</b><button type="button" class="points-info-btn" onclick="openPointsRules()" aria-label="${hi?'पॉइंट्स के नियम देखें':'View points rules'}" title="${hi?'पॉइंट्स के नियम':'Points rules'}">i</button></div>
+ <br><span class="muted">${esc(month)} • ${hi?'मासिक चैंपियनशिप पॉइंट्स':'Monthly Championship Points'}</span>
+ ${ownHtml}
+ ${list.length?list.map(x=>`<div class="lb-row"><div class="lb-rank ${x.rank<=3?'r'+x.rank:''}">${x.rank}</div>
+  <div class="lb-main"><b>${esc(x.name)}</b>${x.eligible?`<button class="cert-ic ${x.rank<=3?'cert-place':'cert-appreciation'}" title="${hi?'प्रमाणपत्र डाउनलोड करें':'Download certificate'}" aria-label="${hi?'प्रमाणपत्र डाउनलोड करें':'Download certificate for'} ${esc(x.name)}" onclick="downloadLeaderboardCertificate('${esc(x.memberId)}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="5.2"/><path d="M8.8 13.2 7 21l5-2.6L17 21l-1.8-7.8"/><path d="m9.6 9 1.7 1.7 3.1-3.2"/></svg></button>`:''}<br>${batchTag(x.batch)}<span class="tag">${esc(x.shift)} shift</span>${x.longestStreak?`<span class="tag streak">${esc(x.longestStreak)} ${flameSvg('flame-sm')}</span>`:''}${badgeFor(x.longestStreak||0)?`<span class="tag badge">${badgeFor(x.longestStreak)}</span>`:''}<br><span class="lb-breakdown">${esc(competitionBreakdownText(x,hi))}</span></div>
+  <div class="lb-days lb-points">${esc(x.points)} ${hi?'पॉइंट्स':'pts'}<span>${esc(x.days)} ${hi?'दिन':(x.days===1?'day':'days')} • ${esc(x.entries)} ${hi?'एंट्री':(x.entries===1?'entry':'entries')}</span></div></div>`).join('')
+ :`<p class="muted">${hi?'इस महीने अभी कोई उपस्थिति नहीं है। पहले नियमित सदस्य बनें!':'No visits yet this month. Be the first regular member!'}</p>`}
  </div>`;
 }
 
@@ -472,38 +594,53 @@ async function downloadLeaderboardCertificate(memberId){
  try{
   const d=await api({action:'myCertificate',ym,memberId});
   const c=d.certificate;
-  if(!c||!c.eligible)return show('Certificate is only for the top 3 most regular members of the month.',false);
+  if(!c||!c.eligible)return show('Certificates are for ranks 1 to 10 in the Monthly Championship.',false);
   const blob=await makeCertificateBlob({name:c.name,batch:c.batch,shift:c.shift,
-   designation:c.designation,ym:c.ym,days:c.days,entries:c.entries,streak:c.streak,rank:c.rank});
+   designation:c.designation,ym:c.ym,days:c.days,entries:c.entries,streak:c.streak,rank:c.rank,
+   points:c.points,certificateType:c.certificateType});
   const safe=pdfClean(c.name).replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'')||'member';
   downloadBlob(blob,'gym-cell-certificate-'+safe+'-'+c.ym+'.pdf');
-  show('🏆 Certificate downloading for '+c.name+' — '+rankOrdinal(c.rank)+' Place, '+monthLabel(c.ym)+'.');
+  show(c.certificateType==='place'
+   ?'🏆 Certificate downloading for '+c.name+' — '+rankOrdinal(c.rank)+' Place, '+monthLabel(c.ym)+'.'
+   :'🏆 Appreciation certificate downloading for '+c.name+', '+monthLabel(c.ym)+'.');
  }catch(e){show(e.message,false)}
 }
 
-// My Certificate (Dilip, 2026-12-30): sirf top 1st/2nd/3rd regular
-// member apna certificate khud download kar sakta hai; server check
-// karta hai ki member us mahine top 3 mein hai ya nahi.
+// My Certificate: rank 1-3 place certificate, rank 4-10 appreciation
+// certificate. Server Championship Points se eligibility check karta hai.
 let myCertMonth='',myCertInfo=null,myCertBusy=false;
 function renderMyCertificate(){
  const box=$('myCertificate');if(!box)return;
  if(!me()){box.innerHTML='';return}
  if(!myCertMonth)myCertMonth=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'}).slice(0,7);
+ const hi=greetingLang()==='hi';
  const info=myCertInfo&&myCertInfo.ym===myCertMonth?myCertInfo:null;
- let status='<p class="muted">Certificates are given to the top 3 most regular members of the month (1st, 2nd and 3rd). Choose a month — this month or a previous month — and check your certificate.</p>';
+ let status=`<p class="muted">${hi?'रैंक 1–3 को स्थान प्रमाणपत्र और रैंक 4–10 को नियमित सदस्य प्रशंसा प्रमाणपत्र मिलेगा। महीना चुनकर अपना प्रमाणपत्र देखें।':'Ranks 1–3 receive place certificates and ranks 4–10 receive Regular Member Appreciation certificates. Choose a month and check your certificate.'}</p>`;
  if(info){
+  const achievement=hi
+   ?`उपलब्धि: ${info.days} दिन उपस्थिति, ${info.entries} एंट्री, सबसे लंबी स्ट्रीक ${info.longestStreak||info.streak||0} दिन, कुल ${info.points||0} चैंपियनशिप पॉइंट्स। ${competitionBreakdownText(info,true)}।`
+   :`Achievement: attended on ${info.days} ${info.days===1?'day':'days'}, ${info.entries} ${info.entries===1?'entry':'entries'}, longest streak ${info.longestStreak||info.streak||0} ${(info.longestStreak||info.streak)===1?'day':'days'}, ${info.points||0} Championship Points. ${competitionBreakdownText(info,false)}.`;
   if(info.eligible){
-   status=`<p><b>${rankOrdinal(info.rank)} Place — Most Regular Member of ${esc(monthLabel(info.ym))}</b><br>
-   <span class="muted">Achievement: attended on ${info.days} ${info.days===1?'day':'days'}, ${info.entries} ${info.entries===1?'entry':'entries'}${info.streak?', longest streak '+info.streak+' '+(info.streak===1?'day':'days'):''}${badgeFor(info.streak)?' • '+badgeFor(info.streak):''}.</span></p>
-   <button class="btn small green" onclick="downloadMyCertificate()">⬇ Download My Certificate (PDF)</button>`;
+   const title=info.certificateType==='place'
+    ?(hi?`${rankOrdinal(info.rank)} स्थान — ${monthLabel(info.ym)} के सबसे नियमित सदस्य`:`${rankOrdinal(info.rank)} Place — Most Regular Member of ${monthLabel(info.ym)}`)
+    :(hi?`नियमित सदस्य प्रशंसा प्रमाणपत्र — ${monthLabel(info.ym)}`:`Regular Member Appreciation Certificate — ${monthLabel(info.ym)}`);
+   status=`<p><b>${esc(title)}</b><br><span class="muted">${esc(achievement)}${badgeFor(info.streak)?' • '+badgeFor(info.streak):''}</span></p>
+   <button class="btn small green" onclick="downloadMyCertificate()">⬇ ${hi?'मेरा प्रमाणपत्र डाउनलोड करें (PDF)':'Download My Certificate (PDF)'}</button>`;
   }else{
-   status=`<p class="muted">${info.days?`You attended on ${info.days} ${info.days===1?'day':'days'} in ${esc(monthLabel(info.ym))}${info.rank?' and your rank is '+rankOrdinal(info.rank):''}. `:''}Your certificate will be available when you come in the top 3 most regular members of the month. Keep coming regularly!</p>`;
+   const gap=info.gapToTop10>0
+    ?(hi?`टॉप 10 से ${info.gapToTop10} पॉइंट्स पीछे हैं।`:`You are ${info.gapToTop10} points behind the top 10.`)
+    :(hi?'टॉप 10 के बराबर पॉइंट्स हैं; दिन या स्ट्रीक बढ़ाएँ।':'You have the same points as the top 10; more days or a longer streak will help.');
+   const top3Gap=info.gapToTop3>0
+    ?(hi?` टॉप 3 से ${info.gapToTop3} पॉइंट्स पीछे हैं।`:` You are ${info.gapToTop3} points behind the top 3.`):'';
+   status=`<p class="muted">${info.rank
+     ?(hi?`${monthLabel(info.ym)} में आपकी रैंक ${info.rank} है। `:`Your rank in ${monthLabel(info.ym)} is ${info.rank}. `)
+     :(hi?`${monthLabel(info.ym)} में आपकी अभी कोई रैंक नहीं है। `:`You have no rank in ${monthLabel(info.ym)} yet. `)}${esc(achievement)} ${esc(gap+top3Gap)} ${hi?'नियमित आते रहें!':'Keep coming regularly!'}</p>`;
   }
  }
- box.innerHTML=`<div class="card"><b>My Certificate</b>
- <label>Month</label><input type="month" id="myCertMonth" value="${myCertMonth}" onchange="myCertMonthChanged(this.value)">
+ box.innerHTML=`<div class="card"><b>${hi?'मेरा प्रमाणपत्र':'My Certificate'}</b>
+ <label>${hi?'महीना':'Month'}</label><input type="month" id="myCertMonth" value="${myCertMonth}" onchange="myCertMonthChanged(this.value)">
  ${status}
- ${info&&info.eligible?'':'<button class="btn small green" onclick="checkMyCertificate()">Check My Certificate</button>'}
+ ${info&&info.eligible?'':`<button class="btn small green" onclick="checkMyCertificate()">${hi?'मेरा प्रमाणपत्र देखें':'Check My Certificate'}</button>`}
  </div>`;
 }
 function myCertMonthChanged(v){if(v){myCertMonth=v;myCertInfo=null;renderMyCertificate()}}
@@ -512,7 +649,9 @@ async function checkMyCertificate(){
  const el=$('myCertMonth');if(el&&el.value)myCertMonth=el.value;
  myCertBusy=true;
  try{const d=await api({action:'myCertificate',ym:myCertMonth});myCertInfo=d.certificate;renderMyCertificate();
-  if(myCertInfo.eligible)show('🏆 You are '+rankOrdinal(myCertInfo.rank)+' — your certificate is ready to download.');
+  if(myCertInfo.eligible)show(myCertInfo.certificateType==='place'
+   ?'🏆 You are '+rankOrdinal(myCertInfo.rank)+' — your certificate is ready to download.'
+   :'🏆 Your Regular Member Appreciation certificate is ready to download.');
  }catch(e){show(e.message,false)}
  myCertBusy=false;
 }
@@ -520,10 +659,13 @@ async function downloadMyCertificate(){
  if(!myCertInfo||!myCertInfo.eligible)return checkMyCertificate();
  const c=myCertInfo;
  const blob=await makeCertificateBlob({name:c.name,batch:c.batch,shift:c.shift,
-  designation:c.designation,ym:c.ym,days:c.days,entries:c.entries,streak:c.streak,rank:c.rank});
+  designation:c.designation,ym:c.ym,days:c.days,entries:c.entries,streak:c.streak,rank:c.rank,
+  points:c.points,certificateType:c.certificateType});
  const safe=pdfClean(c.name).replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'')||'member';
  downloadBlob(blob,'gym-cell-certificate-'+safe+'-'+c.ym+'.pdf');
- show('🏆 Your certificate is downloading — '+rankOrdinal(c.rank)+' Place, '+monthLabel(c.ym)+'.');
+ show(c.certificateType==='place'
+  ?'🏆 Your certificate is downloading — '+rankOrdinal(c.rank)+' Place, '+monthLabel(c.ym)+'.'
+  :'🏆 Your appreciation certificate is downloading — '+monthLabel(c.ym)+'.');
 }
 
 function renderRecords(){

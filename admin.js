@@ -682,21 +682,48 @@ function monthStreak(daysSet){
  return best;
 }
 const rankOrdinal=r=>({1:'1st',2:'2nd',3:'3rd'}[r]||(r+'th'));
+function competitionBreakdownClient(days,longestStreak){
+ const streakBonus=(longestStreak>=7?20:0)+(longestStreak>=15?40:0)+(longestStreak>=30?80:0);
+ const consistencyBonus=(days>=20?30:0)+(days>=25?50:0);
+ const attendancePoints=days*10;
+ return {days,longestStreak,attendancePoints,streakBonus,consistencyBonus,
+  points:attendancePoints+streakBonus+consistencyBonus};
+}
 function certTopMembers(){
  const {ym,summary}=monthlyData('certMonth');
- return {ym,top:summary.slice(0,3)};
+ const ranked=summary.map(p=>{
+  const streak=monthStreak(p.days);
+  const breakdown=competitionBreakdownClient(p.days.size,streak);
+  return {...p,streak,breakdown,points:breakdown.points};
+ }).sort((a,b)=>b.points-a.points||b.days.size-a.days.size||b.streak-a.streak||
+  String(a.m.name||'').localeCompare(String(b.m.name||'')));
+ let previous=null;
+ ranked.forEach((p,index)=>{
+  const tied=previous&&p.points===previous.points&&p.days.size===previous.days.size&&p.streak===previous.streak;
+  p.rank=tied?previous.rank:index+1;
+  p.certificateType=p.rank<=3?'place':p.rank<=10?'appreciation':'none';
+  p.eligible=p.rank<=10;
+  previous=p;
+ });
+ return {ym,top:ranked.filter(p=>p.eligible),ranked};
 }
 function renderCertTop(){
  const box=$('certTopList');if(!box||!adminData)return;
  const {ym,top}=certTopMembers();
  if(!top.length){box.innerHTML='<p class="muted">No attendance in '+esc(monthLabel(ym))+' yet — the top members will appear here.</p>';return}
- const medals=['🥇','🥈','🥉'];
+ const medals={1:'🥇',2:'🥈',3:'🥉'};
  box.innerHTML=top.map((p,i)=>{
-  const st=monthStreak(p.days);
-  return `<div class="card"><b>${medals[i]} ${rankOrdinal(i+1)} — ${esc(p.m.name||'Member')}</b>
-  <span class="tag">${p.days.size} visit ${p.days.size===1?'day':'days'}</span><span class="tag">${p.entries} ${p.entries===1?'entry':'entries'}</span>${st?`<span class="tag streak">${st} 🔥</span>`:''}${badgeFor(st)?`<span class="tag badge">${badgeFor(st)}</span>`:''}<br>
+  const st=p.streak,b=p.breakdown;
+  const title=p.certificateType==='place'
+   ?`${medals[p.rank]||''} ${rankOrdinal(p.rank)} — ${esc(p.m.name||'Member')}`
+   :`Regular Member Appreciation — ${esc(p.m.name||'Member')}`;
+  const label=p.certificateType==='place'
+   ?`${rankOrdinal(p.rank)} Place — Most Regular Member of ${esc(monthLabel(ym))}.`
+   :`Regular Member Appreciation Certificate — ${esc(monthLabel(ym))} (Rank ${p.rank}).`;
+  return `<div class="card"><b>${title}</b>
+  <span class="tag">${p.points} points</span><span class="tag">${p.days.size} visit ${p.days.size===1?'day':'days'}</span><span class="tag">${p.entries} ${p.entries===1?'entry':'entries'}</span>${st?`<span class="tag streak">${st} 🔥</span>`:''}${badgeFor(st)?`<span class="tag badge">${badgeFor(st)}</span>`:''}<br>
   ${batchTag(p.m.batch)}<span class="tag">${esc(p.m.shift||'')} shift</span>
-  <span class="muted">${rankOrdinal(i+1)} Place — Most Regular Member of ${esc(monthLabel(ym))}. Achieved: attended on ${p.days.size} ${p.days.size===1?'day':'days'}, ${p.entries} ${p.entries===1?'entry':'entries'}${st?', longest streak '+st+' '+(st===1?'day':'days'):''}.</span>
+  <span class="muted">${label} Achieved: attended on ${p.days.size} ${p.days.size===1?'day':'days'}, ${p.entries} ${p.entries===1?'entry':'entries'}, longest streak ${st} ${st===1?'day':'days'}, ${p.points} Championship Points (Attendance ${b.attendancePoints} + Streak bonus ${b.streakBonus} + Consistency bonus ${b.consistencyBonus}).</span>
   <div style="margin-top:8px"><button class="btn small green" onclick="downloadCertificate(${i})">⬇ Download Certificate (PDF)</button></div></div>`;
  }).join('');
 }
@@ -722,7 +749,7 @@ async function makeCertificateBlob(cert){
  ops.push(center('Government Medical College, Barmer',H-106,15,true,DARK));
  ops.push(center('TRAIN STRONG - STAY CONSISTENT',H-126,10,true,GOLD));
  ops.push('1.6 w '+GOLD+' RG '+(CX-190)+' '+(H-142)+' m '+(CX+190)+' '+(H-142)+' l S');
- ops.push(center('Certificate of Appreciation',H-182,30,true,MAROON));
+ ops.push(center(cert.certificateType==='appreciation'||cert.rank>3?'Certificate of Appreciation':'Certificate of Achievement',H-182,30,true,MAROON));
  ops.push(center('This certificate is proudly presented to',H-212,13,false,GREY));
  const name=pdfClean(cert.name||'Member');
  const nameSize=name.length>26?26:name.length>18?32:38;
@@ -731,13 +758,15 @@ async function makeCertificateBlob(cert){
  const batchLine=(cert.designation?pdfClean(cert.designation)+'  •  ':'')+
   'Batch: '+(cert.batch||'No batch')+(cert.shift?'  •  '+cert.shift+' shift':'');
  ops.push(center(batchLine.replace(/•/g,'-'),H-296,13,false,DARK));
- const rankLine=rankOrdinal(cert.rank)+' Place - Most Regular Member of '+monthLabel(cert.ym);
+ const rankLine=(cert.certificateType==='appreciation'||cert.rank>3)
+  ?'Regular Member Appreciation - '+monthLabel(cert.ym)
+  :rankOrdinal(cert.rank)+' Place - Most Regular Member of '+monthLabel(cert.ym);
  ops.push(center(rankLine,H-330,17,true,MAROON));
  const badge=pdfClean(badgeFor(cert.streak||0));
  const detail='Achievement: attended the gym on '+cert.days+' '+(cert.days===1?'day':'days')+
   ' with '+cert.entries+' '+(cert.entries===1?'entry':'entries')+' in '+monthLabel(cert.ym)+
   (cert.streak?', longest streak '+cert.streak+' '+(cert.streak===1?'day':'days'):'')+
-  (badge?', earned the '+badge+' badge':'')+'.';
+  (badge?', earned the '+badge+' badge':'')+', with '+(cert.points||0)+' Championship Points.';
  pdfWrap(detail,92).forEach((l,i)=>ops.push(center(l,H-356-i*18,12.5,false,DARK)));
  ops.push(center('Your consistency and discipline inspire every member of GMC Barmer. Keep going!',H-402,12,false,GREY));
  // signatures
@@ -762,9 +791,9 @@ async function downloadCertificate(index){
  const {ym,top}=certTopMembers();
  const p=top[index];
  if(!p)return show('No member found for this certificate.',false);
- const st=monthStreak(p.days);
  const blob=await makeCertificateBlob({name:p.m.name,batch:p.m.batch,shift:p.m.shift,
-  designation:p.m.designation,ym,days:p.days.size,entries:p.entries,streak:st,rank:index+1});
+  designation:p.m.designation,ym,days:p.days.size,entries:p.entries,streak:p.streak,rank:p.rank,
+  points:p.points,certificateType:p.certificateType});
  const safe=pdfClean(p.m.name).replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'')||'member';
  downloadBlob(blob,'gym-cell-certificate-'+safe+'-'+ym+'.pdf');
  show('🏆 Certificate downloading for '+p.m.name+' — '+monthLabel(ym)+'.');
