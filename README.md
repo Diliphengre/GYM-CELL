@@ -4,7 +4,7 @@ This app is built for the gym at GMC Barmer, where members from different batche
 
 **Health & Fitness App** — `health` `fitness` `gym` `workout` `attendance` `medical-college` `gmc-barmer` `pwa` `vercel` `health-app`
 
-**Live app:** https://gym-cell-gmc-barmer.vercel.app
+**Live app:** https://gmcgymcell.vercel.app
 
 ## Screenshots
 
@@ -41,7 +41,7 @@ Both apps open the live GYM CELL web app full-screen, so every update appears au
 
 ## Attendance
 - There is a big highlighted **Mark Attendance** button.
-- Marking **IN works only within 50 metres of the gym** — the location check happens on the server, so IN cannot be marked from home. **EXIT can be marked from anywhere**, and if a member leaves the gym area with the app open, the exit is marked automatically.
+- Marking **IN works only within 50 metres of the gym** — the location check happens on the server, so IN cannot be marked from home. Morning shift members can mark IN from **5:00 AM to 10:00 AM IST**, and Evening shift members from **4:00 PM to 10:00 PM IST**. **EXIT can be marked from anywhere at any time while IN**, and if a member leaves the gym area with the app open, the exit is marked automatically.
 - Both In and Out options are there, and the time is recorded automatically.
 - If someone stays In for more than 3 hours, an Out reminder appears.
 - Every member has their own QR code, and there is a big QR poster for the gym — scanning it opens the app directly.
@@ -74,7 +74,7 @@ Both apps open the live GYM CELL web app full-screen, so every update appears au
 - If a member forgets their PIN, a ready-written WhatsApp message goes to the admin. Members can login from any phone with their mobile number and PIN — one mobile number has one account.
 
 ## Where the app runs
-- Website: https://gym-cell-gmc-barmer.vercel.app — opens on phone, PC, anywhere.
+- Website: https://gmcgymcell.vercel.app — opens on phone, PC, anywhere.
 - An Android APK and an iPhone IPA are also available — both open this same live app.
 - Any update made on the website appears in the app automatically, no reinstall needed.
 

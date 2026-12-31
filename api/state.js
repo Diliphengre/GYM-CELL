@@ -1,6 +1,7 @@
 import { get, put, del } from '@vercel/blob';
 import crypto from 'node:crypto';
 import { PIN_CODE_TO, emailProvider, sendPinCodeEmail, sendPinForgotEmail, sendTestEmail } from './_email.js';
+import { attendanceShiftStatus } from './_attendance-shift.js';
 
 const PATH = 'gym-cell/state.json';
 const GYM = { lat: 25.8279574, lng: 71.4003976, radius: 50 };
@@ -950,6 +951,10 @@ export default async function handler(req, res) {
           await save(s);
           return res.status(200).json({ ok: true, type: b.auto ? 'auto-out' : 'out', member: member.name, distance: d, state: publicState(s, me) });
         }
+        // IN: only in the member's own shift window (IST), checked here
+        // on the server. EXIT above is never blocked by shift timing.
+        const shiftStatus = attendanceShiftStatus(member.shift, new Date(now));
+        if (!shiftStatus.allowed) return res.status(400).json({ error: shiftStatus.message });
         // IN: only within the gym radius, checked here on the server.
         if (!hasLoc) return res.status(400).json({ error: 'Location is required to mark IN. Please allow location and try again.' });
         if (d > GYM.radius) return res.status(400).json({ error: `You are ${d} m from the gym. IN can be marked only within ${GYM.radius} m of the gym location.` });

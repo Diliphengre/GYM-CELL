@@ -674,6 +674,21 @@ setInterval(()=>{if(S)checkReminder()},60000);
 // staying more than 80 m from the gym for about 90 seconds marks the
 // exit automatically (buffer so a GPS wobble inside cannot cut it).
 const myOpenVisit=()=>me()?openVisit(S.me.id):null;
+// Shift timing for IN (Dilip, 2026-12-31): Morning 5:00 AM–10:00 AM IST,
+// Evening 4:00 PM–10:00 PM IST, closing minute included. The server
+// enforces the same rule; EXIT is never blocked by shift timing.
+function shiftWindowStatus(){
+ if(!me())return{known:false,allowed:true,message:''};
+ const key=String(S.me.shift||'').trim().toLowerCase();
+ const win=key==='morning'?{start:300,end:600,message:'Morning shift attendance is open from 5:00 AM to 10:00 AM.'}
+  :key==='evening'?{start:960,end:1320,message:'Evening shift attendance is open from 4:00 PM to 10:00 PM.'}:null;
+ if(!win)return{known:false,allowed:true,message:''};
+ const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());
+ const hour=Number((parts.find(p=>p.type==='hour')||{}).value||0)%24;
+ const minute=Number((parts.find(p=>p.type==='minute')||{}).value||0);
+ const nowMinute=hour*60+minute;
+ return{known:true,allowed:nowMinute>=win.start&&nowMinute<=win.end,message:win.message};
+}
 function fmtDuration(ms){const m=Math.max(0,Math.floor(ms/60000));const h=Math.floor(m/60);
  return h?h+' h '+(m%60)+' min':m+' min'}
 function updateMarkBtn(){
@@ -682,8 +697,10 @@ function updateMarkBtn(){
  b.classList.toggle('exit',!!o);
  b.textContent=o?'🚪 EXIT / MARK OUT':'✅ MARK ATTENDANCE';
  const hint=$('markHint');
+ const sw=shiftWindowStatus();
  if(hint)hint.textContent=!me()?'Members only — join and login first, then mark IN at the gym (within 50 m).'
   :o?('You are IN since '+fmt(o.inAt)+', '+S.me.name+'. Tap EXIT / MARK OUT when you leave — exit works from anywhere, no location needed.')
+  :sw.known?sw.message
   :('Tap the button to mark IN, '+S.me.name+'. Location must be within 50 m of the gym.');
 }
 function renderMyAttendance(){
@@ -697,9 +714,11 @@ function renderMyAttendance(){
   <p class="my-att-note">Exit can be marked from anywhere — no location needed. If you leave the gym area with the app open, your exit is marked automatically.</p>
   <p class="my-att-note" id="autoExitNote"></p></div>`;
  }else{
+  const sw=shiftWindowStatus();
   box.innerHTML=`<div class="my-att out"><div class="my-att-status">You are not IN yet</div>
   <p class="my-att-note">${esc(S.me.name)} • Mark IN when you reach the gym.</p>
   <button class="in-btn" id="inBtn" onclick="markAttendance()">✅ MARK IN</button>
+  ${sw.known?`<p class="my-att-note">${esc(sw.message)}</p>`:''}
   <p class="my-att-note">IN works only within 50 m of the gym. EXIT can be marked from anywhere.</p></div>`;
  }
 }
@@ -747,6 +766,8 @@ async function markAttendance(){
   }catch(e){show(e.message,false);render()}
   markingAttendance=false;return;
  }
+ const sw=shiftWindowStatus();
+ if(sw.known&&!sw.allowed){show(sw.message,false);return}
  if(!navigator.geolocation)return show('Location is not available on this device. Marking IN needs your location.',false);
  markingAttendance=true;
  const btn=$('inBtn');if(btn){btn.disabled=true;btn.textContent='📍 Checking location…'}
