@@ -219,9 +219,7 @@ const HI = {
   'App QR Code': 'ऐप QR कोड', 'Print or share this QR. Scanning it opens this app.':
     'इस QR को छापें या साझा करें। स्कैन करने पर यह ऐप खुलेगा।',
   '↗ Share QR': '↗ QR साझा करें', '⬇ Download QR': '⬇ QR डाउनलोड करें',
-  'Download gives the full HD print poster (A4, 300 DPI).':
-    'डाउनलोड से पूरा HD प्रिंट पोस्टर मिलेगा (A4, 300 DPI)।',
-  '⬇ Download Android App': '⬇ Android ऐप डाउनलोड करें',
+  'Download App': 'ऐप डाउनलोड करें',
   'For Android phones. You may need to allow installation from your browser.':
     'Android फोन के लिए। ब्राउज़र से इंस्टॉल करने की अनुमति देनी पड़ सकती है।',
   // Admin
