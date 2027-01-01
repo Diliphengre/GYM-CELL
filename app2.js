@@ -1062,11 +1062,26 @@ function downloadPoster(){
  show('✅ Poster downloading — full HD, A4 print ready.');
 }
 
-// Buy Me a Coffee (Dilip): QR scan payment works, but website UPI
-// deep links to this offline merchant QR are declined by payment
-// apps ("merchant not accepting payments"). So tapping Buy Me a
-// Coffee or the QR opens an enlarged QR with scan / save / copy
-// instructions instead of a failing payment-app chooser.
+// Buy Me a Coffee (Dilip): the top button is for payment-app
+// payment through Cashfree. Paste the activated Cashfree payment
+// link between the quotes below — this is the only place to change.
+// Until then, tapping shows a clear pending message and points to
+// the Show QR option directly below (no failing UPI deep link).
+const COFFEE_PAYMENT_LINK = '';
+const COFFEE_UPI_ID = 'paytm.s27wx4z@pty';
+function openCoffeePayment(){
+  if (/^https:\/\//i.test(COFFEE_PAYMENT_LINK)) {
+    window.open(COFFEE_PAYMENT_LINK, '_blank', 'noopener');
+    return;
+  }
+  const status = document.getElementById('coffeePaymentStatus');
+  const qrBtn = document.querySelector('.coffee-show-qr-btn');
+  if (status) status.hidden = false;
+  show(typeof gymLang !== 'undefined' && gymLang === 'hi'
+    ? 'भुगतान लिंक सक्रिय होना बाकी है। कृपया नीचे Show QR से भुगतान करें।'
+    : 'Payment link activation is pending. Please use Show QR below to pay.');
+  if (qrBtn) qrBtn.focus({preventScroll:true});
+}
 function toggleCoffeeFallback(){
   const box = document.getElementById('coffeeFallback');
   const btn = document.querySelector('.coffee-fallback-btn');
@@ -1076,7 +1091,7 @@ function toggleCoffeeFallback(){
     btn.setAttribute('aria-expanded', String(!box.hidden));
     const hi = typeof gymLang !== 'undefined' && gymLang === 'hi';
     btn.textContent = box.hidden
-      ? (hi ? 'UPI ID / QR दिखाएँ' : 'Show UPI ID / QR')
+      ? (hi ? 'QR दिखाएँ' : 'Show QR')
       : (hi ? 'QR छिपाएँ' : 'Hide QR');
   }
 }
@@ -1115,7 +1130,7 @@ async function saveCoffeeQr(){
 }
 async function copyCoffeeUpi(){
   try {
-    await navigator.clipboard.writeText('paytm.s27wx4z@pty');
+    await navigator.clipboard.writeText(COFFEE_UPI_ID);
     show('✅ UPI ID copied: paytm.s27wx4z@pty');
   } catch (e) { show('Copy this UPI ID: paytm.s27wx4z@pty'); }
 }

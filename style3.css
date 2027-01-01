@@ -117,3 +117,8 @@ input::selection,textarea::selection,[contenteditable="true"]::selection{backgro
 .coffee-qr-sheet{max-height:calc(100dvh - 24px);overflow-y:auto}
 .coffee-qr-large{margin:4px auto 2px}
 .coffee-qr-large img{width:min(320px,76vw);height:min(320px,76vw)}
+
+/* Coffee layout (Dilip, 2027-01-01): payment button on top,
+   Show QR directly below it. */
+.coffee-show-qr-btn{display:block;margin:12px auto 2px}
+.coffee-payment-status{margin:8px auto;max-width:360px;padding:10px 12px;border:1px solid rgba(255,217,122,.45);border-radius:14px;background:rgba(224,165,46,.12);color:#ffe9a8;font-size:13px;font-weight:800;line-height:1.5;letter-spacing:normal}
