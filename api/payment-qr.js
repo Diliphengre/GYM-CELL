@@ -1,4 +1,4 @@
-// Clear theme photo-dot UPI QR (720x720 WebP, equal dots, no logo, center pattern blended). Base64 chunks keep complete asset in GitHub.
+// Business Paytm UPI QR (640x640 WebP, strong dot modules, pale photo dots, no logo). Base64 chunks keep complete asset in GitHub.
 import c0 from './_payment-qr-0.js';
 import c1 from './_payment-qr-1.js';
 import c2 from './_payment-qr-2.js';
