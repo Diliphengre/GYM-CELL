@@ -139,3 +139,17 @@ body.page-menu #tabs{position:fixed!important;left:12px!important;right:12px!imp
 #tabs{max-width:min(736px,calc(100vw - 24px))!important;margin-left:auto!important;margin-right:auto!important;box-shadow:0 14px 34px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.35)!important}
 body.page-menu #tabs{bottom:calc(96px + env(safe-area-inset-bottom,0px))!important}
 @media(min-width:900px){body.page-menu #tabs{max-width:min(736px,calc(100vw - 24px))!important}#tabs button{flex:1 1 0;min-width:0;padding:8px 2px;font-size:11px}}
+/* Browser mobile fixes: faded content, overlap, footer clearance. */
+main,section.on,footer{opacity:1!important;filter:none!important}
+#splash.gone{pointer-events:none!important}
+footer{padding-bottom:calc(190px + env(safe-area-inset-bottom,0px))!important}
+body.page-menu footer{padding-bottom:calc(280px + env(safe-area-inset-bottom,0px))!important}
+body.page-menu #tabs{bottom:calc(104px + env(safe-area-inset-bottom,0px))!important}
+@media(max-width:560px){
+ main{width:100%;max-width:100%;padding-left:12px;padding-right:12px}
+ section.on{animation:none!important}
+ .page-pill{left:10px!important;right:10px!important;bottom:calc(10px + env(safe-area-inset-bottom,0px))!important}
+ body.page-menu #tabs{left:10px!important;right:10px!important;bottom:calc(100px + env(safe-area-inset-bottom,0px))!important}
+ #admin.on{display:block!important}
+ #adminLock{display:block}
+}

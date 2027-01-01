@@ -349,6 +349,8 @@ function langSkip(node) {
   if (el.closest('.chat-msg, .chat-row-main, #noticeList .card, #dashNotice .card, #langMenu, script, style')) return true;
   return false;
 }
+const langOriginalText=new WeakMap(),langOriginalAttrs=new WeakMap();
+function restoreEnglishTree(root){if(!root)return;const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);for(const n of nodes){if(langOriginalText.has(n))n.nodeValue=langOriginalText.get(n)}root.querySelectorAll&&root.querySelectorAll('[placeholder],[title],[aria-label]').forEach(el=>{const saved=langOriginalAttrs.get(el);if(saved)for(const [attr,v] of Object.entries(saved))el.setAttribute(attr,v)})}
 function translateTree(root) {
   if (gymLang !== 'hi' || !root) return;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -357,13 +359,13 @@ function translateTree(root) {
   for (const n of nodes) {
     if (langSkip(n)) continue;
     const out = hiTranslate(n.nodeValue, !!n.parentElement?.closest('#trainer'));
-    if (out !== n.nodeValue) n.nodeValue = out;
+    if (out !== n.nodeValue) { if(!langOriginalText.has(n))langOriginalText.set(n,n.nodeValue); n.nodeValue = out; }
   }
   root.querySelectorAll && root.querySelectorAll('[placeholder],[title],[aria-label]').forEach(el => {
     if (langSkip(el)) return;
     for (const attr of ['placeholder', 'title', 'aria-label']) {
       const v = el.getAttribute(attr);
-      if (v) { const out = hiTranslate(v, !!el.closest('#trainer')); if (out !== v) el.setAttribute(attr, out); }
+      if (v) { const out = hiTranslate(v, !!el.closest('#trainer')); if (out !== v) { const saved=langOriginalAttrs.get(el)||{}; if(!(attr in saved))saved[attr]=v; langOriginalAttrs.set(el,saved); el.setAttribute(attr, out); } }
     }
   });
 }
@@ -374,13 +376,10 @@ function setGymLang(lang) {
   const btn = document.getElementById('langBtn');
   if (btn) btn.querySelector('.lang-code').textContent = gymLang === 'hi' ? 'हिं' : 'EN';
   closeLangMenu();
-  if (gymLang === 'hi') { if (window.render) render(); translateTree(document.body); }
-  else if (window.render) render(); // English wapas asal shabdon mein
-  if (gymLang === 'en') {
-    // Static HTML wale shabd render se nahi badalte — page dobara load
-    // karne se sab English ho jata hai, language yaad rehti hai.
-    location.reload();
-  }
+  // Instant switch, no reload/splash (Dilip browser test).
+  if (window.render) render();
+  if (gymLang === 'hi') translateTree(document.body);
+  else restoreEnglishTree(document.body);
 }
 function toggleLangMenu() {
   const m = document.getElementById('langMenu');

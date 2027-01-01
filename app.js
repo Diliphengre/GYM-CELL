@@ -521,6 +521,7 @@ async function doLogout(){
  if(window.clearChatSessionState)try{clearChatSessionState()}catch(e){}
  for(const k of Object.keys(photoImages))delete photoImages[k];
  persistAuthToken();
+ ['lPhone','lPin'].forEach(id=>{const el=byId(id);if(el)el.value=''});
  try{if(byId('profile'))showSection('profile')}catch(e){}
  try{render()}catch(e){applyLocks()}
  toastMsg('Logged out. Member data is now hidden on this device.');

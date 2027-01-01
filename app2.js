@@ -1031,7 +1031,7 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
 })();
 byId('fBatch').onchange=render;byId('fShift').onchange=render;
 byId('rBatch').onchange=render;byId('rSearch').oninput=render;
-(async()=>{try{S=await api();
+(async()=>{for(let attempt=0;attempt<3&&!S;attempt++){try{S=await api()}catch(e){if(attempt===2)throw e;await new Promise(r=>setTimeout(r,700*(attempt+1)))}}try{
  if(S.me)selected=S.me.id;
  render();if(window.ensureChatKey)ensureChatKey();if(window.resyncMemberPush)resyncMemberPush();
  if(location.hash.startsWith('#chat-')&&S.me){
