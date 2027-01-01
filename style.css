@@ -200,8 +200,8 @@ section.on{animation:sectionIn .46s cubic-bezier(.22,1,.36,1) both}
 *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
 
-/* Opening splash: gym barbell lift, ~2s, tap to skip, CSS auto-hide fallback */
-#splash{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;cursor:pointer;background:radial-gradient(ellipse 80% 45% at 50% 38%,rgba(225,29,46,.42),transparent 65%),radial-gradient(ellipse 60% 35% at 50% 95%,rgba(255,140,60,.18),transparent 65%),linear-gradient(180deg,rgba(5,3,6,.72),rgba(12,5,9,.9) 55%,rgba(5,3,6,.97)),url('hero.jpg') center/cover no-repeat,#0b090c;animation:splashOut .45s ease 1.65s forwards}
+/* Opening splash: gym barbell lift, ~1.6s, tap to skip, CSS auto-hide fallback */
+#splash{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;cursor:pointer;background:radial-gradient(ellipse 80% 45% at 50% 38%,rgba(225,29,46,.42),transparent 65%),radial-gradient(ellipse 60% 35% at 50% 95%,rgba(255,140,60,.18),transparent 65%),linear-gradient(180deg,rgba(5,3,6,.72),rgba(12,5,9,.9) 55%,rgba(5,3,6,.97)),url('hero.jpg') center/cover no-repeat,#0b090c;animation:splashOut .35s ease 1.6s forwards}
 #splash.gone{opacity:0;visibility:hidden;transform:scale(1.045);transition:opacity .35s ease,transform .35s ease,visibility .35s}
 @keyframes splashOut{to{opacity:0;visibility:hidden;transform:scale(1.045)}}
 #splash .s-logo{width:74px;height:74px;border-radius:50%;object-fit:cover;border:3px solid var(--glow);box-shadow:0 0 0 5px rgba(225,29,46,.25),0 0 34px rgba(255,70,85,.7);animation:splashPop .6s cubic-bezier(.2,1.6,.4,1) .08s both}
@@ -1090,3 +1090,39 @@ body::before{animation-duration:42s}
 .mark-read-check:focus-visible{outline:3px solid rgba(255,215,130,.9);outline-offset:2px}
 .photo-del-btn{margin-left:auto;min-height:40px;padding:7px 12px;border-radius:999px;border:1px solid rgba(255,120,120,.55);background:rgba(160,20,35,.35);color:#ffd7d7;font-weight:800;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .photo-del-btn:active{transform:scale(.95)}
+
+/* Android app WebView animation exception (2027-01-01): the native
+   splash can cover the first moments and some WebViews report
+   prefers-reduced-motion, which hid the web splash entirely and froze
+   the GYM CELL header. Only the GymCellApp UA gets html.gymcell-app
+   (set in index.html before CSS paints), and only the splash + header
+   wave/last-L barbell lift are re-enabled here — every other
+   reduced-motion rule, and every browser/PWA, is unchanged. */
+@media (prefers-reduced-motion:reduce){
+ html.gymcell-app #splash{display:flex!important;animation:splashOut .35s ease 1.6s forwards!important}
+ html.gymcell-app #splash.gone{transition:opacity .35s ease,transform .35s ease,visibility .35s!important}
+ html.gymcell-app #splash .s-logo{animation:splashPop .6s cubic-bezier(.2,1.6,.4,1) .08s both!important}
+ html.gymcell-app #splash .s-barbell{animation:barbellLift 1.18s cubic-bezier(.34,1.3,.5,1) .18s both!important}
+ html.gymcell-app #splash .s-shadow{animation:shadowPulse 1.18s ease .18s both!important}
+ html.gymcell-app #splash .s-title span{animation:letterIn .5s cubic-bezier(.2,1.7,.4,1) both!important}
+ html.gymcell-app #splash .s-title span:nth-child(1){animation-delay:.42s!important}
+ html.gymcell-app #splash .s-title span:nth-child(2){animation-delay:.5s!important}
+ html.gymcell-app #splash .s-title span:nth-child(3){animation-delay:.58s!important}
+ html.gymcell-app #splash .s-title span:nth-child(4){animation-delay:.66s!important}
+ html.gymcell-app #splash .s-title span:nth-child(5){animation-delay:.74s!important}
+ html.gymcell-app #splash .s-title span:nth-child(6){animation-delay:.82s!important}
+ html.gymcell-app #splash .s-title span:nth-child(7){animation-delay:.9s!important}
+ html.gymcell-app #splash .s-title span:nth-child(8){animation-delay:.98s!important}
+ html.gymcell-app #splash .s-inst{animation:splashFade .5s ease .88s both!important}
+ html.gymcell-app #splash .s-tag{animation:splashFade .5s ease 1.02s both!important}
+ html.gymcell-app #splash .s-skip{animation:splashFade .5s ease .95s both!important}
+ html.gymcell-app h1 .hl{animation:headWave 2.9s ease-in-out infinite!important;will-change:transform}
+ html.gymcell-app h1 .hl:nth-child(1){animation-delay:0s!important}
+ html.gymcell-app h1 .hl:nth-child(2){animation-delay:.13s!important}
+ html.gymcell-app h1 .hl:nth-child(3){animation-delay:.26s!important}
+ html.gymcell-app h1 .hl:nth-child(4){animation-delay:.39s!important}
+ html.gymcell-app h1 .hl:nth-child(5){animation-delay:.52s!important}
+ html.gymcell-app h1 .hl:nth-child(6){animation-delay:.65s!important}
+ html.gymcell-app h1 .hl:nth-child(7){animation-delay:.78s!important}
+ html.gymcell-app h1 .lift-letter{animation:letterLift 2.3s ease-in-out infinite!important;will-change:transform}
+}
