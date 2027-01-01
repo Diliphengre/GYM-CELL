@@ -85,7 +85,7 @@ const HI = {
   'Turn ON Join Window': 'जुड़ने की विंडो चालू करें',
   'Turn OFF Join Window': 'जुड़ने की विंडो बंद करें', 'Already a member? Login': 'पहले से सदस्य हैं? लॉगिन करें',
   '4-digit PIN': '4 अंकों का PIN', 'Login': 'लॉगिन', 'Logout': 'लॉगआउट',
-  '🔑 Forgot PIN? Contact Dilip Hengre': '🔑 PIN भूल गए? दिलीप हेंगरे से संपर्क करें',
+  '🔑 Forgot PIN? Contact Admin': '🔑 PIN भूल गए? एडमिन से संपर्क करें',
   'Morning': 'सुबह', 'Evening': 'शाम', 'Morning shift': 'सुबह की शिफ़्ट', 'Evening shift': 'शाम की शिफ़्ट',
   'No batch': 'कोई बैच नहीं', 'Joined': 'जुड़े', 'Streak': 'स्ट्रीक',
   '✏️ Update profile': '✏️ प्रोफ़ाइल बदलें', 'Update profile': 'प्रोफ़ाइल बदलें',
