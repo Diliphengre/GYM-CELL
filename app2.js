@@ -620,15 +620,54 @@ function joinWindowAdminHtml(){
  const open=st.joinOpen===true;
  return `<div class="card join-window-card">
  <div class="join-window-row">
-  <div class="join-window-main"><b>Join window is ${open?'ON':'OFF'}</b>
-  <p class="muted" style="margin:4px 0 0">${open?'New members can send a join request right now.':'Join window is closed — new members cannot send a join request. Login for existing members keeps working.'}</p>
+  <div class="join-window-main"><b class="join-window-title">Join window is ${open?'ON':'OFF'}</b>
+  <p class="muted join-window-desc" style="margin:4px 0 0">${open?'New members can send a join request right now.':'Join window is closed — new members cannot send a join request. Login for existing members keeps working.'}</p>
   ${st.joinChangedBy?`<div class="by-line">Changed by ${esc(st.joinChangedBy)} • ${fmt(st.joinChangedAt)}</div>`:''}</div>
-  <button type="button" class="join-switch ${open?'on':''}" role="switch" aria-checked="${open}" aria-label="Join Window" onclick="setJoinWindow(${open?'false':'true'})"><span class="join-switch-knob"></span></button>
+  <button type="button" class="join-switch ${open?'on':''}" role="switch" aria-checked="${open}" aria-label="Join Window ${open?'ON':'OFF'}" onclick="setJoinWindow(!this.classList.contains('on'))"><span class="join-switch-label join-switch-off">OFF</span><span class="join-switch-label join-switch-on">ON</span><span class="join-switch-knob"></span></button>
  </div>
  </div>`;
 }
-function setJoinWindow(open){
- adminAct({action:'setJoinWindow',open},open?'✅ Join window is ON — new members can send a join request.':'Join window is OFF — join window is closed for new members.');
+let joinWindowSaving=false,joinWindowQueued=null,joinWindowConfirmed=null;
+function paintJoinWindow(open){
+ for(const holder of [S,adminData]){if(holder){holder.settings=holder.settings||{};holder.settings.joinOpen=open}}
+ document.querySelectorAll('.join-switch').forEach(btn=>{
+  btn.classList.toggle('on',open);btn.setAttribute('aria-checked',String(open));
+  btn.setAttribute('aria-label','Join Window '+(open?'ON':'OFF'));btn.setAttribute('aria-busy',String(joinWindowSaving));
+ });
+ document.querySelectorAll('.join-window-title').forEach(el=>el.textContent='Join window is '+(open?'ON':'OFF'));
+ document.querySelectorAll('.join-window-desc').forEach(el=>el.textContent=open?'New members can send a join request right now.':'Join window is closed — new members cannot send a join request. Login for existing members keeps working.');
+ document.querySelectorAll('.admin-sec .as-badge').forEach(el=>{
+  if(el.textContent==='ON'||el.textContent==='OFF'){el.textContent=open?'ON':'OFF';el.style.background=open?'#1a9e4b':'#8a8a8a'}
+ });
+}
+async function setJoinWindow(open){
+ open=!!open;
+ if(!adminUnlocked||(!adminPin&&!adminToken)){toastMsg('🔒 Admin Panel is locked. Enter your PIN to open it.',false);return}
+ if(!adminName){askAdminWho();toastMsg('👋 Please choose who is in the Admin Panel first.',false);return}
+ if(joinWindowConfirmed===null)joinWindowConfirmed=((adminData&&adminData.settings)||S.settings||{}).joinOpen===true;
+ // Turant response: switch pehle badalta hai, server save background mein.
+ paintJoinWindow(open);buzzTick();
+ if(joinWindowSaving){joinWindowQueued=open;paintJoinWindow(open);return}
+ joinWindowSaving=true;paintJoinWindow(open);
+ let target=open;
+ try{
+  while(true){
+   const d=await api({action:'setJoinWindow',open:target,pin:pin(),adminToken,adminName});
+   joinWindowConfirmed=target;
+   if(d.state)S=d.state;
+   try{adminData=await api({action:'adminState',pin:pin(),adminToken})}catch(e){}
+   if(joinWindowQueued===null||joinWindowQueued===target){joinWindowQueued=null;break}
+   target=joinWindowQueued;joinWindowQueued=null;paintJoinWindow(target);
+  }
+  joinWindowSaving=false;render();renderAdmin();
+  toastMsg(target?'✅ Join window is ON — new members can send a join request.':'Join window is OFF — join window is closed for new members.');
+ }catch(e){
+  joinWindowSaving=false;joinWindowQueued=null;
+  paintJoinWindow(joinWindowConfirmed);
+  if(/Wrong admin PIN/i.test(e.message))lockAdmin(false);
+  render();if(adminUnlocked)renderAdmin();
+  toastMsg(e.message,false);
+ }
 }
 const decide=(id,a)=>adminAct({action:a,id},a==='approve'?('✅ Approved by '+adminName+' — member added.'):('❌ Rejected by '+adminName+'.'));
 const decideProfile=(id,decision)=>adminAct({action:'profileUpdateDecide',id,decision},decision==='approve'?('✅ Profile update approved by '+adminName+'.'):('❌ Profile update rejected by '+adminName+'.'));

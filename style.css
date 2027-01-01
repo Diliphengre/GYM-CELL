@@ -909,12 +909,18 @@ body::before{filter:blur(7px) brightness(.6) saturate(.9)}
    Admin Panel mein, aur band window par Profile mein saaf closed card. */
 .join-closed{text-align:left}
 .join-closed-title{font-size:19px;font-weight:900;margin:6px 0 4px;color:#ffd9d2}
-.join-window-row{display:flex;align-items:flex-start;gap:16px}
+.join-window-row{display:flex;align-items:center;gap:16px}
 .join-window-main{flex:1;min-width:0}
-.join-switch{flex:none;width:60px;height:34px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 2px 6px rgba(0,0,0,.35);cursor:pointer;padding:3px;transition:background .2s ease,border-color .2s ease}
-.join-switch-knob{display:block;width:26px;height:26px;border-radius:50%;background:linear-gradient(160deg,#ffffff,#cfcfcf);box-shadow:0 2px 7px rgba(0,0,0,.45);transition:transform .2s ease}
-.join-switch.on{background:linear-gradient(150deg,#22c55e,#15803d);border-color:rgba(140,255,180,.65)}
-.join-switch.on .join-switch-knob{transform:translateX(26px)}
+.join-switch{position:relative;flex:0 0 68px;width:68px;height:38px;min-width:68px;min-height:38px;aspect-ratio:68/38;border-radius:999px;border:1px solid rgba(255,255,255,.38);background:linear-gradient(150deg,rgba(255,255,255,.18),rgba(255,255,255,.07));box-shadow:inset 0 1px 0 rgba(255,255,255,.32),inset 0 2px 7px rgba(0,0,0,.38),0 5px 16px rgba(0,0,0,.24);cursor:pointer;padding:0;margin:0;line-height:1;transition:background .18s ease,border-color .18s ease,transform .12s ease}
+.join-switch-label{position:absolute;top:50%;transform:translateY(-50%);font-size:9px;font-weight:950;letter-spacing:.7px;line-height:1;pointer-events:none;transition:opacity .18s ease}
+.join-switch-off{right:8px;color:rgba(255,255,255,.82);opacity:1}
+.join-switch-on{left:9px;color:#fff;opacity:0}
+.join-switch-knob{position:absolute;left:4px;top:50%;display:block;width:28px;height:28px;min-width:28px;min-height:28px;aspect-ratio:1;border-radius:50%;background:linear-gradient(160deg,#ffffff,#d7d7d7);box-shadow:0 2px 8px rgba(0,0,0,.48),inset 0 1px 0 #fff;transform:translate(0,-50%);transition:transform .2s cubic-bezier(.2,1.35,.35,1)}
+.join-switch.on{background:linear-gradient(150deg,#2ee66f,#159947 58%,#0d7a36);border-color:rgba(140,255,180,.72)}
+.join-switch.on .join-switch-knob{transform:translate(32px,-50%)}
+.join-switch.on .join-switch-off{opacity:0}
+.join-switch.on .join-switch-on{opacity:1}
+.join-switch[aria-busy="true"]{filter:saturate(1.12)}
 .join-switch:active{transform:scale(.96)}
 @media (prefers-reduced-motion:reduce){.join-switch,.join-switch-knob{transition:none}}
 
@@ -1034,3 +1040,17 @@ body.greeting-open{overflow:hidden}
 .points-example{padding:12px 14px;border-radius:14px;background:rgba(255,217,122,.10);border:1px solid rgba(255,217,122,.34)}
 .greeting-sheet h2{border:0!important;padding-left:0!important}
 .greeting-sheet h2::before,.greeting-sheet h2::after{display:none!important;content:none!important}
+
+
+/* Balanced circular icon buttons (Dilip, 2027-01-01): global 44px
+   button height cross/back/delete ko oval bana rahi thi. */
+.toast #toastClose,.greeting-close,.danger-view-close,.back-btn,.tr-del{
+ display:grid!important;place-items:center!important;padding:0!important;margin:0;
+ aspect-ratio:1/1!important;line-height:1!important;text-align:center;
+}
+.toast #toastClose{width:32px;height:32px;min-width:32px;min-height:32px;font-size:14px}
+.greeting-close,.danger-view-close{width:40px;height:40px;min-width:40px;min-height:40px}
+.greeting-close{font-size:24px;font-weight:500}
+.danger-view-close{font-size:15px}
+.back-btn{width:44px;height:44px;min-width:44px;min-height:44px}
+.tr-del{width:34px;height:34px;min-width:34px;min-height:34px;font-size:13px}
