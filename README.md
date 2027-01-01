@@ -20,7 +20,7 @@ This app is built for the gym at GMC Barmer, where members from different batche
 
 ## Download the App
 
-The app is available as a stable release — **[GYM CELL v2.0.0](https://github.com/Diliphengre/GYM-CELL/releases/tag/v2.0.0)**. Download from the release assets:
+The app is available as a stable release — **[GYM CELL v2.0.2](https://github.com/Diliphengre/GYM-CELL/releases/tag/v2.0.2)**. Download from the release assets:
 
 **Android** — `gym-cell.apk`
 - Works on Android 7.0 and above.
