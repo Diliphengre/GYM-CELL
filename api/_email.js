@@ -67,6 +67,11 @@ function emailHtml(heading, bodyHtml) {
     + '</div></div>';
 }
 async function sendEmail(subject, text, html, to = PIN_CODE_TO) {
+  // Header-injection guard: subjects/recipients are internal constants
+  // today, but never let a CR/LF reach an SMTP/API header if that changes.
+  subject = String(subject || '').replace(/[\r\n]+/g, ' ').slice(0, 200);
+  to = String(to || '').trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return { ok: false };
   const provider = emailProvider();
   try {
     if (provider === 'resend') {
@@ -92,6 +97,7 @@ async function sendEmail(subject, text, html, to = PIN_CODE_TO) {
   return { ok: false };
 }
 export async function sendPinCodeEmail(code) {
+  code = String(code || '').replace(/\D/g, '').slice(0, 6);
   const subject = 'GYM CELL Admin PIN change code';
   const text = 'Your GYM CELL Admin PIN change code is ' + code + '. It is valid for 10 minutes. If you did not ask for this, ignore this email.';
   const html = emailHtml('Admin PIN change code',
@@ -101,6 +107,7 @@ export async function sendPinCodeEmail(code) {
   return sendEmail(subject, text, html);
 }
 export async function sendPinForgotEmail(code) {
+  code = String(code || '').replace(/\D/g, '').slice(0, 6);
   const subject = 'GYM CELL Admin PIN reset code';
   const text = 'You asked to reset your GYM CELL Admin PIN because the PIN was forgotten. Your reset code is ' + code + '. It is valid for 10 minutes and can be used only once. If you did not ask for this, ignore this email — your PIN will not change.';
   const html = emailHtml('Admin PIN reset code',

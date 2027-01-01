@@ -1,9 +1,14 @@
 // Monthly Championship Points (Dilip, 2026-12-31).
 // Attendance day: 10 points once per IST day. Streak and consistency
 // bonuses are cumulative milestones.
+const saneCount = v => {
+  const n = Number(v);
+  // Finite whole days only; a month has at most 31, 366 is a hard sanity cap.
+  return Number.isFinite(n) ? Math.min(366, Math.max(0, Math.floor(n))) : 0;
+};
 export function competitionBreakdown(daysInput, longestStreakInput) {
-  const days = Math.max(0, Number(daysInput) || 0);
-  const longestStreak = Math.max(0, Number(longestStreakInput) || 0);
+  const days = saneCount(daysInput);
+  const longestStreak = saneCount(longestStreakInput);
   const streakMilestones = [
     { days: 7, points: 20, earned: longestStreak >= 7 },
     { days: 15, points: 40, earned: longestStreak >= 15 },
@@ -29,7 +34,8 @@ export function competitionBreakdown(daysInput, longestStreakInput) {
 }
 
 export function rankCompetition(rowsInput) {
-  const rows = (rowsInput || []).map(row => {
+  const rows = (Array.isArray(rowsInput) ? rowsInput : [])
+    .filter(row => row && typeof row === 'object').map(row => {
     const breakdown = row.breakdown || competitionBreakdown(row.days, row.longestStreak ?? row.streak);
     return {
       ...row,
@@ -60,16 +66,19 @@ export function rankCompetition(rowsInput) {
 }
 
 export function monthlyCompetition(members, visits, ym, dayOf, bestStreakOf) {
+  // Month must be a real YYYY-MM; anything else ranks nobody rather
+  // than matching arbitrary day-string prefixes.
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(ym || ''))) return [];
   const per = {};
-  for (const visit of visits || []) {
-    if (!visit || !visit.inAt || Number.isNaN(Date.parse(visit.inAt))) continue;
+  for (const visit of Array.isArray(visits) ? visits : []) {
+    if (!visit || !visit.memberId || !visit.inAt || Number.isNaN(Date.parse(visit.inAt))) continue;
     const day = dayOf(visit.inAt);
-    if (!day.startsWith(ym)) continue;
+    if (typeof day !== 'string' || !day.startsWith(ym + '-')) continue;
     const entry = per[visit.memberId] || (per[visit.memberId] = { days: new Set(), entries: 0 });
     entry.days.add(day);
     entry.entries++;
   }
-  const rows = (members || []).map(member => {
+  const rows = (Array.isArray(members) ? members : []).filter(m => m && m.id).map(member => {
     const entry = per[member.id];
     const daySet = entry ? entry.days : new Set();
     const longestStreak = bestStreakOf(daySet);
@@ -96,7 +105,7 @@ export function competitionGaps(ranked, row) {
   };
   const top3Points = pointsAtRank(3);
   const top10Points = pointsAtRank(10);
-  const ownPoints = row ? row.points : 0;
+  const ownPoints = row && Number.isFinite(Number(row.points)) ? Number(row.points) : 0;
   return {
     top3Points,
     top10Points,

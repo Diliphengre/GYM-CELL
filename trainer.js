@@ -14,7 +14,7 @@ function respectTrainerMotion(root){
   try{
     if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     (root || document).querySelectorAll('.tr-clear-video').forEach(function(img){
-      if(img.dataset.posterSrc) img.src = img.dataset.posterSrc;
+      if(img.dataset.posterSrc && typeof safeImageSrc==='function' && safeImageSrc(img.dataset.posterSrc)) img.src = safeImageSrc(img.dataset.posterSrc);
     });
   }catch(e){}
 }

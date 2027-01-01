@@ -1,7 +1,7 @@
 // GYM CELL server helpers — state.js se alag file (2026-12-31) taaki
 // dono files deploy upload limit ke andar rahein. Behaviour bilkul
 // wahi hai jo pehle state.js ke andar tha; koi logic nahi badla.
-import { get, put } from '@vercel/blob';
+import { get, put, list, del } from '@vercel/blob';
 import crypto from 'node:crypto';
 import { PIN_CODE_TO, emailProvider } from './_email.js';
 import { competitionBreakdown, competitionGaps, monthlyCompetition } from './_competition.js';
@@ -27,47 +27,180 @@ function workoutPlan(s) {
   }
   return plan;
 }
-const empty = () => ({ adminPinHash: '', adminPinSalt: '', pinChange: null, pinForgot: null, members: [], visits: [], joinRequests: [], notices: [], maintenance: [], equipment: [], complaints: [], feedbacks: [], bugReports: [], workout: {}, photos: [], pendingPhotos: [], settings: { whatsappLink: '', joinOpen: false, joinChangedBy: '', joinChangedAt: '' }, sessions: [], loginFails: {}, adminCreds: [], adminSessions: [], webauthnChallenges: [], notifications: [], pushSubs: [], profileRequests: [], adminLog: [], chats: [], memberPushSubs: [], chatRequests: [], chatAccepted: [], trainer: {} });
+const empty = () => ({ _version: 0, adminPinHash: '', adminPinSalt: '', pinChange: null, pinForgot: null, publicRate: {}, adminFails: {}, members: [], visits: [], joinRequests: [], notices: [], maintenance: [], equipment: [], complaints: [], feedbacks: [], bugReports: [], workout: {}, photos: [], pendingPhotos: [], settings: { whatsappLink: '', joinOpen: false, joinChangedBy: '', joinChangedAt: '' }, sessions: [], loginFails: {}, adminCreds: [], adminSessions: [], webauthnChallenges: [], notifications: [], pushSubs: [], profileRequests: [], adminLog: [], chats: [], memberPushSubs: [], chatRequests: [], chatAccepted: [], trainer: {} });
 
-async function load() {
+// --- State load/save with optimistic concurrency (audit fix) ---
+// @vercel/blob put() supports ifMatch (ETag conditional write) in the
+// 2.x SDK line package.json allows (^2.0.0, no lockfile, so deploys get
+// the current 2.x). load() remembers the ETag + a base snapshot; save()
+// writes conditionally. On a precondition failure another request saved
+// first: instead of clobbering it (the old behaviour) we three-way
+// merge base/ours/theirs and retry, so concurrent appends (attendance,
+// chat, join, complaints) from two phones both survive. Deletions of
+// sessions/admin sessions/members win over a concurrent edit of the
+// same record; other delete-vs-edit keeps the edited copy (data first).
+// If an old SDK without ETags is ever installed, save() falls back to
+// re-reading and comparing before writing (smaller race window, still
+// merged, never a blind overwrite when a change is seen).
+const cloneJson = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+const eqJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function setStateMeta(state, etag, base, exists) {
+  const meta = { __etag: etag || null, __base: base, __exists: !!exists };
+  for (const [k, v] of Object.entries(meta))
+    Object.defineProperty(state, k, { value: v, writable: true, configurable: true, enumerable: false });
+}
+const itemKey = item => {
+  if (!item || typeof item !== 'object') return null;
+  if (item.id !== undefined) return 'id:' + item.id;
+  if (item.tokenHash) return 'tok:' + item.tokenHash;
+  if (item.endpoint) return 'ep:' + item.endpoint + '|' + (item.memberId || '');
+  if (item.challenge) return 'ch:' + item.challenge;
+  if (item.date && item.level) return 'day:' + item.date + '|' + item.level;
+  return null;
+};
+const DELETE_WINS = new Set(['sessions', 'adminSessions', 'webauthnChallenges', 'members']);
+function mergeState3(base, ours, theirs, path = '') {
+  if (eqJson(ours, base)) return cloneJson(theirs);
+  if (eqJson(theirs, base)) return cloneJson(ours);
+  if (eqJson(ours, theirs)) return cloneJson(ours);
+  const plain = v => v && typeof v === 'object' && !Array.isArray(v);
+  if (plain(ours) && plain(theirs) && (plain(base) || base === undefined)) {
+    const out = {};
+    const keys = new Set([...Object.keys(base || {}), ...Object.keys(ours), ...Object.keys(theirs)]);
+    for (const k of keys) {
+      const inB = plain(base) && k in base, inO = k in ours, inT = k in theirs;
+      if (inO && inT) out[k] = mergeState3(inB ? base[k] : undefined, ours[k], theirs[k], k);
+      else if (inO) { if (!inB || !eqJson(base[k], ours[k])) out[k] = cloneJson(ours[k]); }
+      else if (inT) { if (!inB || !eqJson(base[k], theirs[k])) out[k] = cloneJson(theirs[k]); }
+    }
+    return out;
+  }
+  if (Array.isArray(ours) && Array.isArray(theirs) && (Array.isArray(base) || base === undefined)) {
+    const bArr = Array.isArray(base) ? base : [];
+    const allPrim = [...bArr, ...ours, ...theirs].every(x => x === null || typeof x !== 'object');
+    if (allPrim) {
+      const bSet = new Set(bArr), oSet = new Set(ours), tSet = new Set(theirs);
+      return [...new Set([...ours.filter(x => tSet.has(x) || !bSet.has(x)),
+        ...theirs.filter(x => !bSet.has(x))])];
+    }
+    const keyed = arr => arr.every(x => itemKey(x) !== null);
+    if (keyed(bArr) && keyed(ours) && keyed(theirs)) {
+      const bMap = new Map(bArr.map(x => [itemKey(x), x]));
+      const oMap = new Map(ours.map(x => [itemKey(x), x]));
+      const tMap = new Map(theirs.map(x => [itemKey(x), x]));
+      const kept = new Map();
+      for (const k of new Set([...bMap.keys(), ...oMap.keys(), ...tMap.keys()])) {
+        const inB = bMap.has(k), inO = oMap.has(k), inT = tMap.has(k);
+        if (inO && inT) kept.set(k, mergeState3(inB ? bMap.get(k) : undefined, oMap.get(k), tMap.get(k), path));
+        else if (inO) { if (!inB || (!eqJson(bMap.get(k), oMap.get(k)) && !DELETE_WINS.has(path))) kept.set(k, cloneJson(oMap.get(k))); }
+        else if (inT) { if (!inB || (!eqJson(bMap.get(k), tMap.get(k)) && !DELETE_WINS.has(path))) kept.set(k, cloneJson(tMap.get(k))); }
+      }
+      const theirsOrder = theirs.map(itemKey).filter(k => kept.has(k));
+      const oursOnly = ours.map(itemKey).filter(k => kept.has(k) && !tMap.has(k));
+      // Newest-first lists (notices/notifications) unshift additions;
+      // chronological lists (visits/chats) append. Mirror where our
+      // additions sat relative to the first pre-existing item.
+      const firstBaseIdx = ours.findIndex(x => bMap.has(itemKey(x)));
+      const firstAddIdx = ours.findIndex(x => oursOnly.includes(itemKey(x)));
+      const order = (oursOnly.length && (firstBaseIdx === -1 || firstAddIdx < firstBaseIdx))
+        ? [...oursOnly, ...theirsOrder] : [...theirsOrder, ...oursOnly];
+      return order.map(k => kept.get(k));
+    }
+  }
+  return cloneJson(ours); // scalar conflict: the later request wins
+}
+async function deleteBlobs(paths) {
+  const clean = [...new Set((paths || []).filter(x => typeof x === 'string' && x))];
+  if (!clean.length) return;
+  try { await del(clean); }
+  catch { await Promise.allSettled(clean.map(x => del(x))); }
+}
+// Sanitized daily backup (audit fix): recoverable core only. Gallery /
+// profile / complaint / notice / maintenance / bug images, chat
+// ciphertext + wrapped keys, session tokens, push endpoints and
+// one-time codes never enter a backup. Chat text is end-to-end
+// encrypted and intentionally NOT recoverable from backup; gallery
+// photos expire in 24 h anyway. PIN hashes (scrypt) stay so a restore
+// does not lock every member/admin out.
+function sanitizeBackup(state) {
+  const s = cloneJson(state) || {};
+  s._backup = { sanitized: true, createdAt: new Date().toISOString(),
+    excludes: ['gallery/profile/complaint/notice/maintenance/bug images', 'chat ciphertext',
+      'session tokens', 'push endpoints', 'one-time email codes'] };
+  s.sessions = []; s.adminSessions = []; s.webauthnChallenges = [];
+  s.pushSubs = []; s.memberPushSubs = []; s.notifications = [];
+  s.pinChange = null; s.pinForgot = null;
+  s.loginFails = {}; s.adminFails = {}; s.publicRate = {};
+  for (const m of s.members || []) {
+    m.hasPic = !!m.profilePic; delete m.profilePic;
+    delete m.chatPrePrivWrapped; delete m.chatPrePub; delete m.deviceHash;
+  }
+  for (const listName of ['photos', 'pendingPhotos'])
+    for (const ph of s[listName] || []) { ph.hasImage = !!(ph.image || ph.imagePath); delete ph.image; delete ph.imagePath; }
+  s.chats = (s.chats || []).map(m => ({ id: m.id, from: m.from, to: m.to, kind: m.kind || 'text',
+    at: m.at, deliveredAt: m.deliveredAt || null, readAt: m.readAt || null }));
+  for (const listName of ['complaints', 'maintenance', 'notices'])
+    for (const x of s[listName] || []) {
+      x.hasImage = !!x.image; delete x.image;
+      if (x.pdf) x.pdf = { name: x.pdf.name || '', size: x.pdf.size || 0 };
+    }
+  for (const r of s.bugReports || []) {
+    r.hasScreenshot = !!(r.screenshot && r.screenshot.path);
+    delete r.screenshot; delete r.reporterKey; delete r.clientId;
+  }
+  return s;
+}
+let lastBackupDay = '';
+async function maybeDailyBackup(state) {
+  const day = dayIST(new Date().toISOString());
+  if (lastBackupDay === day) return;
+  try {
+    const bk = 'gym-cell/backup-' + day + '.json';
+    const existing = await get(bk, { access: 'private', useCache: false }).catch(() => null);
+    if (!existing) {
+      await put(bk, JSON.stringify(sanitizeBackup(state)),
+        { access: 'private', allowOverwrite: false, contentType: 'application/json', ttlDays: 14 });
+      // Retention: delete backups older than 14 days (best-effort).
+      // NOTE: backups written before this fix hold full state; they age
+      // out under this rule, or can be purged manually in Blob storage.
+      const cutoff = Date.now() - 14 * 24 * 3600 * 1000;
+      let cursor;
+      do {
+        const page = await list({ prefix: 'gym-cell/backup-', limit: 1000, cursor });
+        const old = (page.blobs || []).filter(b => {
+          const m = String(b.pathname).match(/backup-(\d{4}-\d{2}-\d{2})\.json$/);
+          const when = m ? Date.parse(m[1] + 'T00:00:00Z') : Date.parse(b.uploadedAt);
+          return Number.isFinite(when) && when < cutoff;
+        }).map(b => b.pathname);
+        if (old.length) await deleteBlobs(old);
+        cursor = page.hasMore ? page.cursor : undefined;
+      } while (cursor);
+    }
+    lastBackupDay = day;
+  } catch { /* backup is best-effort, never block the real save */ }
+}
+async function loadRaw() {
   // get() returns null only when the state file does not exist yet (first run).
   // Any other failure (auth, network, corrupt JSON) must throw so the caller
   // returns an error instead of saving an empty state over the real data.
   const r = await get(PATH, { access: 'private', useCache: false });
-  if (!r) return empty();
+  if (!r) return { state: empty(), etag: null, exists: false };
   if (r.statusCode !== 200) throw new Error('Saved data could not be read. Please try again.');
   const text = await new Response(r.stream).text();
   let parsed;
   try { parsed = JSON.parse(text); } catch { throw new Error('Saved data could not be read. Please try again.'); }
   const state = { ...empty(), ...parsed };
-  // Bug report reply/status push: no report text or screenshot in payload.
-async function sendMemberBugPush(s, memberId, by, resolved) {
-  if (!process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) return 0;
-  const subs = (s.memberPushSubs || []).filter(x => x.memberId === memberId);
-  if (!subs.length) return 0;
-  const payload = JSON.stringify({ title: resolved ? 'GYM CELL — Bug fixed' : 'GYM CELL — Bug report reply',
-    body: resolved ? 'Your reported bug is marked resolved. Tap to see the update.' : ((by || 'IC Gym Cell') + ' replied to your bug report. Tap to read it.'),
-    url: '/#more', tag: 'gymcell-bug-report' });
-  let sent = 0, changed = false;
-  for (const sub of subs) {
-    try {
-      const aud = new URL(sub.endpoint).origin;
-      const res = await fetch(sub.endpoint, { method: 'POST', headers: {
-        Authorization: 'vapid t=' + vapidJwt(aud) + ', k=' + process.env.VAPID_PUBLIC_KEY,
-        'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream'
-      }, body: encryptPush(sub, payload) });
-      if (res.status === 404 || res.status === 410) {
-        s.memberPushSubs = s.memberPushSubs.filter(x => x.endpoint !== sub.endpoint); changed = true;
-      } else if (res.status >= 200 && res.status < 300) sent++;
-    } catch { /* push offline — update app mein dikhega */ }
-  }
-  if (changed) await save(s);
-  return sent;
-}
-// Join Window (Dilip, 2026-12-30): shuruaat mein OFF — purane data
+  // Join Window (Dilip, 2026-12-30): shuruaat mein OFF — purane data
   // mein joinOpen na ho to band hi rahega, Admin ON kare tab khulega.
   state.settings = { whatsappLink: '', joinOpen: false, joinChangedBy: '', joinChangedAt: '', ...(parsed.settings || {}) };
-  if (prunePhotos(state)) await save(state);
+  return { state, etag: (r.blob && r.blob.etag) || null, exists: true };
+}
+async function load() {
+  const { state, etag, exists } = await loadRaw();
+  setStateMeta(state, etag, cloneJson(state), exists);
+  const pruned = prunePhotos(state);
+  if (pruned.changed) await save(state);
+  if (pruned.paths.length) await deleteBlobs(pruned.paths);
   return state;
 }
 const PHOTO_TTL_MS = 24 * 60 * 60 * 1000;
@@ -76,8 +209,11 @@ function prunePhotos(s) {
   // No admin approval (Dilip, 2026-12-30): a member's pic goes live at
   // once; the admin can only view and remove gallery photos. Any old
   // pending pics from the approval days go live here (still expiring
-  // 24h after they were posted) instead of being lost.
+  // 24h after they were posted) instead of being lost. New pics live in
+  // private Blob storage (imagePath); legacy inline `image` still works
+  // until it expires. Expired blob paths are returned for deletion.
   const now = Date.now();
+  const paths = [];
   const before = (s.photos || []).length + (s.pendingPhotos || []).length;
   const hadPending = (s.pendingPhotos || []).length > 0;
   if (hadPending) {
@@ -86,35 +222,72 @@ function prunePhotos(s) {
       if (isFinite(created) && created + PHOTO_TTL_MS > now &&
           !(s.photos || []).some(x => x.id === ph.id)) {
         s.photos = s.photos || [];
-        s.photos.push({ id: ph.id, memberId: ph.memberId, name: ph.name, caption: ph.caption,
-          image: ph.image, likes: 0, createdAt: ph.createdAt,
-          expiresAt: new Date(created + PHOTO_TTL_MS).toISOString() });
-      }
+        const promoted = { id: ph.id, memberId: ph.memberId, name: ph.name, caption: ph.caption,
+          likes: 0, createdAt: ph.createdAt,
+          expiresAt: new Date(created + PHOTO_TTL_MS).toISOString() };
+        if (ph.imagePath) { promoted.imagePath = ph.imagePath; promoted.imageType = ph.imageType || 'image/jpeg'; }
+        else promoted.image = ph.image;
+        s.photos.push(promoted);
+      } else if (ph.imagePath) paths.push(ph.imagePath);
     }
     s.pendingPhotos = [];
     s.photos.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   }
   s.photos = (s.photos || []).filter(ph => {
     const exp = ph.expiresAt ? Date.parse(ph.expiresAt) : Date.parse(ph.createdAt) + PHOTO_TTL_MS;
-    return isFinite(exp) && exp > now;
+    const keep = isFinite(exp) && exp > now;
+    if (!keep && ph.imagePath) paths.push(ph.imagePath);
+    return keep;
   });
-  return hadPending || s.photos.length !== before;
+  return { changed: hadPending || s.photos.length !== before, paths };
 }
+const isConflictError = e => !!e && (e.name === 'BlobPreconditionFailedError' ||
+  e.status === 412 || e.statusCode === 412 ||
+  /precondition|if-?match|etag/i.test(String(e.message || '')));
 async function save(state) {
-  const body = JSON.stringify(state);
-  // Daily backup snapshot (review fix 2026-12-30): first write of each
-  // IST day also keeps a copy, so a bad overwrite/reset is recoverable.
-  try {
-    const bk = 'gym-cell/backup-' + dayIST(new Date().toISOString()) + '.json';
-    const existing = await get(bk, { access: 'private', useCache: false }).catch(() => null);
-    if (!existing) await put(bk, body, { access: 'private', allowOverwrite: false, contentType: 'application/json' });
-  } catch { /* backup is best-effort, never block the real save */ }
-  try {
-    await put(PATH, body, { access: 'private', allowOverwrite: true, contentType: 'application/json', cacheControlMaxAge: 0 });
-  } catch {
-    // One retry for a transient Blob/network failure before giving up.
-    await put(PATH, body, { access: 'private', allowOverwrite: true, contentType: 'application/json', cacheControlMaxAge: 0 });
+  await maybeDailyBackup(state);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const baseVersion = Number(state.__base && state.__base._version) || 0;
+    state._version = baseVersion + 1;
+    const body = JSON.stringify(state);
+    const opts = { access: 'private', allowOverwrite: true, contentType: 'application/json', cacheControlMaxAge: 0 };
+    if (state.__etag) opts.ifMatch = state.__etag;
+    else if (!state.__exists) opts.allowOverwrite = false;
+    else {
+      // No ETag available (old SDK): re-read and merge if it changed.
+      const fresh = await loadRaw();
+      if (!eqJson(fresh.state, state.__base)) {
+        if (attempt === 3) break;
+        const merged = mergeState3(state.__base || empty(), cloneJson(state), fresh.state);
+        for (const k of Object.keys(state)) delete state[k];
+        Object.assign(state, merged);
+        setStateMeta(state, fresh.etag, cloneJson(fresh.state), fresh.exists);
+        continue;
+      }
+    }
+    try {
+      let result;
+      try { result = await put(PATH, body, opts); }
+      catch (e) {
+        if (isConflictError(e) || !state.__exists) throw e;
+        result = await put(PATH, body, opts); // one transient retry
+      }
+      setStateMeta(state, (result && result.etag) || state.__etag, JSON.parse(body), true);
+      return state;
+    } catch (e) {
+      const alreadyExists = !state.__exists && /already exists|overwrite/i.test(String(e && e.message || ''));
+      if (!isConflictError(e) && !alreadyExists) throw e;
+      if (attempt === 3) break;
+      const fresh = await loadRaw();
+      const merged = mergeState3(state.__base || empty(), cloneJson(state), fresh.state);
+      for (const k of Object.keys(state)) delete state[k];
+      Object.assign(state, merged);
+      setStateMeta(state, fresh.etag, cloneJson(fresh.state), fresh.exists);
+    }
   }
+  const err = new Error('Data changed at the same time. Please try again.');
+  err.code = 'STATE_CONFLICT';
+  throw err;
 }
 function distM(a, b, c, d) {
   const R = 6371000, p = Math.PI / 180;
@@ -305,12 +478,34 @@ function newChallenge(s, type) {
   s.webauthnChallenges.push({ type, challenge, expiresAt: Date.now() + 5 * 60 * 1000 });
   return challenge;
 }
-function adminTokenOk(s, token) {
-  if (!token) return false;
+function adminSessionOf(s, token) {
+  if (!token) return null;
   const th = crypto.createHash('sha256').update(String(token)).digest('hex');
   const now = Date.now();
   s.adminSessions = (s.adminSessions || []).filter(x => Date.parse(x.expiresAt) > now);
-  return s.adminSessions.some(x => x.tokenHash === th);
+  return s.adminSessions.find(x => x.tokenHash === th) || null;
+}
+function adminTokenOk(s, token) { return !!adminSessionOf(s, token); }
+// Web Push endpoint allowlist (audit fix): only real browser push
+// services, so a stored subscription can never point the server at an
+// internal/arbitrary URL (SSRF). Keys must be real P-256/auth material.
+const PUSH_HOSTS = new Set(['fcm.googleapis.com', 'android.googleapis.com',
+  'updates.push.services.mozilla.com', 'web.push.apple.com']);
+const PUSH_SUFFIXES = ['.notify.windows.com', '.push.services.mozilla.com', '.push.apple.com'];
+function validPushSub(sub) {
+  try {
+    if (!sub || typeof sub.endpoint !== 'string' || sub.endpoint.length > 600) return false;
+    const u = new URL(sub.endpoint);
+    if (u.protocol !== 'https:' || u.username || u.password) return false;
+    if (u.port && u.port !== '443') return false;
+    const host = u.hostname.toLowerCase();
+    if (!PUSH_HOSTS.has(host) && !PUSH_SUFFIXES.some(sfx => host.endsWith(sfx))) return false;
+    const p256dh = String((sub.keys && sub.keys.p256dh) || '');
+    const auth = String((sub.keys && sub.keys.auth) || '');
+    if (!/^[A-Za-z0-9_-]+={0,2}$/.test(p256dh) || !/^[A-Za-z0-9_-]+={0,2}$/.test(auth)) return false;
+    const pub = fromB64url(p256dh), secret = fromB64url(auth);
+    return pub.length === 65 && pub[0] === 0x04 && secret.length >= 16 && secret.length <= 64;
+  } catch { return false; }
 }
 
 // --- Admin notifications + Web Push alerts ---
@@ -375,6 +570,9 @@ async function sendPushes(s, notifs) {
   if (!notifs.length || !process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) return false;
   if (!Array.isArray(s.pushSubs) || !s.pushSubs.length) return false;
   let changed = false;
+  const validSubs = s.pushSubs.filter(validPushSub);
+  if (validSubs.length !== s.pushSubs.length) { s.pushSubs = validSubs; changed = true; }
+  if (!s.pushSubs.length) return changed;
   for (const n of notifs) {
     const payload = JSON.stringify({ title: 'GYM CELL — ' + n.title, body: n.body, url: '/#admin', tag: 'gymcell-' + n.type });
     for (const sub of [...s.pushSubs]) {
@@ -399,7 +597,7 @@ async function sendPushes(s, notifs) {
 // Push service ne accept kar liya to delivered mana jata hai.
 async function sendMemberChatPush(s, memberId, senderName, kind, msg, isRequest) {
   if (!process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) return 0;
-  const subs = (s.memberPushSubs || []).filter(x => x.memberId === memberId);
+  const subs = (s.memberPushSubs || []).filter(x => x.memberId === memberId && validPushSub(x));
   if (!subs.length) return 0;
   const payload = JSON.stringify({ title: senderName,
     body: isRequest ? 'Message request bheji hai — Accept ya Block karo' : (kind === 'photo' ? 'Photo bheji hai — GYM CELL chat kholo' : 'New encrypted message — GYM CELL chat kholo'),
@@ -426,7 +624,7 @@ async function sendMemberChatPush(s, memberId, senderName, kind, msg, isRequest)
 // tab bhi (permission ho to). Tap par Feedback tab khulta hai.
 async function sendMemberFeedbackPush(s, memberId, replyBy) {
   if (!process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) return 0;
-  const subs = (s.memberPushSubs || []).filter(x => x.memberId === memberId);
+  const subs = (s.memberPushSubs || []).filter(x => x.memberId === memberId && validPushSub(x));
   if (!subs.length) return 0;
   const payload = JSON.stringify({ title: 'GYM CELL — Feedback reply',
     body: (replyBy || 'IC Gym Cell') + ' replied to your feedback. Tap to read it.',
@@ -450,7 +648,7 @@ async function sendMemberFeedbackPush(s, memberId, replyBy) {
 // Bug report reply/status push: no report text or screenshot in payload.
 async function sendMemberBugPush(s, memberId, by, resolved) {
   if (!process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) return 0;
-  const subs = (s.memberPushSubs || []).filter(x => x.memberId === memberId);
+  const subs = (s.memberPushSubs || []).filter(x => x.memberId === memberId && validPushSub(x));
   if (!subs.length) return 0;
   const payload = JSON.stringify({ title: resolved ? 'GYM CELL — Bug fixed' : 'GYM CELL — Bug report reply',
     body: resolved ? 'Your reported bug is marked resolved. Tap to see the update.' : ((by || 'IC Gym Cell') + ' replied to your bug report. Tap to read it.'),
@@ -497,7 +695,7 @@ function adminStatePayload(s) {
     equipment: s.equipment || [],
     visits: s.visits,
     workout: workoutPlan(s),
-    photos: (s.photos || []).map(({ image, likedBy, ...ph }) => ({ ...ph, likes: (likedBy || []).length || ph.likes || 0 })),
+    photos: (s.photos || []).map(({ image, imagePath, likedBy, ...ph }) => ({ ...ph, hasImage: !!(image || imagePath), likes: (likedBy || []).length || ph.likes || 0 })),
     notifications: (s.notifications || []).slice(0, 50),
     adminLog: (s.adminLog || []).slice(0, 50),
     notifUnread: unreadCount(s),
@@ -648,7 +846,7 @@ function publicState(s, me = null) {
       equipment: s.equipment || [],
       memberStats: {}, leaderboard: [], competition: null, streakChampions: [],
       workout: workoutPlan(s), photos: [], trainer: null,
-      settings: publicSettings(s), gym: GYM, pendingCount: 0, notifUnread: unreadCount(s), myFeedbacks: [], myBugReports: []
+      settings: publicSettings(s), gym: GYM, pendingCount: 0, myFeedbacks: [], myBugReports: []
     };
   }
   const competition = currentCompetition(s);
@@ -675,12 +873,12 @@ function publicState(s, me = null) {
     competition: myCompetition(s, me, competition),
     streakChampions: streakChampions(s, stats),
     workout: workoutPlan(s),
-    photos: (s.photos || []).map(({ image, likedBy, ...ph }) => ({ ...ph,
+    photos: (s.photos || []).map(({ image, imagePath, likedBy, ...ph }) => ({ ...ph,
+      hasImage: !!(image || imagePath),
       likes: (likedBy || []).length || ph.likes || 0, likedByMe: (likedBy || []).includes(me.id) })),
     settings: publicSettings(s),
     gym: GYM, trainer: trainerPayload(s, me),
     pendingCount: s.joinRequests.filter(r => r.status === 'pending').length,
-    notifUnread: unreadCount(s),
     myFeedbacks: (s.feedbacks || []).filter(f => f.memberId === me.id)
       .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 20)
       .map(f => ({ id: f.id, rating: f.rating, message: f.message, createdAt: f.createdAt,
@@ -694,5 +892,5 @@ function publicState(s, me = null) {
   };
 }
 
-return { DEFAULT_WORKOUT, WORKOUT_DAYS, workoutPlan, empty, load, PHOTO_TTL_MS, prunePhotos, save, distM, streakOf, bestStreakOf, nextDay, weekOf, memberStats, currentCompetition, leaderboard, myCompetition, streakChampions, ABUSIVE, squeeze, abusiveHit, b64url, fromB64url, cborDecode, coseToJwk, rpIdOf, checkClientData, takeChallenge, newChallenge, adminTokenOk, addNotification, unreadCount, feedbackUnreadCount, bugUnreadCount, hkdfExpand, hkdfExtract, vapidJwt, encryptPush, sendPushes, sendMemberChatPush, sendMemberFeedbackPush, sendMemberBugPush, joinWindowOpen, publicSettings, adminStatePayload, counts, chatPair, chatWrapKey, wrapChatPriv, unwrapChatPriv, validPubJwk, chatSummary, chatThreadMsgs, markChatDelivered, pruneChats, sortedNotices, escHtml, trainerOf, trainerPayload, publicState };
+return { DEFAULT_WORKOUT, WORKOUT_DAYS, workoutPlan, empty, load, PHOTO_TTL_MS, prunePhotos, save, distM, streakOf, bestStreakOf, nextDay, weekOf, memberStats, currentCompetition, leaderboard, myCompetition, streakChampions, ABUSIVE, squeeze, abusiveHit, b64url, fromB64url, cborDecode, coseToJwk, rpIdOf, checkClientData, takeChallenge, newChallenge, adminTokenOk, adminSessionOf, validPushSub, sanitizeBackup, mergeState3, deleteBlobs, addNotification, unreadCount, feedbackUnreadCount, bugUnreadCount, hkdfExpand, hkdfExtract, vapidJwt, encryptPush, sendPushes, sendMemberChatPush, sendMemberFeedbackPush, sendMemberBugPush, joinWindowOpen, publicSettings, adminStatePayload, counts, chatPair, chatWrapKey, wrapChatPriv, unwrapChatPriv, validPubJwk, chatSummary, chatThreadMsgs, markChatDelivered, pruneChats, sortedNotices, escHtml, trainerOf, trainerPayload, publicState };
 }

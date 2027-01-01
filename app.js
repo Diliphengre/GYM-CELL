@@ -9,6 +9,55 @@ let likedPhotos=[];try{likedPhotos=JSON.parse(localStorage.getItem('gymcell-phot
 try{myStreakId=localStorage.getItem('gymcell-my-streak')||null}catch(e){}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// ---- Audit hardening helpers (2027-01-01) ----
+// Dynamic image sources are allow-listed before they reach the DOM:
+// raster data: URLs only (no SVG/scriptable types), same-origin blob:
+// URLs, our own /api/state image endpoints, and plain static filenames.
+const SAFE_DATA_IMAGE_RE=/^data:image\/(?:png|jpe?g|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/;
+function safeImageSrc(v){
+ const s=String(v||'').trim();
+ if(SAFE_DATA_IMAGE_RE.test(s))return s;
+ if(/^blob:https?:\/\/[^\s"'<>]+$/.test(s))return s;
+ if(/^\/api\/state\?(?:noticeImg|maintImg|pic|pdf)=[A-Za-z0-9._%~-]+(?:&v=[A-Za-z0-9._%~-]*)?$/.test(s))return s;
+ if(/^[A-Za-z0-9][A-Za-z0-9._-]*\.(?:jpg|jpeg|png|webp|gif)(?:\?v=\d+)?$/i.test(s))return s;
+ return '';
+}
+const safeImgAttr=v=>esc(safeImageSrc(v));
+function setSafeImgSrc(img,v){const s=safeImageSrc(v);if(!img||!s)return false;img.src=s;return true}
+function safeWhatsAppUrl(v){
+ try{const u=new URL(String(v||''));
+  if(u.protocol==='https:'&&(u.hostname==='chat.whatsapp.com'||u.hostname==='wa.me'))return u.href;
+ }catch(e){}
+ return '';
+}
+function clientId(prefix){
+ try{if(crypto.randomUUID)return (prefix||'')+crypto.randomUUID()}catch(e){}
+ const b=new Uint8Array(16);crypto.getRandomValues(b);
+ return (prefix||'')+[...b].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+// CSRF: if the backend sets a readable CSRF cookie (double-submit),
+// echo it back as a header. Harmless when no such cookie exists.
+function csrfHeaders(){
+ try{
+  for(const part of document.cookie.split(';')){
+   const i=part.indexOf('=');if(i<0)continue;
+   const name=part.slice(0,i).trim();
+   if(['gymcell_csrf','gymcell-csrf','csrfToken','XSRF-TOKEN','_csrf'].includes(name)){
+    const val=decodeURIComponent(part.slice(i+1).trim());
+    if(val)return {'X-CSRF-Token':val};
+   }
+  }
+ }catch(e){}
+ return {};
+}
+// fetch with a hard timeout so a hung request cannot wedge the UI.
+async function fetchWithTimeout(url,opts={},ms=20000){
+ const ctl=('AbortController' in window)?new AbortController():null;
+ const timer=ctl?setTimeout(()=>ctl.abort(),ms):null;
+ try{return await fetch(url,{credentials:'same-origin',...opts,...(ctl?{signal:ctl.signal}:{})})}
+ finally{if(timer)clearTimeout(timer)}
+}
+
 // Mobile boxes: +91 is fixed inside the box, member types only the
 // 10-digit number (Dilip, 2026-12-30). Paste of +91/0 number is cleaned.
 const phoneDigits=v=>{let d=String(v||'').replace(/\D/g,'');if(d.length>10&&d.startsWith('91'))d=d.slice(2);if(d.length===11&&d.startsWith('0'))d=d.slice(1);return d.slice(0,10)};
@@ -71,15 +120,17 @@ async function api(body){
  const retryable=!body||['noticeAdd','noticeEdit','noticeDelete','myCertificate','trainerTaskDone','trainerTaskStart','trainerLevel','trainerBodySave'].includes(body.action);
  for(let attempt=0;attempt<2;attempt++){
   try{
-   const r=await fetch('/api/state',{method:body?'POST':'GET',cache:'no-store',
-    headers:{'Content-Type':'application/json',...(authToken?{Authorization:'Bearer '+authToken}:{})},
-    body:body?JSON.stringify({...(authToken&&!body.token?{token:authToken}:{}),...body}):undefined});
+   const big=body&&(body.image||body.screenshot||body.pdf);
+   const r=await fetchWithTimeout('/api/state',{method:body?'POST':'GET',cache:'no-store',
+    headers:{'Content-Type':'application/json',...csrfHeaders(),...(authToken?{Authorization:'Bearer '+authToken}:{})},
+    body:body?JSON.stringify({...(authToken&&!body.token?{token:authToken}:{}),...body}):undefined},big?45000:20000);
    const d=await r.json().catch(()=>({}));
-   if(d&&d.sessionRevoked&&authToken&&(!body||body.action!=='login')){
+   if(d&&d.sessionRevoked&&(!body||body.action!=='login')){
     if(r.ok){handleSessionRevoked(d);return d}
     handleSessionRevoked(null,false);
     throw new Error(sessionRevokedMessage());
    }
+   if(r.ok&&authToken&&document.cookie.split(';').some(x=>x.trim().startsWith('gymcell_csrf='))){try{localStorage.removeItem('gymcell-token')}catch(e){}authToken=''}
    if(!r.ok){
     // Kabhi-kabhi wala server error: padhne wale kaam ek baar khud dobara
     // try ho jayein (certificate download isi se rukta tha).
@@ -88,7 +139,7 @@ async function api(body){
    }
    return d;
   }catch(e){
-   const network=e instanceof TypeError;
+   const network=e instanceof TypeError||(e&&e.name==='AbortError');
    if(network&&retryable&&attempt===0){await new Promise(res=>setTimeout(res,900));continue}
    if(network)throw new Error(body&&['noticeAdd','noticeEdit'].includes(body.action)
     ?'Network problem — the request could not reach the server. Please check your internet and try again. If a notice already appears in the list, do not post it again.'
@@ -213,7 +264,7 @@ function drawFancyQr(id,text,css=168){
  const el=$(id);if(!el||el.dataset.done||!window.QRCode)return;
  el.dataset.done=1;
  const cached=fancyQrCache.get(text);
- if(cached){const img=document.createElement('img');img.src=cached;img.className='fancy-qr-img';img.alt='Member QR code';el.appendChild(img);return}
+ if(cached){const img=document.createElement('img');if(!setSafeImgSrc(img,cached))return;img.className='fancy-qr-img';img.alt='Member QR code';el.appendChild(img);return}
  let qr;
  try{
   const tmp=document.createElement('div');tmp.style.display='none';document.body.appendChild(tmp);
@@ -414,7 +465,7 @@ async function doLogin(){
  if(!/^\d{4}$/.test(memberPin))return show('Enter your 4-digit PIN.',false);
  busyLogin=true;
  try{const d=await api({action:'login',phone,memberPin});
-  authToken=d.token;try{localStorage.setItem('gymcell-token',authToken)}catch(e){}
+  authToken=d.token||'';try{localStorage.removeItem('gymcell-token')}catch(e){} // HttpOnly cookie is the remembered login; token stays memory-only
   S=d.state;selected=S.me?S.me.id:null;$('lPin').value='';render();if(window.ensureChatKey)ensureChatKey();
   if(window.resyncMemberPush)resyncMemberPush();
   if(S.me)showLoginGreeting();else show('✅ Welcome, member! You are logged in.');
@@ -423,7 +474,10 @@ async function doLogin(){
 }
 async function doLogout(){
  try{const d=await api({action:'logout'});if(d.state)S=d.state}catch(e){}
- authToken='';selected=null;profileFormDirty=false;closeChatThread();try{localStorage.removeItem('gymcell-token')}catch(e){}
+ authToken='';selected=null;profileFormDirty=false;closeChatThread();
+ if(window.clearChatSessionState)try{clearChatSessionState()}catch(e){}
+ for(const k of Object.keys(photoImages))delete photoImages[k];
+ try{localStorage.removeItem('gymcell-token')}catch(e){}
  if($('profile'))showSection('profile');
  render();show('Logged out. Member data is now hidden on this device.');
 }
@@ -436,7 +490,7 @@ function applyLocks(){
  if(lb&&lf){lb.style.display=me()?'':'none';lf.style.display=me()?'none':'';
   if(me())$('loggedInText').textContent='✅ Logged in as '+S.me.name+(S.me.batch?' • Batch '+S.me.batch:'')+' • '+S.me.shift+' shift. Your login stays saved on this device for 30 days.'}
  const pa=$('gPostingAs');
- if(pa)pa.textContent=me()?('Posting as '+S.me.name+'. Your pic appears in the Gallery right away and disappears after 24 hours.')
+ if(pa)pa.textContent=me()?('Posting as '+S.me.name+'. Your pic appears in the Gallery right away and is removed from the Gallery after 24 hours.')
   :'Only approved GYM CELL members can post a pic.';
 }
 
@@ -570,21 +624,25 @@ async function cancelProfileUpdate(){
   show('Profile update request cancelled.');
  }catch(e){show(e.message,false)}
 }
+let maintImagesBusy=false;
 async function loadMaintImages(){
+ if(maintImagesBusy)return;maintImagesBusy=true;
+ try{
  // Maintenance/complaint photos load one by one with login, never in state.
  for(const img of document.querySelectorAll('img[data-maint-img]:not([src])')){
-  try{const r=await fetch('/api/state?maintImg='+encodeURIComponent(img.dataset.maintImg),
-    {headers:authToken?{Authorization:'Bearer '+authToken}:{}});
-   if(r.ok)img.src=URL.createObjectURL(await r.blob());}catch(e){}
+  try{const r=await fetchWithTimeout('/api/state?maintImg='+encodeURIComponent(img.dataset.maintImg),
+    {headers:{...csrfHeaders(),...(authToken?{Authorization:'Bearer '+authToken}:{})}});
+   if(r.ok)setSafeImgSrc(img,URL.createObjectURL(await r.blob()));}catch(e){}
  }
  for(const img of document.querySelectorAll('img[data-complaint-img]:not([src])')){
   try{const d=await api({action:'complaintImage',id:img.dataset.complaintImg,pin:pin(),adminToken});
-   if(d.image)img.src=d.image;}catch(e){}
+   if(d.image)setSafeImgSrc(img,d.image);}catch(e){}
  }
  for(const img of document.querySelectorAll('img[data-bug-img]:not([src])')){
   try{const d=await api({action:'bugImage',id:img.dataset.bugImg,pin:pin(),adminToken});
-   if(d.image)img.src=d.image;}catch(e){}
+   if(d.image)setSafeImgSrc(img,d.image);}catch(e){}
  }
+ }finally{maintImagesBusy=false}
 }
 // Round Profile button (Dilip, 2026-12-31): bottom navigation ke
 // last mein gol icon-only button; login member ki photo ho to wahi
@@ -625,8 +683,9 @@ function render(){
  $('membersHeading').textContent=`Members (${S.members.length})`;
  $('membersShowing').textContent=`Showing ${fm.length} of ${S.members.length} members`;
  $('allMembers').innerHTML=fm.length?fm.map(m=>memberCard(m,false)).join(''):(S.members.length?'<p class="muted">No members match this filter.</p>':'<p class="muted">No members yet.</p>');
- $('noticeList').innerHTML=S.notices.length?S.notices.map(n=>`<div class="card${n.pinned?' pinned-notice':''}">${n.pinned?'<span class="pin-badge">📌 Pinned</span>':''}<b>${esc(n.title)}</b><p>${esc(n.message)}</p>${n.hasImage?`<img class="notice-img" src="/api/state?noticeImg=${esc(n.id)}" alt="${esc(n.title)}" loading="lazy" onclick="openNoticeImage(this.src)">`:''}${n.pdf?pdfCardHtml(n):''}<span class="muted">Posted by ${esc(n.postedBy||n.by)} • ${fmt(n.createdAt)}${n.hasImage?' • Tap image to enlarge':''}</span></div>`).join(''):'<p class="muted">No notices yet.</p>';
- $('waBox').innerHTML=S.settings.whatsappLink?`<a class="btn green" style="display:block;text-align:center;text-decoration:none" href="${esc(S.settings.whatsappLink)}" target="_blank" rel="noopener">Join WhatsApp Group</a>`:'<p class="muted">WhatsApp group link coming soon.</p>';
+ $('noticeList').innerHTML=S.notices.length?S.notices.map(n=>`<div class="card${n.pinned?' pinned-notice':''}">${n.pinned?'<span class="pin-badge">📌 Pinned</span>':''}<b>${esc(n.title)}</b><p>${esc(n.message)}</p>${n.hasImage?`<img class="notice-img" src="/api/state?noticeImg=${encodeURIComponent(n.id)}" alt="${esc(n.title)}" loading="lazy" onclick="openNoticeImage(this.src)">`:''}${n.pdf?pdfCardHtml(n):''}<span class="muted">Posted by ${esc(n.postedBy||n.by)} • ${fmt(n.createdAt)}${n.hasImage?' • Tap image to enlarge':''}</span></div>`).join(''):'<p class="muted">No notices yet.</p>';
+ const waUrl=safeWhatsAppUrl(S.settings.whatsappLink);
+ $('waBox').innerHTML=waUrl?`<a class="btn green" style="display:block;text-align:center;text-decoration:none" href="${esc(waUrl)}" target="_blank" rel="noopener noreferrer">Join WhatsApp Group</a>`:'<p class="muted">WhatsApp group link coming soon.</p>';
  drawFancyAppQr();
  renderMyAttendance();updateMarkBtn();syncAutoExit();
  renderWorkout();renderDashboard();renderGallery();if(window.renderChatList)renderChatList();renderRecords();renderMaintenance();renderEquipment();updateAdminBadge();if(window.renderTrainer)renderTrainer();
@@ -858,7 +917,7 @@ function renderGallery(){
  const list=S.photos||[];
  $('galleryFeed').innerHTML=list.length?`<div class="gallery-grid">${list.map(ph=>`
  <div class="photo-card">
- ${photoImages[ph.id]?`<img src="${photoImages[ph.id]}" alt="Gym pic by ${esc(ph.name)}" loading="lazy" onclick="openNoticeImage(this.src)">`:`<div class="photo-ph" id="ph-${esc(ph.id)}">📸 Loading…</div>`}
+ ${safeImageSrc(photoImages[ph.id])?`<img src="${safeImgAttr(photoImages[ph.id])}" alt="Gym pic by ${esc(ph.name)}" loading="lazy" onclick="openNoticeImage(this.src)">`:`<div class="photo-ph" id="ph-${esc(ph.id)}">📸 Loading…</div>`}
  <div class="photo-meta"><b>${esc(ph.name)}</b>
  ${ph.caption?`<div class="photo-cap">${esc(ph.caption)}</div>`:''}
  <span class="muted">${fmt(ph.createdAt)}</span>
@@ -875,13 +934,14 @@ async function loadPhotoImages(){
   photoLoading[ph.id]=1;
   try{
    let d;
-   try{d=await api({action:'photoGet',id:ph.id,...(adminUnlocked?{pin:pin()}:{})})}
-   catch(e1){await new Promise(r=>setTimeout(r,800));d=await api({action:'photoGet',id:ph.id,...(adminUnlocked?{pin:pin()}:{})})}
+   try{d=await api({action:'photoGet',id:ph.id,...(adminUnlocked?{pin:pin(),adminToken}:{})})}
+   catch(e1){await new Promise(r=>setTimeout(r,800));d=await api({action:'photoGet',id:ph.id,...(adminUnlocked?{pin:pin(),adminToken}:{})})}
+   if(!safeImageSrc(d.image))throw new Error('bad image');
    photoImages[ph.id]=d.image;
    const el=$('ph-'+ph.id);
-   if(el){const img=document.createElement('img');img.src=d.image;img.alt='Gym pic by '+ph.name;
+   if(el){const img=document.createElement('img');setSafeImgSrc(img,d.image);img.alt='Gym pic by '+ph.name;
     img.loading='lazy';img.onclick=()=>openNoticeImage(d.image);el.replaceWith(img)}
-   document.querySelectorAll('[data-photo-thumb="'+ph.id+'"]').forEach(t=>{t.src=d.image});
+   document.querySelectorAll('[data-photo-thumb="'+CSS.escape(ph.id)+'"]').forEach(t=>{setSafeImgSrc(t,d.image)});
   }catch(e){const el=$('ph-'+ph.id);if(el)el.textContent='📸 Photo could not load — reopen Gallery to retry'}
   delete photoLoading[ph.id];
  }
@@ -905,7 +965,7 @@ async function galleryPhotoChosen(input){
  $('gPhotoPreview').innerHTML='<p class="muted">Compressing photo…</p>';
  try{
   pendingGalleryImage=await fileToNoticeImage(file,800,260000);
-  $('gPhotoPreview').innerHTML=`<img src="${pendingGalleryImage}" alt="Selected photo preview">
+  $('gPhotoPreview').innerHTML=`<img src="${safeImgAttr(pendingGalleryImage)}" alt="Selected photo preview">
   <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="clearGalleryPhoto()">Remove photo</button></div>
   <p class="muted">Photo is ready. When you post it, it will appear in the Gallery right away.</p>`;
  }catch(e){pendingGalleryImage='';input.value='';$('gPhotoPreview').innerHTML='';show(e.message,false)}
@@ -922,9 +982,9 @@ async function sendPhoto(){
   // Nayi photo turant feed mein dikhe: apni bheji hui image hi cache
   // mein rakh do, server se dobara load hone ka intezaar na ho.
   const mine=(S.photos||[]).find(ph=>me()&&ph.memberId===S.me.id);
-  if(mine)photoImages[mine.id]=postedImage;
+  if(mine&&safeImageSrc(postedImage))photoImages[mine.id]=postedImage;
   render();$('gCaption').value='';clearGalleryPhoto();
-  show('✅ Photo posted — live in the Gallery! It will disappear after 24 hours.');
+  show('✅ Photo posted — live in the Gallery! It will be removed from the Gallery after 24 hours.');
  }catch(e){show(e.message,false)}
  busyPhoto=false;
 }
@@ -985,7 +1045,7 @@ function renderMyAttendance(){
   <p class="my-att-note">${esc(S.me.name)} • In since ${fmt(o.inAt)} • ${fmtDuration(Date.now()-new Date(o.inAt))} in the gym</p>
   <button class="exit-btn" id="exitBtn" onclick="markAttendance()">🚪 EXIT / MARK OUT</button>
   <p class="my-att-note">Exit can be marked from anywhere — no location needed. If you leave the gym area with the app open, your exit is marked automatically.</p>
-  <p class="my-att-note" id="autoExitNote"></p></div>`;
+  <p class="my-att-note" id="autoExitNote">📍 Location watch is ON while the app is open: if you stay more than 80 m from the gym for about 90 seconds, your exit is marked automatically.</p></div>`;
  }else{
   const sw=shiftWindowStatus();
   box.innerHTML=`<div class="my-att out"><div class="my-att-status">You are not IN yet</div>
@@ -1047,7 +1107,7 @@ async function markAttendance(){
  $('markBtn').textContent='📍 Checking location…';
  navigator.geolocation.getCurrentPosition(async pos=>{
    const prevStreak=streakOfMember(selected);
-   try{const d=await api({action:'attendance',memberId:selected,lat:pos.coords.latitude,lng:pos.coords.longitude});
+   try{const d=await api({action:'attendance',memberId:selected,lat:pos.coords.latitude,lng:pos.coords.longitude,accuracy:pos.coords.accuracy});
      S=d.state;render();show(cheerInMessage(d.member,prevStreak));
      // Dilip, 2026-12-31: attendance IN hote hi MY TRAINER samne, taki
      // member trainer ki help le sake. Success toast upar dikhta rahega.
@@ -1093,7 +1153,7 @@ function onGeoPos(pos){
   if(Date.now()-outsideSince>=AUTO_EXIT_MS)doAutoExit();
  }else if(d<=60){
   outsideSince=0;
-  if(note)note.textContent='';
+  if(note)note.textContent='📍 Location watch is ON while the app is open — you are at the gym. Exit marks automatically about 90 seconds after you leave the area.';
  }
 }
 function startAutoExitWatch(){

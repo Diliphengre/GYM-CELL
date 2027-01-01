@@ -1,1 +1,19 @@
-{"dependencies":{"@vercel/blob":"^2.0.0"},"name":"gym-cell-gmc-barmer","private":true,"type":"module"}
+{
+  "dependencies": {
+    "@vercel/blob": "^2.0.0"
+  },
+  "description": "GYM CELL — Government Medical College, Barmer. Member PWA with attendance, records, My Trainer and admin panel, deployed on Vercel.",
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "name": "gym-cell-gmc-barmer",
+  "private": true,
+  "scripts": {
+    "assets": "node scripts/asset-inventory.mjs",
+    "check": "node --check sw.js && node -e \"for (const f of ['vercel.json','manifest.json','package.json']) JSON.parse(require('fs').readFileSync(f,'utf8')); console.log('JSON OK')\"",
+    "test": "node --test \"tests/*.test.js\""
+  },
+  "type": "module",
+  "version": "2.0.0"
+}

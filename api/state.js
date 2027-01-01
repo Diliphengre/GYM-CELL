@@ -11,23 +11,62 @@ const GYM = { lat: 25.8279574, lng: 71.4003976, radius: 50 };
 // Default weekly workout plan (admin can edit each day from the Admin tab;
 // edits are stored in state.workout and merged over these defaults).
 
-const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
+const uid = () => crypto.randomUUID();
 const clean = (v, n = 120) => String(v ?? '').trim().slice(0, n);
 const dayIST = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 const prevDay = day => { const d = new Date(day + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
-const { DEFAULT_WORKOUT, WORKOUT_DAYS, workoutPlan, empty, load, PHOTO_TTL_MS, prunePhotos, save, distM, streakOf, bestStreakOf, nextDay, weekOf, memberStats, currentCompetition, leaderboard, myCompetition, streakChampions, ABUSIVE, squeeze, abusiveHit, b64url, fromB64url, cborDecode, coseToJwk, rpIdOf, checkClientData, takeChallenge, newChallenge, adminTokenOk, addNotification, unreadCount, feedbackUnreadCount, bugUnreadCount, hkdfExpand, hkdfExtract, vapidJwt, encryptPush, sendPushes, sendMemberChatPush, sendMemberFeedbackPush, sendMemberBugPush, joinWindowOpen, publicSettings, adminStatePayload, counts, chatPair, chatWrapKey, wrapChatPriv, unwrapChatPriv, validPubJwk, chatSummary, chatThreadMsgs, markChatDelivered, pruneChats, sortedNotices, escHtml, trainerOf, trainerPayload, publicState } = createHelpers({ PATH, GYM, uid, dayIST, prevDay });
+const { DEFAULT_WORKOUT, WORKOUT_DAYS, workoutPlan, empty, load, PHOTO_TTL_MS, prunePhotos, save, distM, streakOf, bestStreakOf, nextDay, weekOf, memberStats, currentCompetition, leaderboard, myCompetition, streakChampions, ABUSIVE, squeeze, abusiveHit, b64url, fromB64url, cborDecode, coseToJwk, rpIdOf, checkClientData, takeChallenge, newChallenge, adminTokenOk, adminSessionOf, validPushSub, deleteBlobs, addNotification, unreadCount, feedbackUnreadCount, bugUnreadCount, hkdfExpand, hkdfExtract, vapidJwt, encryptPush, sendPushes, sendMemberChatPush, sendMemberFeedbackPush, sendMemberBugPush, joinWindowOpen, publicSettings, adminStatePayload, counts, chatPair, chatWrapKey, wrapChatPriv, unwrapChatPriv, validPubJwk, chatSummary, chatThreadMsgs, markChatDelivered, pruneChats, sortedNotices, escHtml, trainerOf, trainerPayload, publicState } = createHelpers({ PATH, GYM, uid, dayIST, prevDay });
 
 const phone10 = v => String(v || '').replace(/\D/g, '').slice(-10);
-const hashPin = (pin, salt) => crypto.createHash('sha256').update(salt + ':' + pin).digest('hex');
+// PIN / email-code hashing (audit fix): scrypt slow KDF for everything
+// new. Legacy salted-SHA256 hashes still verify, and are transparently
+// upgraded to scrypt on the next successful login / admin verify /
+// PIN set, so nobody is locked out by the change. Successful verifies
+// are cached briefly in-process (admin actions re-check the PIN), the
+// cache key is a hash, never the PIN itself.
+const SCRYPT = { N: 16384, r: 8, p: 1, keylen: 32 };
+const legacyHashPin = (pin, salt) => crypto.createHash('sha256').update(salt + ':' + pin).digest('hex');
 function pinFields(pin) {
-  const salt = crypto.randomBytes(12).toString('hex');
-  return { pinSalt: salt, pinHash: hashPin(pin, salt) };
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(String(pin), salt, SCRYPT.keylen,
+    { N: SCRYPT.N, r: SCRYPT.r, p: SCRYPT.p, maxmem: 64 * 1024 * 1024 }).toString('hex');
+  return { pinSalt: salt, pinHash: `scrypt$${SCRYPT.N}$${SCRYPT.r}$${SCRYPT.p}$${derived}` };
 }
+const pinNeedsUpgrade = person => !!(person && person.pinHash && person.pinSalt &&
+  !String(person.pinHash).startsWith('scrypt$'));
+const pinVerifyCache = new Map();
 function pinOk(person, pin) {
   if (!person || !person.pinHash || !person.pinSalt) return false;
-  const a = Buffer.from(hashPin(String(pin || ''), person.pinSalt));
-  const b = Buffer.from(person.pinHash);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
+  const value = String(pin || '');
+  const cacheKey = crypto.createHash('sha256')
+    .update(person.pinSalt + ':' + person.pinHash + ':' + value).digest('hex');
+  const cached = pinVerifyCache.get(cacheKey);
+  if (cached && cached > Date.now()) return true;
+  let ok = false;
+  const stored = String(person.pinHash);
+  if (stored.startsWith('scrypt$')) {
+    const parts = stored.split('$');
+    const N = Number(parts[1]), r = Number(parts[2]), pp = Number(parts[3]);
+    const expected = Buffer.from(parts[4] || '', 'hex');
+    // Bound parameters so a corrupt/tampered record cannot DoS login.
+    if (parts.length === 5 && Number.isInteger(N) && N >= 1024 && N <= 65536 && (N & (N - 1)) === 0 &&
+        r >= 1 && r <= 16 && pp >= 1 && pp <= 4 && expected.length >= 16 && expected.length <= 64) {
+      try {
+        const derived = crypto.scryptSync(value, person.pinSalt, expected.length,
+          { N, r, p: pp, maxmem: 128 * 1024 * 1024 });
+        ok = crypto.timingSafeEqual(derived, expected);
+      } catch { ok = false; }
+    }
+  } else {
+    const a = Buffer.from(legacyHashPin(value, person.pinSalt));
+    const b = Buffer.from(stored);
+    ok = a.length === b.length && crypto.timingSafeEqual(a, b);
+  }
+  if (ok) {
+    if (pinVerifyCache.size > 200) pinVerifyCache.clear();
+    pinVerifyCache.set(cacheKey, Date.now() + 60 * 1000);
+  }
+  return ok;
 }
 // Admin PIN: env var until changed in-app, then salted hash in state
 // (Dilip, 2026-12-30 — change needs old PIN + emailed code).
@@ -36,6 +75,98 @@ function adminPinOk(s, pin) {
     return pinOk({ pinHash: s.adminPinHash, pinSalt: s.adminPinSalt }, pin);
   return !!(process.env.ADMIN_PIN && String(pin || '') === process.env.ADMIN_PIN);
 }
+// Upgrade a legacy admin hash in place after a successful verify.
+// Returns true when state changed (caller saves). The env-var fallback
+// is never frozen into state, so rotating ADMIN_PIN still works.
+function upgradeAdminPinHash(s, pin) {
+  if (s && pinNeedsUpgrade({ pinHash: s.adminPinHash, pinSalt: s.adminPinSalt }) && adminPinOk(s, pin)) {
+    const f = pinFields(String(pin));
+    s.adminPinHash = f.pinHash; s.adminPinSalt = f.pinSalt;
+    return true;
+  }
+  return false;
+}
+// --- Member session cookie + CSRF (audit fix) ---
+// Login sets an HttpOnly cookie (JS cannot read it) plus a readable
+// CSRF cookie. Bearer/body tokens keep working for the installed
+// Android app and old copies; CSRF is required only when the cookie
+// alone authenticated a state-changing member action, because an
+// explicit Authorization header cannot be forged cross-site.
+const SESSION_COOKIE = 'gymcell_session';
+const CSRF_COOKIE = 'gymcell_csrf';
+const csrfForToken = raw => crypto.createHash('sha256').update('gymcell-csrf:' + String(raw)).digest('hex');
+function parseCookies(req) {
+  const out = {};
+  for (const part of String(req.headers.cookie || '').split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return out;
+}
+function setSessionCookies(req, res, raw) {
+  const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+  const secure = proto === 'https' || (!proto && !/^(localhost|127\.)/.test(String(req.headers.host || '')));
+  const base = '; Path=/; SameSite=Lax; Max-Age=' + (30 * 24 * 3600) + (secure ? '; Secure' : '');
+  res.setHeader('Set-Cookie', [
+    SESSION_COOKIE + '=' + encodeURIComponent(raw) + base + '; HttpOnly',
+    CSRF_COOKIE + '=' + csrfForToken(raw) + base,
+  ]);
+}
+function clearSessionCookies(req, res) {
+  const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+  const secure = proto === 'https' || (!proto && !/^(localhost|127\.)/.test(String(req.headers.host || '')));
+  const base = '; Path=/; SameSite=Lax; Max-Age=0' + (secure ? '; Secure' : '');
+  res.setHeader('Set-Cookie', [SESSION_COOKIE + '=' + base + '; HttpOnly', CSRF_COOKIE + '=' + base]);
+}
+// --- Lockout buckets (audit fix) ---
+// Primary key combines IP + account so one attacker (or one shared
+// college NAT address) cannot easily lock the real owner out from
+// everywhere; a second, much higher-threshold account/IP bucket still
+// stops IP-rotating brute force. Keys are hashed, buckets self-clean.
+const bucketKey = (...parts) => crypto.createHash('sha256').update(parts.join('|')).digest('hex').slice(0, 32);
+function pruneFailBuckets(store) {
+  const now = Date.now();
+  for (const k of Object.keys(store))
+    if (!(store[k].until > now) && now - (store[k].at || 0) > 24 * 3600 * 1000) delete store[k];
+  const keys = Object.keys(store);
+  if (keys.length > 500) for (const k of keys.slice(0, keys.length - 500)) delete store[k];
+}
+const failLockLeft = (store, key) => {
+  const f = store[key];
+  return f && f.until > Date.now() ? Math.ceil((f.until - Date.now()) / 1000) : 0;
+};
+function recordFail(store, key, threshold) {
+  const now = Date.now();
+  let f = store[key] || { n: 0, until: 0, level: 0, since: now };
+  if (now - (f.since || now) > 3600 * 1000 && !(f.until > now)) f = { n: 0, until: 0, level: f.level || 0, since: now };
+  f.n = (f.n || 0) + 1; f.at = now;
+  if (f.n >= threshold) {
+    f.level = (f.level || 0) + 1; f.n = 0; f.since = now;
+    f.until = now + Math.min(30, 5 * f.level) * 60 * 1000;
+  }
+  store[key] = f;
+  pruneFailBuckets(store);
+  return f;
+}
+// --- Public-action rate limit + honeypot (audit fix) ---
+// Hashed per-IP (or per-member when logged in) fixed-window buckets in
+// state with cleanup. Limits are generous for a shared college NAT;
+// they stop scripted flooding, not a hostel full of real students.
+function publicRateOk(s, action, who, limit, windowMs) {
+  if (!s.publicRate || typeof s.publicRate !== 'object') s.publicRate = {};
+  const now = Date.now();
+  for (const k of Object.keys(s.publicRate))
+    if (s.publicRate[k].resetAt <= now) delete s.publicRate[k];
+  const key = bucketKey(action, who);
+  const bucket = s.publicRate[key] || { n: 0, resetAt: now + windowMs };
+  if (bucket.n >= limit) { s.publicRate[key] = bucket; return false; }
+  bucket.n++;
+  s.publicRate[key] = bucket;
+  const keys = Object.keys(s.publicRate);
+  if (keys.length > 500) for (const k of keys.slice(0, keys.length - 500)) delete s.publicRate[k];
+  return true;
+}
+const honeypotHit = b => typeof b.website === 'string' && b.website.trim().length > 0;
 const validPin = pin => /^\d{4}$/.test(String(pin || ''));
 // Single active member session (Dilip, 2026-12-31): a member account stays
 // logged in on only ONE device. A successful manual login on a new device
@@ -141,9 +272,10 @@ export default async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       const s0 = await load();
+      const cookieTok = parseCookies(req)[SESSION_COOKIE] || '';
       const picId = req.query && req.query.pic;
       if (picId) {
-        const tok2 = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+        const tok2 = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '') || cookieTok;
         if (!authSession(s0, tok2)) return res.status(403).json(sessionWasRevoked(s0, tok2)
           ? { error: SESSION_REVOKED_MSG, code: 'SESSION_REVOKED', sessionRevoked: true } : { error: 'Members only.' });
         const member = (s0.members || []).find(m => m.id === String(picId));
@@ -176,12 +308,31 @@ export default async function handler(req, res) {
       }
       const maintImgId = req.query && req.query.maintImg;
       if (maintImgId) {
-        const tokM = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+        const tokM = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '') || cookieTok;
         if (!authSession(s0, tokM)) return res.status(403).json(sessionWasRevoked(s0, tokM)
           ? { error: SESSION_REVOKED_MSG, code: 'SESSION_REVOKED', sessionRevoked: true } : { error: 'Members only.' });
         const entry = (s0.maintenance || []).find(m => m.id === String(maintImgId));
         if (!entry || !entry.image) return res.status(404).json({ error: 'Photo not found.' });
         return sendDataImage(entry.image);
+      }
+      const galleryImgId = req.query && req.query.galleryImg;
+      if (galleryImgId) {
+        const tokG = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '') || cookieTok;
+        if (!authSession(s0, tokG)) return res.status(403).json(sessionWasRevoked(s0, tokG)
+          ? { error: SESSION_REVOKED_MSG, code: 'SESSION_REVOKED', sessionRevoked: true } : { error: 'Members only.' });
+        const ph = (s0.photos || []).find(x => x.id === String(galleryImgId));
+        if (!ph) return res.status(404).json({ error: 'Photo not found.' });
+        if (ph.imagePath) {
+          const r = await get(ph.imagePath, { access: 'private', useCache: false });
+          if (!r || r.statusCode !== 200) return res.status(404).json({ error: 'Photo not found.' });
+          const buf = Buffer.from(await new Response(r.stream).arrayBuffer());
+          res.setHeader('Content-Type', ph.imageType || 'image/jpeg');
+          res.setHeader('X-Content-Type-Options', 'nosniff');
+          res.setHeader('Cache-Control', 'private, no-store');
+          return res.status(200).send(buf);
+        }
+        if (ph.image) return sendDataImage(ph.image);
+        return res.status(404).json({ error: 'Photo not found.' });
       }
       const pdfId = req.query && req.query.pdf;
       if (pdfId) {
@@ -196,8 +347,11 @@ export default async function handler(req, res) {
         res.setHeader('Content-Disposition', 'inline; filename="' + String(notice.pdf.name || 'notice.pdf').replace(/"/g, '') + '"');
         return res.status(200).send(buf);
       }
-      const tok = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+      const tok = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '') || cookieTok;
       const sess0 = authSession(s0, tok);
+      // Legacy Bearer login migration: set HttpOnly cookie so the
+      // frontend can delete the localStorage token after this load.
+      if (sess0 && tok && tok !== cookieTok) setSessionCookies(req, res, tok);
       if (sess0 && markChatDelivered(s0, sess0.member)) await save(s0);
       const stateOut = publicState(s0, sess0 ? sess0.member : null);
       // Old device refresh: tell it clearly it was logged out from
@@ -211,14 +365,14 @@ export default async function handler(req, res) {
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
     const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
     const s = await load();
-    const admin = () => adminPinOk(s, b.pin) || adminTokenOk(s, b.adminToken);
+    const admin = () => adminPinOk(s, b.pin) || !!adminSessionOf(s, b.adminToken);
     // Admin PIN rate limit on the server (review fix): the PIN pad lock
     // is only on the phone, direct API guesses must also stop.
     const clientIp = String(req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || 'unknown').split(',')[0].trim().slice(0, 60);
     if (!s.adminFails || typeof s.adminFails !== 'object') s.adminFails = {};
-    const adminLockLeft = () => { const f = s.adminFails[clientIp];
-      return f && f.until > Date.now() ? Math.ceil((f.until - Date.now()) / 1000) : 0; };
-    const token = b.token || String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+    const explicitToken = b.token || String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+    const token = explicitToken || parseCookies(req)[SESSION_COOKIE] || '';
+    const cookieAuth = !explicitToken && !!token;
     const authSess = authSession(s, token);
     const me = authSess ? authSess.member : null;
     const revokedHere = !me && sessionWasRevoked(s, token);
@@ -234,7 +388,16 @@ export default async function handler(req, res) {
     // name + time on the item itself, in Recent admin actions, and in
     // Notifications (no push for your own action).
     const ADMIN_NAMES = ['Dilip Hengre', 'Dr. Anoop Singh Gurjar', 'Dr. Yog Prakash Bairwa'];
-    const adminName = () => ADMIN_NAMES.includes(clean(b.adminName, 60)) ? clean(b.adminName, 60) : 'Admin';
+    // Identity bound into the admin token session wins over whatever
+    // the client claims; PIN-only fallback keeps the chosen name.
+    const adminSession = adminSessionOf(s, b.adminToken);
+    const adminName = () => {
+      if (adminSession && ADMIN_NAMES.includes(adminSession.identity)) return adminSession.identity;
+      return ADMIN_NAMES.includes(clean(b.adminName, 60)) ? clean(b.adminName, 60) : 'Admin';
+    };
+    const adminFailKeys = [bucketKey('admin', clientIp, adminName()), bucketKey('admin-ip', clientIp)];
+    const adminLockLeft = () => Math.max(failLockLeft(s.adminFails, adminFailKeys[0]),
+      failLockLeft(s.adminFails, adminFailKeys[1]));
     const logAdmin = (text) => {
       if (!Array.isArray(s.adminLog)) s.adminLog = [];
       const at = new Date().toISOString();
@@ -247,39 +410,54 @@ export default async function handler(req, res) {
     // Count wrong Admin PIN guesses before the action runs (awaited, so
     // parallel guesses cannot slip past the counter as easily).
     const ADMIN_ACTIONS = new Set(['complaintApprove','complaintReject','complaintImage','adminState',
-      'adminRegOptions','adminRegVerify','adminCredDelete','profileUpdateDecide','chatUnblock',
+      'adminRegOptions','adminRegVerify','adminCredDelete','profileUpdateDecide','adminChatUnblock','adminPinAuth','adminTokenRevoke','adminBindIdentity',
       'editMemberPhone','approve','reject','addMember','deleteMember','memberPinReset','noticeAdd',
       'noticeEdit','noticePin','noticeDelete','maintenanceAdd','maintenanceEdit','maintenanceDelete',
       'equipmentAdd','equipmentEdit','equipmentDelete','workoutSave','workoutReset','photoDelete',
       'setWhatsapp','setJoinWindow','notifMarkRead','pushSubscribe','pushUnsubscribe','pushTest','adminEmailTest',
       'adminPinChangeRequest','adminPinChangeConfirm','dangerDelete','dangerView','photoGet','complaintDelete','feedbackDelete','feedbackMarkSeen','feedbackReply','bugImage','bugStatus','bugReply','bugDelete']);
-    if (ADMIN_ACTIONS.has(b.action) && b.pin && !adminTokenOk(s, b.adminToken)) {
+    if (ADMIN_ACTIONS.has(b.action) && b.pin && !adminSession) {
       const left = adminLockLeft();
       if (left) return res.status(429).json({ error: 'Too many wrong PIN tries. Please wait ' + left + ' seconds and try again.' });
       if (!adminPinOk(s, b.pin)) {
-        const f = s.adminFails[clientIp] || { n: 0, until: 0, level: 0 };
-        f.n = (f.n || 0) + 1;
-        if (f.n >= 5) { f.level = (f.level || 0) + 1; f.n = 0;
-          f.until = Date.now() + Math.min(30, 5 * f.level) * 60 * 1000; }
-        f.at = Date.now(); s.adminFails[clientIp] = f;
-        const keys = Object.keys(s.adminFails);
-        if (keys.length > 200) for (const k of keys.slice(0, keys.length - 200)) delete s.adminFails[k];
+        recordFail(s.adminFails, adminFailKeys[0], 5);
+        recordFail(s.adminFails, adminFailKeys[1], 20);
         await save(s);
         return res.status(403).json({ error: 'Wrong admin PIN.' });
       }
-      if (s.adminFails[clientIp]) delete s.adminFails[clientIp];
+      delete s.adminFails[adminFailKeys[0]];
+      // Transparent scrypt upgrade; save now so read-only admin
+      // actions (adminState) also persist it.
+      if (upgradeAdminPinHash(s, b.pin)) await save(s);
+    }
+    // CSRF: only cookie-authenticated member mutations need the
+    // double-submit header/field. Bearer/body-token and PIN/admin
+    // requests are not forgeable cross-site and stay compatible.
+    const CSRF_ACTIONS = new Set(['logout', 'attendance', 'complaintAdd', 'feedbackAdd', 'bugAdd',
+      'feedbackReplySeen', 'bugReplySeen', 'chatPreKey', 'chatKeyClaim', 'chatKeySet',
+      'memberPushSubscribe', 'memberPushUnsubscribe', 'chatAbuseReport', 'chatBlock', 'chatUnblock',
+      'chatRequestDecide', 'chatSend', 'chatThread', 'profileUpdateRequest', 'profileUpdateCancel',
+      'profilePicSet', 'profilePicRemove', 'photoAdd', 'photoLike', 'trainerSetAdd', 'trainerSetDelete',
+      'trainerBodySave', 'trainerWater', 'trainerLevel', 'trainerTaskStart', 'trainerTaskDone']);
+    if (cookieAuth && me && CSRF_ACTIONS.has(b.action)) {
+      const sent = String(req.headers['x-csrf-token'] || b.csrfToken || '');
+      const expected = csrfForToken(token);
+      const sentBuf = Buffer.from(sent), expBuf = Buffer.from(expected);
+      if (sentBuf.length !== expBuf.length || !crypto.timingSafeEqual(sentBuf, expBuf))
+        return res.status(403).json({ error: 'Session check failed. Please reopen the app and try again.', code: 'CSRF' });
     }
     // Single active session: a revoked (old-device) token gets no member
     // action at all. Login/join/logout and Admin actions (own PIN/Face ID)
     // are exempt, so the member can login again and Admin is unaffected.
-    const REVOKED_EXEMPT = new Set(['login', 'join', 'logout', 'setPin',
+    const REVOKED_EXEMPT = new Set(['login', 'join', 'logout', 'setPin', 'adminPinAuth', 'adminTokenRevoke',
       'adminAuthOptions', 'adminAuthVerify', 'adminRegOptions', 'adminRegVerify',
-      'adminCredDelete', 'adminState', 'adminEmailTest', 'adminPinChangeRequest',
+      'adminBindIdentity', 'adminCredDelete', 'adminState', 'adminEmailTest', 'adminPinChangeRequest',
       'adminPinChangeConfirm', 'adminPinForgotRequest', 'adminPinForgotConfirm']);
     if (revokedHere && !REVOKED_EXEMPT.has(b.action) && !ADMIN_ACTIONS.has(b.action))
       return res.status(403).json({ error: SESSION_REVOKED_MSG, code: 'SESSION_REVOKED', sessionRevoked: true });
     switch (b.action) {
       case 'join': {
+        if (honeypotHit(b)) return res.status(200).json({ ok: true, state: publicState(s, me) });
         if (!joinWindowOpen(s))
           return res.status(403).json({ error: 'Join window is closed. New join requests are not being accepted right now.' });
         if (s.joinRequests.filter(r => r.status === 'pending').length >= 100)
@@ -289,6 +467,8 @@ export default async function handler(req, res) {
         if (phoneTaken(s, p.phone))
           return res.status(400).json({ error: 'This mobile number is already registered.' });
         if (!validPin(b.memberPin)) return res.status(400).json({ error: 'Create a 4-digit PIN (numbers only). You will use it with your mobile number to login.' });
+        if (!publicRateOk(s, 'join', clientIp, 20, 3600 * 1000))
+          return res.status(429).json({ error: 'Too many join requests from this network. Please wait some time and try again.' });
         s.joinRequests.push({ id: uid(), ...p, ...pinFields(String(b.memberPin)), status: 'pending', createdAt: new Date().toISOString() });
         const decidedReq = s.joinRequests.filter(r => r.status !== 'pending');
         if (decidedReq.length > 100) { const drop = new Set(decidedReq.slice(0, decidedReq.length - 100));
@@ -302,23 +482,24 @@ export default async function handler(req, res) {
         if (ph.length < 10) return res.status(400).json({ error: 'Enter your 10-digit mobile number.' });
         if (!validPin(b.memberPin)) return res.status(400).json({ error: 'Enter your 4-digit PIN.' });
         if (!s.loginFails || typeof s.loginFails !== 'object') s.loginFails = {};
-        const fail = s.loginFails[ph];
-        if (fail && fail.until > Date.now())
-          return res.status(429).json({ error: 'Too many wrong tries. Please wait ' + Math.ceil((fail.until - Date.now()) / 1000) + ' seconds and try again.' });
+        pruneFailBuckets(s.loginFails);
+        const loginKeys = [bucketKey('login', clientIp, ph), bucketKey('login-phone', ph)];
+        const lockLeft = Math.max(failLockLeft(s.loginFails, loginKeys[0]),
+          failLockLeft(s.loginFails, loginKeys[1]));
+        if (lockLeft)
+          return res.status(429).json({ error: 'Too many wrong tries. Please wait ' + lockLeft + ' seconds and try again.' });
         const member = s.members.find(m => phone10(m.phone) === ph);
         if (!member) return res.status(403).json({ error: 'This mobile number is not an approved member yet. Please send a Join request first.' });
         if (!member.pinHash) return res.status(403).json({ error: 'Your PIN is not set yet. Please contact IC Gym Cell to set your PIN.' });
         if (!pinOk(member, String(b.memberPin))) {
-          const f = s.loginFails[ph] || { n: 0, until: 0, level: 0 };
-          f.n = (f.n || 0) + 1;
-          if (f.n >= 5) { f.level = (f.level || 0) + 1; f.n = 0;
-            f.until = Date.now() + Math.min(30, 5 * f.level) * 60 * 1000; }
-          s.loginFails[ph] = f;
+          recordFail(s.loginFails, loginKeys[0], 5);
+          recordFail(s.loginFails, loginKeys[1], 25);
           await save(s);
           return res.status(403).json({ error: 'Incorrect PIN. Please try again.' });
         }
         delete member.deviceHash; // clear any old device binding
-        delete s.loginFails[ph];
+        delete s.loginFails[loginKeys[0]]; delete s.loginFails[loginKeys[1]];
+        if (pinNeedsUpgrade(member)) Object.assign(member, pinFields(String(b.memberPin)));
         const raw = crypto.randomBytes(32).toString('hex');
         if (!Array.isArray(s.sessions)) s.sessions = [];
         s.sessions = s.sessions.filter(x => Date.parse(x.expiresAt) > Date.now());
@@ -342,7 +523,8 @@ export default async function handler(req, res) {
         if (myRevoked.length > 10) { const drop = new Set(myRevoked.slice(0, myRevoked.length - 10));
           s.sessions = s.sessions.filter(x => !drop.has(x)); }
         await save(s);
-        return res.status(200).json({ ok: true, token: raw, state: publicState(s, member) });
+        setSessionCookies(req, res, raw);
+        return res.status(200).json({ ok: true, token: raw, csrfToken: csrfForToken(raw), state: publicState(s, member) });
       }
       case 'setPin': {
         // Closed: PIN is created at Join time only. Forgot PIN -> admin
@@ -355,6 +537,7 @@ export default async function handler(req, res) {
           s.sessions = (s.sessions || []).filter(x => x.tokenHash !== th);
         }
         await save(s);
+        clearSessionCookies(req, res);
         return res.status(200).json({ ok: true, state: publicState(s) });
       }
       case 'attendance': {
@@ -373,14 +556,18 @@ export default async function handler(req, res) {
         if (b.out && !open)
           return res.status(400).json({ error: 'You are not IN right now, so EXIT cannot be marked. Mark IN at the gym first.' });
         const lat = Number(b.lat), lng = Number(b.lng);
-        const hasLoc = isFinite(lat) && isFinite(lng);
+        const hasLoc = isFinite(lat) && isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
         const d = hasLoc ? Math.round(distM(lat, lng, GYM.lat, GYM.lng)) : null;
+        const accuracy = b.accuracy === undefined || b.accuracy === null ? null : Number(b.accuracy);
+        const saneAccuracy = accuracy !== null && isFinite(accuracy) && accuracy >= 0 && accuracy <= 10000
+          ? Math.round(accuracy) : null;
         if (open) {
           // EXIT: no location condition at all (Dilip, 2026-12-30) — a
           // member who has left can always mark out, from anywhere.
           // b.auto marks the app's automatic exit on leaving the area.
           open.outAt = now;
           if (d !== null) open.outDistance = d;
+          if (saneAccuracy !== null) open.outAccuracy = saneAccuracy;
           if (b.auto) open.autoOut = true;
           await save(s);
           return res.status(200).json({ ok: true, type: b.auto ? 'auto-out' : 'out', member: member.name, distance: d, state: publicState(s, me) });
@@ -391,8 +578,15 @@ export default async function handler(req, res) {
         if (!shiftStatus.allowed) return res.status(400).json({ error: shiftStatus.message });
         // IN: only within the gym radius, checked here on the server.
         if (!hasLoc) return res.status(400).json({ error: 'Location is required to mark IN. Please allow location and try again.' });
+        // Absurd GPS accuracy means the 50 m check is meaningless
+        // (indoor fixes are usually well under this; 150 m is generous).
+        if (accuracy !== null && saneAccuracy === null)
+          return res.status(400).json({ error: 'Location accuracy could not be read. Please wait a few seconds for GPS and try again.' });
+        if (saneAccuracy !== null && saneAccuracy > 150)
+          return res.status(400).json({ error: 'GPS accuracy is too low right now (about ' + saneAccuracy + ' m). Please step near a window or open area, wait a few seconds, and try IN again.' });
         if (d > GYM.radius) return res.status(400).json({ error: `You are ${d} m from the gym. IN can be marked only within ${GYM.radius} m of the gym location.` });
-        s.visits.push({ id: uid(), memberId: member.id, inAt: now, outAt: null, inDistance: d });
+        s.visits.push({ id: uid(), memberId: member.id, inAt: now, outAt: null, inDistance: d,
+          ...(saneAccuracy !== null ? { inAccuracy: saneAccuracy } : {}) });
         await save(s);
         return res.status(200).json({ ok: true, type: 'in', member: member.name, distance: d, state: publicState(s, me) });
       }
@@ -422,6 +616,7 @@ export default async function handler(req, res) {
           ...competitionGaps(ranked, mine) } });
       }
       case 'complaintAdd': {
+        if (honeypotHit(b)) return res.status(200).json({ ok: true, state: publicState(s, me) });
         if (!Array.isArray(s.complaints)) s.complaints = [];
         if (s.complaints.filter(c => c.status === 'pending').length >= 100)
           return res.status(400).json({ error: 'Too many complaints and demands are already pending. Please tell the IC Gym Cell directly.' });
@@ -447,6 +642,8 @@ export default async function handler(req, res) {
         if (!detail) return res.status(400).json({ error: type === 'demand' ? 'Please describe your demand.' : 'Please describe the problem.' });
         const { image, error: imageError } = validNoticeImage(b.image, 'Complaint photo', 300 * 1024);
         if (imageError) return res.status(400).json({ error: imageError });
+        if (!publicRateOk(s, 'complaintAdd', me ? 'member:' + me.id : clientIp, 20, 3600 * 1000))
+          return res.status(429).json({ error: 'Too many complaints/demands sent. Please wait some time and try again.' });
         const complaint = { id: uid(), type, name, batch, shift, designation, memberId: me ? me.id : '', machine, detail, phone, status: 'pending', createdAt: new Date().toISOString() };
         if (image) complaint.image = image;
         s.complaints.unshift(complaint);
@@ -500,6 +697,7 @@ export default async function handler(req, res) {
         break;
       }
       case 'feedbackAdd': {
+        if (honeypotHit(b)) return res.status(200).json({ ok: true, state: publicState(s, me) });
         if (!Array.isArray(s.feedbacks)) s.feedbacks = [];
         if (s.feedbacks.length >= 200)
           return res.status(400).json({ error: 'Too much feedback is already waiting. Please tell the IC Gym Cell directly.' });
@@ -516,6 +714,8 @@ export default async function handler(req, res) {
         const dup = s.feedbacks.some(f => f.name === name && f.message === message &&
           Date.now() - Date.parse(f.createdAt) < 10 * 60 * 1000);
         if (dup) return res.status(400).json({ error: 'This feedback was already sent. Thank you!' });
+        if (!publicRateOk(s, 'feedbackAdd', me ? 'member:' + me.id : clientIp, 20, 3600 * 1000))
+          return res.status(429).json({ error: 'Too much feedback sent. Please wait some time and try again.' });
         s.feedbacks.unshift({ id: uid(), name, memberId: me ? me.id : '',
           batch: me ? (me.batch || '') : '', shift: me ? (me.shift || '') : '',
           rating, message, seen: false, createdAt: new Date().toISOString() });
@@ -572,6 +772,7 @@ export default async function handler(req, res) {
         break;
       }
       case 'bugAdd': {
+        if (honeypotHit(b)) return res.status(200).json({ ok: true, state: publicState(s, me) });
         if (!Array.isArray(s.bugReports)) s.bugReports = [];
         if (String(b.description || '').length > 1500 || String(b.name || '').length > 80)
           return res.status(400).json({ error: 'Please keep your name and bug description shorter.' });
@@ -592,6 +793,8 @@ export default async function handler(req, res) {
         const sameText = s.bugReports.some(r => r.reporterKey === reporterKey && r.description === description &&
           nowMs - Date.parse(r.createdAt) < 10 * 60 * 1000);
         if (sameText) return res.status(400).json({ error: 'This bug report was already sent. Thank you!' });
+        if (!publicRateOk(s, 'bugAdd', me ? 'member:' + me.id : clientIp, 10, 3600 * 1000))
+          return res.status(429).json({ error: 'Too many bug reports sent. Please wait some time and try again.' });
         const shot = validNoticeImage(b.screenshot, 'Screenshot', 600 * 1024);
         if (shot.error) return res.status(400).json({ error: shot.error });
         const pages = { dashboard:'Dashboard', profile:'Profile', attendance:'Attendance', members:'Members',
@@ -694,6 +897,42 @@ export default async function handler(req, res) {
         logAdmin('Bug report deleted: ' + r.name);
         break;
       }
+      case 'adminPinAuth': {
+        // PIN -> 30-minute token exchange (audit fix): the frontend can
+        // stop resending/storing the PIN on every admin action. Wrong
+        // PINs are counted by the ADMIN_ACTIONS pre-check above; the
+        // chosen identity is bound into the session server-side.
+        if (!adminPinOk(s, b.pin))
+          return res.status(403).json({ error: 'Wrong admin PIN.' });
+        upgradeAdminPinHash(s, b.pin);
+        const identity = ADMIN_NAMES.includes(clean(b.adminName, 60)) ? clean(b.adminName, 60) : '';
+        const rawAdmin = crypto.randomBytes(32).toString('hex');
+        if (!Array.isArray(s.adminSessions)) s.adminSessions = [];
+        s.adminSessions = s.adminSessions.filter(x => Date.parse(x.expiresAt) > Date.now()).slice(-19);
+        const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+        s.adminSessions.push({ tokenHash: tokenHashOf(rawAdmin), identity, via: 'pin', expiresAt });
+        await save(s);
+        return res.status(200).json({ ...adminStatePayload(s), adminToken: rawAdmin,
+          adminName: identity, adminTokenExpiresAt: expiresAt });
+      }
+      case 'adminTokenRevoke': {
+        if (b.adminToken) {
+          const th = tokenHashOf(b.adminToken);
+          s.adminSessions = (s.adminSessions || []).filter(x => x.tokenHash !== th);
+          await save(s);
+        }
+        return res.status(200).json({ ok: true });
+      }
+      case 'adminBindIdentity': {
+        if (!adminSession) return res.status(403).json({ error: 'Wrong admin PIN.' });
+        const identity = ADMIN_NAMES.includes(clean(b.adminName, 60)) ? clean(b.adminName, 60) : '';
+        if (!identity) return res.status(400).json({ error: 'Please choose who is in the Admin Panel.' });
+        if (adminSession.identity && adminSession.identity !== identity)
+          return res.status(403).json({ error: 'Admin identity is already set for this session. Lock and reopen the Admin Panel to change it.' });
+        adminSession.identity = identity;
+        await save(s);
+        return res.status(200).json({ ok: true, adminName: identity });
+      }
       case 'adminState': {
         if (needAdmin()) return;
         return res.status(200).json(adminStatePayload(s));
@@ -742,7 +981,8 @@ export default async function handler(req, res) {
         if (!Array.isArray(s.adminSessions)) s.adminSessions = [];
         s.adminSessions = s.adminSessions.filter(x => Date.parse(x.expiresAt) > Date.now());
         s.adminSessions.push({ tokenHash: crypto.createHash('sha256').update(rawAdmin).digest('hex'),
-          expiresAt: new Date(Date.now() + 30 * 60 * 1000).toISOString() });
+          identity: ADMIN_NAMES.includes(clean(b.adminName, 60)) ? clean(b.adminName, 60) : '',
+          via: 'webauthn', expiresAt: new Date(Date.now() + 30 * 60 * 1000).toISOString() });
         await save(s);
         return res.status(200).json({ ...adminStatePayload(s), adminToken: rawAdmin });
       }
@@ -850,7 +1090,7 @@ export default async function handler(req, res) {
         const endpoint = clean(sub.endpoint, 600);
         const p256dh = clean(sub.keys && sub.keys.p256dh, 200);
         const auth = clean(sub.keys && sub.keys.auth, 100);
-        if (!/^https:\/\//.test(endpoint) || !p256dh || !auth)
+        if (!validPushSub({ endpoint, keys: { p256dh, auth } }))
           return res.status(400).json({ error: 'Notifications could not be turned on on this phone.' });
         if (!Array.isArray(s.memberPushSubs)) s.memberPushSubs = [];
         s.memberPushSubs = s.memberPushSubs.filter(x => x.endpoint !== endpoint);
@@ -1068,7 +1308,7 @@ export default async function handler(req, res) {
         s.profileRequests = [...decided, ...pending];
         break;
       }
-      case 'chatUnblock': {
+      case 'adminChatUnblock': {
         if (needAdmin()) return;
         const m = s.members.find(x => x.id === b.id);
         if (!m) return res.status(400).json({ error: 'Member not found.' });
@@ -1118,16 +1358,30 @@ export default async function handler(req, res) {
       case 'deleteMember': {
         if (needAdmin()) return;
         const goneMember = s.members.find(m => m.id === b.id);
+        const blobPaths = [];
+        if (goneMember && goneMember.profilePic && goneMember.profilePic.path)
+          blobPaths.push(goneMember.profilePic.path);
+        for (const ph of s.photos || [])
+          if (ph.memberId === b.id && ph.imagePath) blobPaths.push(ph.imagePath);
         s.members = s.members.filter(m => m.id !== b.id);
         if (goneMember) logAdmin('Member removed: ' + goneMember.name);
+        // Orphan cleanup: nothing may keep pointing at a deleted member.
         s.profileRequests = (s.profileRequests || []).filter(r => r.memberId !== b.id);
         s.sessions = (s.sessions || []).filter(x => x.memberId !== b.id);
         s.chats = (s.chats || []).filter(m => m.from !== b.id && m.to !== b.id);
+        s.chatRequests = (s.chatRequests || []).filter(r => r.from !== b.id && r.to !== b.id);
+        s.chatAccepted = (s.chatAccepted || []).filter(k => !k.split('|').includes(b.id));
+        s.memberPushSubs = (s.memberPushSubs || []).filter(x => x.memberId !== b.id);
+        for (const m of s.members)
+          if (Array.isArray(m.blockedIds)) m.blockedIds = m.blockedIds.filter(x => x !== b.id);
         s.visits = (s.visits || []).filter(v => v.memberId !== b.id);
         s.photos = (s.photos || []).filter(ph => ph.memberId !== b.id);
+        s.pendingPhotos = (s.pendingPhotos || []).filter(ph => ph.memberId !== b.id);
+        // Admin records stay for accountability, unlinked from the member.
+        for (const listName of ['complaints', 'feedbacks', 'bugReports'])
+          for (const x of s[listName] || []) if (x.memberId === b.id) x.memberId = '';
         if (s.trainer) delete s.trainer[b.id];
-        if (goneMember && goneMember.profilePic && goneMember.profilePic.path)
-          { try { await del(goneMember.profilePic.path); } catch {} }
+        await deleteBlobs(blobPaths);
         break;
       }
       case 'memberPinReset': {
@@ -1316,16 +1570,29 @@ export default async function handler(req, res) {
         if (imageError) return res.status(400).json({ error: imageError });
         if (!image) return res.status(400).json({ error: 'Please choose a photo first.' });
         const now = new Date();
-        s.photos.unshift({ id: uid(), memberId: member.id, name, caption, image, likes: 0,
+        // Gallery bytes go to private Blob storage, not the state JSON
+        // (audit fix); state keeps only metadata + path. photoGet and
+        // ?galleryImg= serve it back in the same shape as before.
+        const photoId = uid();
+        const imgMatch = String(image).match(/^data:image\/(jpeg|png|webp);base64,(.+)$/);
+        const imgBuf = Buffer.from(imgMatch[2], 'base64');
+        const ext = imgMatch[1] === 'png' ? 'png' : imgMatch[1] === 'webp' ? 'webp' : 'jpg';
+        const imagePath = 'gym-cell/gallery/' + photoId + '.' + ext;
+        await put(imagePath, imgBuf, { access: 'private', allowOverwrite: false,
+          contentType: 'image/' + imgMatch[1], ttlDays: 2 });
+        s.photos.unshift({ id: photoId, memberId: member.id, name, caption,
+          imagePath, imageType: 'image/' + imgMatch[1], imageSize: imgBuf.length, likes: 0,
           createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + PHOTO_TTL_MS).toISOString() });
         notify('photo', 'New gallery photo', name + ' posted a photo in the Gallery.');
         break;
       }
       case 'photoDelete': {
         if (needAdmin()) return;
-        const gonePhoto = (s.photos || []).find(x => x.id === b.id);
+        const gonePhoto = (s.photos || []).find(x => x.id === b.id) ||
+          (s.pendingPhotos || []).find(x => x.id === b.id);
         s.photos = (s.photos || []).filter(x => x.id !== b.id);
         s.pendingPhotos = (s.pendingPhotos || []).filter(x => x.id !== b.id);
+        if (gonePhoto && gonePhoto.imagePath) await deleteBlobs([gonePhoto.imagePath]);
         if (gonePhoto) logAdmin('Gallery photo removed: ' + gonePhoto.name);
         break;
       }
@@ -1333,6 +1600,13 @@ export default async function handler(req, res) {
         if (!me && !admin()) return res.status(403).json({ error: 'Members only. Please join and login first.' });
         const ph = (s.photos || []).find(x => x.id === b.id);
         if (!ph) return res.status(404).json({ error: 'Photo not found.' });
+        if (ph.imagePath) {
+          const r = await get(ph.imagePath, { access: 'private', useCache: false });
+          if (!r || r.statusCode !== 200) return res.status(404).json({ error: 'Photo not found.' });
+          const buf = Buffer.from(await new Response(r.stream).arrayBuffer());
+          return res.status(200).json({ ok: true, id: ph.id,
+            image: 'data:' + (ph.imageType || 'image/jpeg') + ';base64,' + buf.toString('base64') });
+        }
         return res.status(200).json({ ok: true, id: ph.id, image: ph.image });
       }
       case 'photoLike': {
@@ -1384,9 +1658,8 @@ export default async function handler(req, res) {
         const endpoint = clean(sub.endpoint, 600);
         const p256dh = clean(sub.keys && sub.keys.p256dh, 200);
         const auth = clean(sub.keys && sub.keys.auth, 100);
-        let okSub = false;
-        try { okSub = new URL(endpoint).protocol === 'https:' && fromB64url(p256dh).length === 65 && fromB64url(auth).length >= 16; } catch { okSub = false; }
-        if (!okSub) return res.status(400).json({ error: 'Notifications could not be enabled on this device. Please try again.' });
+        if (!validPushSub({ endpoint, keys: { p256dh, auth } }))
+          return res.status(400).json({ error: 'Notifications could not be enabled on this device. Please try again.' });
         if (!Array.isArray(s.pushSubs)) s.pushSubs = [];
         s.pushSubs = s.pushSubs.filter(x => x.endpoint !== endpoint);
         s.pushSubs.push({ endpoint, keys: { p256dh, auth }, label: clean(b.label, 60) || 'Admin device', createdAt: new Date().toISOString() });
@@ -1431,8 +1704,8 @@ export default async function handler(req, res) {
         if (prev.day === new Date().toISOString().slice(0, 10) && (prev.count || 0) >= 5)
           return res.status(429).json({ error: 'Too many codes today. Please try again tomorrow.' });
         const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
-        const salt = crypto.randomBytes(12).toString('hex');
-        s.pinChange = { codeHash: hashPin(code, salt), salt, expiresAt: nowMs + 10 * 60 * 1000,
+        const codeFields = pinFields(code);
+        s.pinChange = { codeHash: codeFields.pinHash, salt: codeFields.pinSalt, expiresAt: nowMs + 10 * 60 * 1000,
           attempts: 0, lastSentAt: nowMs, day: new Date().toISOString().slice(0, 10),
           count: prev.day === new Date().toISOString().slice(0, 10) ? (prev.count || 0) + 1 : 1 };
         const mailRes = await sendPinCodeEmail(code); const mailOk = !!(mailRes && mailRes.ok);
@@ -1486,14 +1759,14 @@ export default async function handler(req, res) {
         if (prev.day === new Date().toISOString().slice(0, 10) && (prev.count || 0) >= 5)
           return res.status(429).json({ error: 'Too many codes today. Please try again tomorrow.' });
         const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
-        const salt = crypto.randomBytes(12).toString('hex');
+        const codeFields = pinFields(code);
         const mailRes = await sendPinForgotEmail(code);
         if (!mailRes || !mailRes.ok) {
           s.pinForgot = { ...prev, lastSentAt: nowMs };
           await save(s);
           return res.status(502).json({ error: 'The code email could not be sent. Please check the email service setup and try again. Your PIN has not changed.' });
         }
-        s.pinForgot = { codeHash: hashPin(code, salt), salt, expiresAt: nowMs + 10 * 60 * 1000,
+        s.pinForgot = { codeHash: codeFields.pinHash, salt: codeFields.pinSalt, expiresAt: nowMs + 10 * 60 * 1000,
           attempts: 0, lastSentAt: nowMs, day: new Date().toISOString().slice(0, 10),
           count: prev.day === new Date().toISOString().slice(0, 10) ? (prev.count || 0) + 1 : 1 };
         await save(s);
@@ -1587,13 +1860,24 @@ export default async function handler(req, res) {
         // must be entered again; a Face ID session alone is not enough.
         if (!adminPinOk(s, b.confirmPin))
           return res.status(403).json({ error: 'Incorrect Admin PIN. Danger Zone action cancelled — nothing was deleted.' });
+        upgradeAdminPinHash(s, b.confirmPin);
         const cat = String(b.category || '');
         let label = '';
         if (cat === 'attendance') { s.visits = []; label = 'Attendance records deleted'; }
         else if (cat === 'members') {
+          // Dependent records/blobs go too, or they would be orphans
+          // pointing at members who no longer exist.
+          const blobPaths = [];
           for (const m of (s.members || []))
-            if (m.profilePic && m.profilePic.path) { try { await del(m.profilePic.path); } catch {} }
+            if (m.profilePic && m.profilePic.path) blobPaths.push(m.profilePic.path);
+          for (const ph of [...(s.photos || []), ...(s.pendingPhotos || [])])
+            if (ph.imagePath) blobPaths.push(ph.imagePath);
+          await deleteBlobs(blobPaths);
           s.members = []; s.sessions = []; s.profileRequests = [];
+          s.trainer = {}; s.memberPushSubs = []; s.chatRequests = []; s.chatAccepted = [];
+          s.chats = []; s.visits = []; s.photos = []; s.pendingPhotos = [];
+          for (const listName of ['complaints', 'feedbacks', 'bugReports'])
+            for (const x of s[listName] || []) x.memberId = '';
           label = 'All members deleted';
         }
         else if (cat === 'joinRequests') { s.joinRequests = []; label = 'Join requests deleted'; }
@@ -1601,9 +1885,19 @@ export default async function handler(req, res) {
           for (const n of (s.notices || [])) await deleteNoticePdf(n);
           s.notices = []; label = 'All notices deleted';
         }
-        else if (cat === 'gallery') { s.photos = []; s.pendingPhotos = []; label = 'Gallery photos deleted'; }
-        else if (cat === 'chat') { s.chats = []; label = 'Chat messages deleted'; }
-        else if (cat === 'complaints') { s.complaints = []; label = 'Complaints & demands deleted'; }
+        else if (cat === 'gallery') {
+          await deleteBlobs([...(s.photos || []), ...(s.pendingPhotos || [])].map(ph => ph.imagePath));
+          s.photos = []; s.pendingPhotos = []; label = 'Gallery photos deleted';
+        }
+        else if (cat === 'chat') {
+          s.chats = []; s.chatRequests = []; s.chatAccepted = [];
+          label = 'Chat messages deleted';
+        }
+        else if (cat === 'complaints') {
+          const goneIds = new Set((s.complaints || []).map(c => c.id));
+          s.maintenance = (s.maintenance || []).filter(m => !m.complaintId || !goneIds.has(m.complaintId));
+          s.complaints = []; label = 'Complaints & demands deleted';
+        }
         else if (cat === 'feedback') { s.feedbacks = []; label = 'Feedback deleted'; }
         else if (cat === 'maintenance') { s.maintenance = []; label = 'Maintenance entries deleted'; }
         else if (cat === 'equipment') { s.equipment = []; label = 'Equipment list deleted'; }
@@ -1682,6 +1976,8 @@ export default async function handler(req, res) {
     if (stripEchoImageId) out.notices = out.notices.map(n => n.id === stripEchoImageId ? { ...n, image: '' } : n);
     return res.status(200).json({ ok: true, state: out });
   } catch (e) {
+    if (e && e.code === 'STATE_CONFLICT')
+      return res.status(409).json({ error: 'Data changed at the same time. Please try again.', code: 'STATE_CONFLICT', retryable: true });
     console.error('GYM CELL server error', e && e.message);
     return res.status(500).json({ error: 'Something went wrong on the server. Please try again.' });
   }

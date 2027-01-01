@@ -4,7 +4,7 @@
 const chatInitial=name=>{const t=String(name||'?').trim();return esc((t[0]||'?').toUpperCase())};
 const chatSub=m=>(m.batch?'Batch '+esc(m.batch):'No batch')+' • '+esc(m.shift)+' shift';
 let chatMsgs=[],chatPollTimer=null,chatSending=false,chatNewFromId=null,chatFirstLoad=true,chatRequestState='';
-const chatDecCache={};let chatPendingPhoto='';
+const chatDecCache={},chatPreviewCache={};let chatPendingPhoto='';
 const chatPeerInfo=id=>((S.chat&&S.chat.peers)||{})[id]||{unread:0,lastText:'',lastAt:''};
 function updateChatBadge(){
  const b=$('chatBadge');if(!b)return;
@@ -62,7 +62,7 @@ function chatBubblesHtml(){
   const newTag=chatNewFromId&&m.id===chatNewFromId?'<div class="chat-new-tag" id="chatNewTag">New messages</div>':'';
   const d=chatDecCache[m.id];
   let body;
-  if(d&&d.image)body=`<img class="chat-photo" src="${d.image}" alt="Chat photo" onclick="openNoticeImage(this.src)">${d.text?esc(d.text):''}`;
+  if(d&&safeImageSrc(d.image))body=`<img class="chat-photo" src="${safeImgAttr(d.image)}" alt="Chat photo" onclick="openNoticeImage(this.src)">${d.text?esc(d.text):''}`;
   else if(d)body=esc(d.text||'');
   else if(m.enc)body='<span class="muted">🔒 This message can\'t be opened on this phone.</span>';
   else body=esc(m.text||'');
@@ -77,10 +77,13 @@ function paintChatMsgs(scroll=true){
  if(scroll&&chatFirstLoad&&tag){tag.scrollIntoView({block:'center'});chatFirstLoad=false;return}
  if(scroll||nearBottom)box.scrollTop=box.scrollHeight;
 }
+let chatLoadBusyFor=null;
 async function loadChatThread(scroll=true){
- if(!chatThreadId)return;
+ if(!chatThreadId||chatLoadBusyFor===chatThreadId)return;
+ const forId=chatThreadId;chatLoadBusyFor=forId;
  try{
-  const d=await api({action:'chatThread',with:chatThreadId});
+  const d=await api({action:'chatThread',with:forId});
+  if(chatThreadId!==forId)return;
   const changed=JSON.stringify(d.messages)!==JSON.stringify(chatMsgs);
   if(chatFirstLoad&&d.firstUnreadId)chatNewFromId=d.firstUnreadId;
   chatMsgs=d.messages||[];
@@ -91,6 +94,7 @@ async function loadChatThread(scroll=true){
   updateChatBadge();
   if(changed)paintChatMsgs(scroll);
  }catch(e){/* next poll retries */}
+ finally{if(chatLoadBusyFor===forId)chatLoadBusyFor=null}
 }
 function startChatPoll(){
  stopChatPoll();
@@ -111,13 +115,13 @@ function openChatThread(id){
  t.innerHTML=`<div class="thread-head">
  <button class="back-btn" onclick="closeChatThread()" aria-label="Back to member list">←</button>
  ${avatarHtml(m,'chat-ava small')}
- <div class="th-main"><b>${esc(m.name)}</b><span>End-to-end encrypted</span></div>
+ <div class="th-main"><b>${esc(m.name)}</b><span>Encrypted chat</span></div>
  <div class="chat-menu-wrap"><button class="back-btn" onclick="toggleChatMenu(event)" aria-label="Chat options" aria-haspopup="menu">⋮</button>
  <div id="chatMenu" class="pic-menu chat-menu" role="menu" hidden>
   ${iBlocked?`<button type="button" role="menuitem" onclick="toggleChatMenu();chatBlockToggle('${esc(id)}',false)">Unblock ${esc(m.name)}</button>`
    :`<button type="button" role="menuitem" class="pic-menu-delete" onclick="toggleChatMenu();chatBlockToggle('${esc(id)}',true)">Block ${esc(m.name)}</button>`}
  </div></div></div>
- <p class="muted chat-e2e-note">Messages and photos are end-to-end encrypted — only you two can read them. If you change your phone, old messages will not open on the new phone.</p>
+ <p class="muted chat-e2e-note">Messages and photos are encrypted on your phone — only you two can read them. If the other member has not opened the app yet, the first message is sealed to a temporary key held by the server until they claim it; that key is then deleted from the server. If you change your phone, old messages will not open on the new phone.</p>
  <div id="chatWarn"></div><div id="chatReqBanner"></div>
  <div id="chatMsgs" class="chat-msgs"><p class="muted" style="text-align:center">Loading messages…</p></div>
  <div id="chatPhotoPreview"></div>
@@ -172,7 +176,7 @@ async function chatPhotoChosen(input){
  try{
   chatPendingPhoto=await fileToNoticeImage(file,900,340000);
   const box=$('chatPhotoPreview');
-  if(box)box.innerHTML=`<div class="card chat-photo-preview"><img src="${chatPendingPhoto}" alt="Photo preview">
+  if(box)box.innerHTML=`<div class="card chat-photo-preview"><img src="${safeImgAttr(chatPendingPhoto)}" alt="Photo preview">
    <input id="chatPhotoCaption" placeholder="Add a caption (optional)" maxlength="200">
    <div class="row" style="margin-top:8px"><button class="btn small green" onclick="sendChatPhoto()">Send photo</button>
    <button class="btn small grey" onclick="cancelChatPhoto()">Cancel</button></div></div>`;
@@ -217,7 +221,7 @@ function closeChatThread(){chatThreadId=null;chatMsgs=[];chatNewFromId=null;chat
  const w=$('chatListWrap');if(w)w.style.display='';
  renderChatList()}
 
-// ---- End-to-end encryption (Dilip, 2026-12-30) ----
+// ---- Encrypted chat (Dilip, 2026-12-30; copy corrected 2027-01-01) ----
 // Har member ki key usi ke phone par banti hai. Private key phone se
 // bahar nahi jati, public key server par rehti hai. Message/photo
 // phone par encrypt hota hai — server/Admin sirf band data dekhta hai.
@@ -244,49 +248,123 @@ function chatAbusiveHit(text){
 }
 const b64FromBuf=buf=>{const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
 const bufFromB64=b64=>{const s=atob(b64);const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer};
-let chatKeyPair=null,chatKeyFor='',chatKeyBusy=null;
+let chatKeyPair=null,chatKeyFor='',chatKeyBusy=null,chatExtraKeys=[];
 const chatSharedCache={};
+// Private keys live as NON-EXTRACTABLE CryptoKeys in IndexedDB
+// (audit fix, 2027-01-01): page script can use them to decrypt but
+// cannot read/export the key material. Legacy extractable JWKs in
+// localStorage are migrated once (imported non-extractable, stored,
+// read back to verify, then the localStorage copy is deleted).
+// If IndexedDB/CryptoKey storage is unavailable (old browser), the
+// legacy localStorage path remains as fallback so chats never break.
+function chatIdbOpen(){
+ return new Promise((resolve,reject)=>{
+  if(!window.indexedDB)return reject(new Error('no indexedDB'));
+  const rq=indexedDB.open('gymcell-chat-keys',1);
+  rq.onupgradeneeded=()=>{rq.result.createObjectStore('keys')};
+  rq.onsuccess=()=>resolve(rq.result);
+  rq.onerror=()=>reject(rq.error||new Error('indexedDB open failed'));
+ });
+}
+async function chatIdbGet(id){
+ const db=await chatIdbOpen();
+ return new Promise((resolve,reject)=>{
+  const rq=db.transaction('keys').objectStore('keys').get(id);
+  rq.onsuccess=()=>resolve(rq.result||null);
+  rq.onerror=()=>reject(rq.error);
+ });
+}
+async function chatIdbPut(id,val){
+ const db=await chatIdbOpen();
+ await new Promise((resolve,reject)=>{
+  const tx=db.transaction('keys','readwrite');
+  tx.objectStore('keys').put(val,id);
+  tx.oncomplete=()=>resolve();
+  tx.onerror=()=>reject(tx.error);
+  tx.onabort=()=>reject(tx.error||new Error('indexedDB write aborted'));
+ });
+ const back=await chatIdbGet(id);
+ if(!back||!back.priv||!back.pubJwk||back.pubJwk.x!==val.pubJwk.x)
+  throw new Error('indexedDB key verify failed');
+ return back;
+}
+const chatImportPriv=jwk=>crypto.subtle.importKey('jwk',jwk,
+ {name:'ECDH',namedCurve:'P-256'},false,['deriveKey']);
 async function ensureChatKey(){
  if(!me()||!window.crypto||!crypto.subtle)return null;
  if(chatKeyPair&&chatKeyFor===S.me.id)return chatKeyPair;
  if(chatKeyBusy)return chatKeyBusy;
  chatKeyBusy=(async()=>{
-  const storeKey='gymcell-chat-key-'+S.me.id;
-  let saved=null;
-  try{saved=JSON.parse(localStorage.getItem(storeKey)||'null')}catch(e){}
-  // Sealed pre-key claim (Dilip, 2026-12-30): kisi ne key banne se
-  // pehle message bheja ho to uski private key server se le lo,
-  // server se delete ho jati hai. App khulte/login par hi ho jata
-  // hai, chat mein jaana zaroori nahi.
-  try{
-   const claim=await api({action:'chatKeyClaim'});
-   if(claim&&claim.priv&&claim.pub){
-    if(saved&&saved.priv&&saved.pub&&(saved.pub.x!==claim.pub.x||saved.pub.y!==claim.pub.y)){
-     const exKey='gymcell-chat-extra-'+S.me.id;let extras=[];
-     try{extras=JSON.parse(localStorage.getItem(exKey)||'[]')}catch(e){}
-     if(!extras.some(x=>x.pub&&x.pub.x===claim.pub.x))extras.push({priv:claim.priv,pub:claim.pub});
-     try{localStorage.setItem(exKey,JSON.stringify(extras.slice(-5)))}catch(e){}
-    }else if(!saved){
-     saved={priv:claim.priv,pub:claim.pub};
-     try{localStorage.setItem(storeKey,JSON.stringify(saved))}catch(e){}
-    }
+  const myId=S.me.id;
+  const storeKey='gymcell-chat-key-'+myId,exKey='gymcell-chat-extra-'+myId;
+  let record=null;try{record=await chatIdbGet(myId)}catch(e){}
+  let legacy=null,legacyExtras=[];
+  try{legacy=JSON.parse(localStorage.getItem(storeKey)||'null')}catch(e){}
+  try{legacyExtras=JSON.parse(localStorage.getItem(exKey)||'[]')}catch(e){}
+  // Sealed pre-key claim: kisi ne key banne se pehle message bheja ho
+  // to uski private key server se le lo, server se delete ho jati hai.
+  let claim=null;
+  try{const c=await api({action:'chatKeyClaim'});if(c&&c.priv&&c.pub)claim=c}catch(e){}
+  const extras=[],seenPub=new Set();
+  const addExtra=async(privOrJwk,pubJwk)=>{
+   if(!pubJwk||!pubJwk.x||seenPub.has(pubJwk.x))return;
+   seenPub.add(pubJwk.x);
+   try{extras.push({priv:privOrJwk&&privOrJwk.type==='private'?privOrJwk:await chatImportPriv(privOrJwk),pubJwk})}catch(e){}
+  };
+  let main=null;
+  if(record&&record.priv&&record.pubJwk)main={priv:record.priv,pubJwk:record.pubJwk};
+  else if(legacy&&legacy.priv&&legacy.pub)
+   main={priv:await chatImportPriv(legacy.priv),pubJwk:legacy.pub};
+  if(main)seenPub.add(main.pubJwk.x);
+  for(const x of (record&&record.extras)||[])await addExtra(x.priv,x.pubJwk);
+  for(const x of legacyExtras)await addExtra(x.priv,x.pub);
+  let claimIsMain=false,claimIsExtra=false;
+  if(claim){
+   if(main&&(main.pubJwk.x!==claim.pub.x||main.pubJwk.y!==claim.pub.y)){
+    await addExtra(claim.priv,claim.pub);claimIsExtra=true;
+   }else if(!main){
+    main={priv:await chatImportPriv(claim.priv),pubJwk:claim.pub};
+    seenPub.add(main.pubJwk.x);claimIsMain=true;
    }
-  }catch(e){}
-  if(saved&&saved.priv&&saved.pub){
-   chatKeyPair={priv:await crypto.subtle.importKey('jwk',saved.priv,{name:'ECDH',namedCurve:'P-256'},true,['deriveKey']),
-    pubJwk:saved.pub};
-  }else{
-   const kp=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveKey']);
-   const priv=await crypto.subtle.exportKey('jwk',kp.privateKey);
-   const pub=await crypto.subtle.exportKey('jwk',kp.publicKey);
-   const pubJwk={kty:'EC',crv:'P-256',x:pub.x,y:pub.y};
-   try{localStorage.setItem(storeKey,JSON.stringify({priv,pub:pubJwk}))}catch(e){}
-   chatKeyPair={priv:kp.privateKey,pubJwk};
   }
-  chatKeyFor=S.me.id;
+  if(!main){
+   const kp=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},false,['deriveKey']);
+   const pub=await crypto.subtle.exportKey('jwk',kp.publicKey);
+   main={priv:kp.privateKey,pubJwk:{kty:'EC',crv:'P-256',x:pub.x,y:pub.y}};
+   try{
+    await chatIdbPut(myId,{priv:main.priv,pubJwk:main.pubJwk,extras});
+   }catch(e){
+    // No IndexedDB CryptoKey storage: fall back to an extractable
+    // key in localStorage (legacy behaviour) rather than losing chat.
+    const kp2=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveKey']);
+    const priv=await crypto.subtle.exportKey('jwk',kp2.privateKey);
+    const pub2=await crypto.subtle.exportKey('jwk',kp2.publicKey);
+    main={priv:kp2.privateKey,pubJwk:{kty:'EC',crv:'P-256',x:pub2.x,y:pub2.y}};
+    try{localStorage.setItem(storeKey,JSON.stringify({priv,pub:main.pubJwk}))}catch(e2){}
+   }
+  }else{
+   try{
+    await chatIdbPut(myId,{priv:main.priv,pubJwk:main.pubJwk,extras});
+    // Verified in IndexedDB: drop the extractable localStorage copies.
+    try{localStorage.removeItem(storeKey);localStorage.removeItem(exKey)}catch(e){}
+   }catch(e){
+    // Keep legacy copies; persist a freshly claimed key there so the
+    // sealed first message is not lost on this browser.
+    try{
+     if(claimIsMain)localStorage.setItem(storeKey,JSON.stringify({priv:claim.priv,pub:claim.pub}));
+     else if(claimIsExtra){
+      const ex=legacyExtras.filter(x=>!(x.pub&&x.pub.x===claim.pub.x));
+      ex.push({priv:claim.priv,pub:claim.pub});
+      localStorage.setItem(exKey,JSON.stringify(ex.slice(-5)));
+     }
+    }catch(e2){}
+   }
+  }
+  chatExtraKeys=extras;
+  chatKeyPair=main;chatKeyFor=myId;
   const mine=S.me.chatPubKey;
-  if(!mine||mine.x!==chatKeyPair.pubJwk.x||mine.y!==chatKeyPair.pubJwk.y){
-   try{await api({action:'chatKeySet',pubKey:chatKeyPair.pubJwk});S.me.chatPubKey=chatKeyPair.pubJwk}catch(e){}
+  if(!mine||mine.x!==main.pubJwk.x||mine.y!==main.pubJwk.y){
+   try{await api({action:'chatKeySet',pubKey:main.pubJwk});S.me.chatPubKey=main.pubJwk}catch(e){}
   }
   return chatKeyPair;
  })();
@@ -345,10 +423,11 @@ async function encryptForPeer(peerId,payload){
 }
 async function decryptSealed(m){
  const mine=await ensureChatKey();if(!mine)return null;
- const privs=[mine];
+ const privs=[mine,...chatExtraKeys];
  try{
   const extras=JSON.parse(localStorage.getItem('gymcell-chat-extra-'+S.me.id)||'[]');
-  for(const x of extras)privs.push({priv:await crypto.subtle.importKey('jwk',x.priv,{name:'ECDH',namedCurve:'P-256'},true,['deriveKey']),pubJwk:x.pub});
+  for(const x of extras)if(!privs.some(p=>p.pubJwk&&x.pub&&p.pubJwk.x===x.pub.x))
+   privs.push({priv:await chatImportPriv(x.priv),pubJwk:x.pub});
  }catch(e){}
  const tries=[];
  for(const p of privs)if(m.eph&&m.wk)tries.push([p.priv,m.eph,m.wk,m.wkIv]);
@@ -376,7 +455,6 @@ async function decryptChatMsgs(peerId,msgs){
   }catch(e){/* purani key / dusra phone — band rahega */}
  }
 }
-const chatPreviewCache={};
 function chatPreviewText(peerId,info){
  if(!info.lastEnc)return '';
  const ck=peerId+':'+info.lastAt;
@@ -393,8 +471,17 @@ const urlB64ToUint8Chat=s=>{const pad='='.repeat((4-s.length%4)%4);const b=(s+pa
 // Single active session: purana device logout ho to chat ki memory wali
 // private state saaf (key phone par rehti hai, server chat delete nahi).
 function clearChatSessionState(){
- chatKeyPair=null;chatKeyFor='';chatMsgs=[];chatNewFromId=null;chatRequestState='';
+ // Decrypted text/photos, previews and shared keys are wiped from
+ // memory on logout/session-revoke. The private key itself stays on
+ // this phone (non-extractable, in IndexedDB) so the same member
+ // logging back in here can still open old messages; another member
+ // on this phone gets only their own key and cannot read them.
+ chatKeyPair=null;chatKeyFor='';chatExtraKeys=[];chatMsgs=[];
+ chatNewFromId=null;chatRequestState='';chatPendingPhoto='';chatFirstLoad=true;
  for(const k of Object.keys(chatDecCache))delete chatDecCache[k];
+ for(const k of Object.keys(chatPreviewCache))delete chatPreviewCache[k];
+ for(const k of Object.keys(chatSharedCache))delete chatSharedCache[k];
+ const pv=$('chatPhotoPreview');if(pv)pv.innerHTML='';
  stopChatPoll();updateChatBadge();
 }
 // Login ke baad is device ki push subscription chup-chaap dobara register:

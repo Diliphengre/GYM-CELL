@@ -2,6 +2,18 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GYM CELL — Government Medical College, Barmer</title>
 <meta name="theme-color" content="#0b090c">
+<meta name="description" content="GYM CELL — Government Medical College, Barmer. Member attendance, streaks, leaderboard, notices, gallery, chat and My Trainer for the college gym.">
+<link rel="canonical" href="https://gmcgymcell.vercel.app/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="GYM CELL">
+<meta property="og:title" content="GYM CELL — Government Medical College, Barmer">
+<meta property="og:description" content="Member attendance, streaks, leaderboard, notices, gallery, chat and My Trainer for the GMC Barmer college gym.">
+<meta property="og:url" content="https://gmcgymcell.vercel.app/">
+<meta property="og:image" content="https://gmcgymcell.vercel.app/logo.jpg">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="GYM CELL — Government Medical College, Barmer">
+<meta name="twitter:description" content="Member attendance, streaks, leaderboard, notices, gallery, chat and My Trainer for the GMC Barmer college gym.">
+<meta name="twitter:image" content="https://gmcgymcell.vercel.app/logo.jpg">
 <link rel="icon" type="image/jpeg" href="logo.jpg?v=2">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
@@ -9,8 +21,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="GYM CELL">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<link rel="stylesheet" href="style.css?v=63"><link rel="stylesheet" href="style2.css?v=65"><link rel="stylesheet" href="style3.css?v=78"><link rel="stylesheet" href="exercise3d.css?v=1"></head><body class="page-dashboard">
+<link rel="stylesheet" href="style.css?v=63"><link rel="stylesheet" href="style2.css?v=66"><link rel="stylesheet" href="style3.css?v=78"><link rel="stylesheet" href="exercise3d.css?v=1"></head><body class="page-dashboard">
 <div id="splash" aria-hidden="true">
 <img class="s-logo" src="college-logo.jpg" alt="">
 <svg class="s-barbell" viewBox="0 0 320 124" role="img" aria-label="Barbell">
@@ -85,10 +96,10 @@
 <div id="trainerBox"></div><div id="exercise3dBox"></div></section>
 
 <section id="gallery"><div class="lock-page"><div class="lock-ic">🔒</div><h3>Members Only</h3><p>Please join and login to see and post gym pics.</p><button class="btn" onclick="goJoinLogin()">Join / Login</button></div><div class="sec-head"><button class="back-btn" onclick="goBack()" aria-label="Back">←</button><h2>📸 Gallery</h2></div>
-<p class="muted">⏳ Pics disappear after 24 hours — Snapchat style! Your pic appears right away, then deletes itself automatically after 24 hours and is not stored.</p>
+<p class="muted">⏳ Pics are removed from the Gallery after 24 hours. Your pic appears right away; after 24 hours it no longer shows in the Gallery. Copies in server backups may remain for a limited time, and other members could save or screenshot a pic while it is live — please post only what you are comfortable sharing.</p>
 <h3 style="margin-top:6px">Post your gym pic</h3>
 <p class="muted" id="gPostingAs">Only approved GYM CELL members can post a pic.</p>
-<label>Add a photo</label>
+<label for="gPick">Add a photo</label>
 <div class="photo-pick-row">
 <button class="btn" type="button" onclick="document.getElementById('gCamera').click()">📷 Take Photo</button>
 <button class="btn grey" type="button" onclick="document.getElementById('gPick').click()">🖼️ Choose from Gallery</button>
@@ -96,24 +107,24 @@
 <input id="gCamera" type="file" accept="image/*" capture="environment" style="display:none" onchange="galleryPhotoChosen(this)">
 <input id="gPick" type="file" accept="image/*" style="display:none" onchange="galleryPhotoChosen(this)">
 <div class="img-preview" id="gPhotoPreview"></div>
-<label>Caption (optional)</label><input id="gCaption" maxlength="140" placeholder="e.g. Leg day done 💪">
+<label for="gCaption">Caption (optional)</label><input id="gCaption" maxlength="140" placeholder="e.g. Leg day done 💪">
 <button class="btn" onclick="sendPhoto()">Post Photo</button>
-<p class="muted">Your pic appears in the Gallery right away — no approval needed. It disappears automatically after 24 hours.</p>
+<p class="muted">Your pic appears in the Gallery right away — no approval needed. It is removed from the Gallery after 24 hours.</p>
 <h3 style="margin-top:24px">Gym pics</h3>
 <div id="galleryFeed"></div></section>
 
 <section id="chat"><div class="lock-page"><div class="lock-ic">🔒</div><h3>Members Only</h3><p>Members only. Please join and login to chat.</p><button class="btn" onclick="goJoinLogin()">Join / Login</button></div><div class="sec-head"><button class="back-btn" onclick="goBack()" aria-label="Back">←</button><h2>💬 Chat</h2></div>
 <div id="chatListWrap">
-<p class="muted">Pick a member and chat with them directly (1-to-1). Share workout ideas ❤️<br><b>End-to-end encrypted</b> — only you two can read messages and photos. If you change your phone, old messages will not open on the new phone.</p>
-<input id="chatSearch" class="chat-search" placeholder="🔍 Search member name…" oninput="renderChatList()">
+<p class="muted">Pick a member and chat with them directly (1-to-1). Share workout ideas ❤️<br><b>Encrypted chat</b> — messages and photos are encrypted on your phone and only you two can read them. If the other member has not opened the app yet, the first message is sealed to a temporary key held by the server until they claim it; that key is then deleted from the server. If you change your phone, old messages will not open on the new phone.</p>
+<label for="chatSearch" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Search member name</label><input id="chatSearch" class="chat-search" type="search" aria-label="Search member name" placeholder="🔍 Search member name…" oninput="renderChatList()">
 <div id="chatList"></div>
 </div>
 <div id="chatThread" style="display:none"></div>
 </section>
 
 <section id="members"><div class="lock-page"><div class="lock-ic">🔒</div><h3>Members Only</h3><p>Please join and login to see the members list.</p><button class="btn" onclick="goJoinLogin()">Join / Login</button></div><h2 id="membersHeading">Members</h2>
-<div class="row"><div><label>Batch</label><select id="fBatch"><option value="">All batches</option></select></div>
-<div><label>Shift</label><select id="fShift"><option value="">All shifts</option><option>Morning</option><option>Evening</option></select></div></div>
+<div class="row"><div><label for="fBatch">Batch</label><select id="fBatch"><option value="">All batches</option></select></div>
+<div><label for="fShift">Shift</label><select id="fShift"><option value="">All shifts</option><option>Morning</option><option>Evening</option></select></div></div>
 <p class="muted" id="membersShowing"></p>
 <div id="allMembers"></div></section>
 
@@ -126,22 +137,22 @@
 <div id="myCertificate"></div>
 <p class="muted">Batch-wise summary and each member's gym history.</p>
 <div id="batchReport"></div>
-<div class="row"><div><label>Batch</label><select id="rBatch"><option value="">All batches</option></select></div>
-<div><label>Search member</label><input id="rSearch" placeholder="Type a name…"></div></div>
+<div class="row"><div><label for="rBatch">Batch</label><select id="rBatch"><option value="">All batches</option></select></div>
+<div><label for="rSearch">Search member</label><input id="rSearch" placeholder="Type a name…"></div></div>
 <div id="memberRecords"></div></section>
 
 <section id="maintenance"><h2>Maintenance</h2>
 <h3 style="margin-top:4px">Complaint &amp; Demand</h3>
 <p class="muted">Is a machine not working, or do you need something new in the gym? Send a Complaint or a Demand here. It will appear in the list below after the admin approves it. Your mobile number is visible only to the admin.</p>
-<label>Type</label><select id="cType"><option value="complaint">Complaint</option><option value="demand">Demand</option></select>
-<label>Your name</label><input id="cName" autocomplete="name" maxlength="80">
-<div class="row"><div><label>Batch</label><input id="cBatch" inputmode="numeric" maxlength="4" placeholder="e.g. 2024"></div>
-<div><label>Shift</label><select id="cShift"><option value="">Select shift</option><option>Morning</option><option>Evening</option></select></div></div>
-<label>Machine / equipment / demand item</label><input id="cMachine" list="equipmentOptions" maxlength="120" placeholder="e.g. Treadmill">
+<label for="cType">Type</label><select id="cType"><option value="complaint">Complaint</option><option value="demand">Demand</option></select>
+<input id="cWebsite" name="website" autocomplete="off" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0"><label for="cName">Your name</label><input id="cName" autocomplete="name" maxlength="80">
+<div class="row"><div><label for="cBatch">Batch</label><input id="cBatch" inputmode="numeric" maxlength="4" placeholder="e.g. 2024"></div>
+<div><label for="cShift">Shift</label><select id="cShift"><option value="">Select shift</option><option>Morning</option><option>Evening</option></select></div></div>
+<label for="cMachine">Machine / equipment / demand item</label><input id="cMachine" list="equipmentOptions" maxlength="120" placeholder="e.g. Treadmill">
 <datalist id="equipmentOptions"></datalist>
-<label>Detail</label><textarea id="cDetail" rows="3" maxlength="1000" placeholder="What is wrong, or what do you need?"></textarea>
-<label>Mobile number (optional)</label><div class="phone-wrap"><span class="phone-prefix">+91</span><input id="cPhone" class="phone-input" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit mobile number"></div>
-<label>Photo (optional)</label><input id="cPhoto" type="file" accept="image/*" onchange="complaintPhotoChosen(this)">
+<label for="cDetail">Detail</label><textarea id="cDetail" rows="3" maxlength="1000" placeholder="What is wrong, or what do you need?"></textarea>
+<label for="cPhone">Mobile number (optional)</label><div class="phone-wrap"><span class="phone-prefix">+91</span><input id="cPhone" class="phone-input" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit mobile number"></div>
+<label for="cPhoto">Photo (optional)</label><input id="cPhoto" type="file" accept="image/*" onchange="complaintPhotoChosen(this)">
 <p class="muted">Choose a photo from gallery or camera. It is compressed automatically before sending.</p>
 <div class="img-preview" id="cPhotoPreview"></div>
 <button class="btn" onclick="sendComplaint()">Send Complaint / Demand</button>
@@ -159,12 +170,12 @@
 <div id="joinFormWrap">
 <h2 style="margin-top:6px">Join GYM CELL</h2>
 <p class="muted">Fill this form to send a join request. The IC Gym Cell or the Principal will approve it. After approval you can mark attendance.</p>
-<label>Full name</label><input id="jName" autocomplete="name">
-<label>Batch</label><input id="jBatch" inputmode="numeric" placeholder="e.g. 2024">
-<label>Shift</label><select id="jShift"><option>Morning</option><option>Evening</option></select>
-<label>Designation</label><input id="jDesig" placeholder="e.g. MBBS / Faculty / Staff">
-<label>Mobile number</label><div class="phone-wrap"><span class="phone-prefix">+91</span><input id="jPhone" class="phone-input" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit mobile number"></div>
-<label>Create a 4-digit PIN</label><input id="jPin" inputmode="numeric" autocomplete="new-password" type="password" maxlength="4" placeholder="4-digit PIN">
+<input id="jWebsite" name="website" autocomplete="off" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0"><label for="jName">Full name</label><input id="jName" autocomplete="name">
+<label for="jBatch">Batch</label><input id="jBatch" inputmode="numeric" placeholder="e.g. 2024">
+<label for="jShift">Shift</label><select id="jShift"><option>Morning</option><option>Evening</option></select>
+<label for="jDesig">Designation</label><input id="jDesig" placeholder="e.g. MBBS / Faculty / Staff">
+<label for="jPhone">Mobile number</label><div class="phone-wrap"><span class="phone-prefix">+91</span><input id="jPhone" class="phone-input" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit mobile number"></div>
+<label for="jPin">Create a 4-digit PIN</label><input id="jPin" inputmode="numeric" autocomplete="new-password" type="password" maxlength="4" placeholder="4-digit PIN">
 <p class="muted">Remember this PIN. After approval you will login with your mobile number and this PIN.</p>
 <button class="btn" onclick="sendJoin()">Send Join Request</button>
 </div>
@@ -180,8 +191,8 @@
 <button class="btn grey" onclick="doLogout()">Logout</button>
 </div>
 <div id="loginForm">
-<label>Mobile number</label><div class="phone-wrap"><span class="phone-prefix">+91</span><input id="lPhone" class="phone-input" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit mobile number"></div>
-<label>4-digit PIN</label><input id="lPin" inputmode="numeric" autocomplete="current-password" type="password" maxlength="4" placeholder="4-digit PIN">
+<label for="lPhone">Mobile number</label><div class="phone-wrap"><span class="phone-prefix">+91</span><input id="lPhone" class="phone-input" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit mobile number"></div>
+<label for="lPin">4-digit PIN</label><input id="lPin" inputmode="numeric" autocomplete="current-password" type="password" maxlength="4" placeholder="4-digit PIN">
 <button class="btn" onclick="doLogin()">Login</button>
 <a class="forgot-pin-btn" href="https://wa.me/918094751121?text=Hello%20Sir%2C%20I%20am%20a%20GYM%20CELL%20member.%20I%20forgot%20my%20login%20PIN.%20Please%20reset%20my%20PIN.%20My%20name%20is%20___%20and%20my%20mobile%20number%20is%20___." target="_blank" rel="noopener" onclick="buzzTick()">🔑 Forgot PIN? Contact Dilip Hengre</a>
 </div>
@@ -192,19 +203,19 @@
 
 <section id="more"><h2>Feedback</h2>
 <p class="muted">How is your gym experience? Give stars and write your feedback — it goes straight to the IC Gym Cell.</p>
-<label>Your name</label><input id="fbName" autocomplete="name" maxlength="80">
+<input id="fbWebsite" name="website" autocomplete="off" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0"><label for="fbName">Your name</label><input id="fbName" autocomplete="name" maxlength="80">
 <label>Your rating</label>
 <div class="star-row" id="fbStars" role="radiogroup" aria-label="Star rating">
 <button type="button" class="star-btn" data-star="1" onclick="setFeedbackStars(1)" aria-label="1 star">☆</button><button type="button" class="star-btn" data-star="2" onclick="setFeedbackStars(2)" aria-label="2 stars">☆</button><button type="button" class="star-btn" data-star="3" onclick="setFeedbackStars(3)" aria-label="3 stars">☆</button><button type="button" class="star-btn" data-star="4" onclick="setFeedbackStars(4)" aria-label="4 stars">☆</button><button type="button" class="star-btn" data-star="5" onclick="setFeedbackStars(5)" aria-label="5 stars">☆</button>
 <span class="muted" id="fbStarText">Tap the stars</span></div>
-<label>Your feedback</label><textarea id="fbMsg" rows="3" maxlength="1000" placeholder="What do you like? What should improve?"></textarea>
+<label for="fbMsg">Your feedback</label><textarea id="fbMsg" rows="3" maxlength="1000" placeholder="What do you like? What should improve?"></textarea>
 <button class="btn" onclick="sendFeedback()">Send Feedback</button>
 <div id="myFeedbackBox"></div>
 <div class="bug-report-box" id="bugReportBox">
 <h2>Report a Bug</h2>
 <p class="muted">Something not working in the app? Tell us what went wrong and add a screenshot if you can. It goes only to the Admin Panel.</p>
-<div id="bugNameWrap"><label>Your name (optional)</label><input id="bugName" autocomplete="name" maxlength="80" placeholder="Your name"></div>
-<label>What went wrong?</label><textarea id="bugDesc" rows="4" maxlength="1500" placeholder="Example: Attendance button is not working. What did you tap, and what happened?"></textarea>
+<div id="bugNameWrap"><input id="bugWebsite" name="website" autocomplete="off" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0"><label for="bugName">Your name (optional)</label><input id="bugName" autocomplete="name" maxlength="80" placeholder="Your name"></div>
+<label for="bugDesc">What went wrong?</label><textarea id="bugDesc" rows="4" maxlength="1500" placeholder="Example: Attendance button is not working. What did you tap, and what happened?"></textarea>
 <input id="bugShotInput" type="file" accept="image/*" style="display:none" onchange="bugScreenshotChosen(this)">
 <button type="button" class="btn grey bug-shot-btn" id="bugShotBtn" onclick="document.getElementById('bugShotInput').click()">📷 Add screenshot</button>
 <p class="muted bug-shot-help">Screenshot is optional, but it helps us fix the problem faster.</p>
@@ -239,9 +250,9 @@
 <h3 style="margin:0 0 6px">🔑 Reset Admin PIN</h3>
 <p class="muted" style="margin:0">A 6-digit code will be sent to <b>heydiliphengre@gmail.com</b>. Enter the code and set a new 6-digit PIN. The old PIN will stop working. Face ID will keep working.</p>
 <button class="btn small green" id="forgotSendBtn" onclick="requestForgotPinCode()">📧 Send code to my email</button>
-<label>Email code (6 digits)</label><input id="forgotCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6-digit code">
-<label>New Admin PIN (6 digits)</label><input id="forgotNewPin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" placeholder="New 6-digit PIN">
-<label>Confirm new PIN</label><input id="forgotNewPin2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" placeholder="Type the new PIN again">
+<label for="forgotCode">Email code (6 digits)</label><input id="forgotCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6-digit code">
+<label for="forgotNewPin">New Admin PIN (6 digits)</label><input id="forgotNewPin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" placeholder="New 6-digit PIN">
+<label for="forgotNewPin2">Confirm new PIN</label><input id="forgotNewPin2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" placeholder="Type the new PIN again">
 <button class="btn" onclick="confirmForgotPin()">Set new Admin PIN</button>
 <button class="btn grey" onclick="toggleForgotPin()">Cancel</button>
 </div>
@@ -280,7 +291,7 @@
 <p class="coffee-upi">UPI ID: <b>paytm.s27wx4z@pty</b></p>
 <div class="coffee-actions"><button class="coffee-copy-btn" type="button" onclick="saveCoffeeQr()">Save QR</button><button class="coffee-copy-btn" type="button" onclick="copyCoffeeUpi()">Copy UPI ID</button></div>
 </div>
-</div><br>GYM CELL • Government Medical College, Barmer<br><span style="display:block;margin-top:8px;font-size:10px;line-height:1.4;opacity:.55;font-weight:400">Operated by Dilip Kumar (Dilip Hengre) for GYM CELL</span><br><span style="display:inline-block;margin-top:6px;font-size:13px;line-height:1.55">Developed and Maintained by<br><b style="color:#ffb3ba;letter-spacing:.5px">DILIP HENGRE</b><br><span style="font-size:18px">🫶</span></span><nav aria-label="Legal and policy" style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:10px;font-size:13px"><a href="terms.html">Terms</a><a href="privacy.html">Privacy Policy</a><a href="refund.html">Refund / Cancellation</a><a href="contact.html">Contact</a></nav>
+</div><br>GYM CELL • Government Medical College, Barmer<br><span style="display:block;margin-top:8px;font-size:10px;line-height:1.4;opacity:.55;font-weight:400">Operated by Dilip Kumar (Dilip Hengre) for GYM CELL</span><br><span style="display:inline-block;margin-top:6px;font-size:13px;line-height:1.55">Developed and Maintained by<br><b style="color:#ffb3ba;letter-spacing:.5px">DILIP HENGRE</b><br><span style="font-size:18px">🫶</span></span><nav aria-label="Legal and policy" style="display:flex;gap:4px 12px;flex-wrap:wrap;justify-content:center;margin-top:10px;font-size:13px"><a href="terms.html" style="display:inline-block;padding:10px 4px">Terms</a><a href="privacy.html" style="display:inline-block;padding:10px 4px">Privacy Policy</a><a href="refund.html" style="display:inline-block;padding:10px 4px">Refund / Cancellation</a><a href="contact.html" style="display:inline-block;padding:10px 4px">Contact</a></nav>
 <div id="langWrap">
 <button id="langBtn" onclick="toggleLangMenu()" aria-label="Change language / भाषा बदलें" aria-haspopup="true">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg>
@@ -317,5 +328,5 @@
 <div id="dangerViewList" class="danger-view-list"></div>
 <button class="btn grey" style="width:100%;margin-top:14px" onclick="closeDangerView()">Close — back to Danger Zone</button>
 </div></div>
-<div id="imgOverlay" onclick="closeNoticeImage()" role="dialog" aria-label="Notice image, tap to close"><img id="imgOverlayImg" alt="Notice image"></div>
-<script src="admin.js?v=55"></script><script src="app.js?v=69"></script><script src="app2.js?v=72"></script><script src="chat.js?v=47"></script><script src="trainer.js?v=67"></script><script src="i18n.js?v=74"></script><script src="exercise3d.js?v=1"></script></body></html>
+<div id="imgOverlay" onclick="closeNoticeImage()" role="dialog" aria-modal="true" aria-label="Image preview, tap to close" tabindex="-1"><img id="imgOverlayImg" alt="Notice image"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous" referrerpolicy="no-referrer"></script><script src="admin.js?v=56"></script><script src="app.js?v=70"></script><script src="app2.js?v=73"></script><script src="chat.js?v=48"></script><script src="trainer.js?v=68"></script><script src="i18n.js?v=75"></script><script src="exercise3d.js?v=1"></script></body></html>

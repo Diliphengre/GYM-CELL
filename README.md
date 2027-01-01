@@ -95,6 +95,13 @@ Email: [heydiliphengre@gmail.com](mailto:heydiliphengre@gmail.com)
 
 [![Follow me on Instagram](https://img.shields.io/badge/Follow%20me%20on%20Instagram-%40dr.hengre-E4405F?style=for-the-badge&logo=instagram&logoColor=white)](https://www.instagram.com/dr.hengre/)
 
+## For Developers
+
+- **Stack:** static PWA (no build step) + Vercel serverless functions in `api/` + Vercel Blob storage. Node.js >= 20; `npm ci`, then `npm test` (unit tests for attendance-shift and championship-points logic), `npm run check`, and `npm run assets` (referenced-asset and binary inventory — run it before every deploy/push so no image, video, or trainer chunk is dropped).
+- **Full guide:** [DEVELOPMENT.md](DEVELOPMENT.md) — architecture, environment variable names, caching/version-bump rules, and deploy steps. Security reporting and data-retention notes: [SECURITY.md](SECURITY.md).
+- **Android/iOS:** the release APK/IPA are thin wrappers that open this live web app; their native source is not in this repository, and web updates reach installed apps automatically without a reinstall.
+- **Privacy in short:** mobile numbers are visible only in the Admin Panel, gallery photos auto-delete after 24 hours, and bug reports go only to the Admin Panel. See [privacy.html](privacy.html) in the app.
+
 ## License
 
-This project is licensed under the MIT License — see [LICENSE](LICENSE). Third-party 3D exercise library licenses are in [exercise3d-licenses.txt](exercise3d-licenses.txt).
+The **code** in this project is licensed under the MIT License — see [LICENSE](LICENSE). Third-party 3D exercise library licenses are in [exercise3d-licenses.txt](exercise3d-licenses.txt), and the My Trainer clips are described in [trainer-videos/README.md](trainer-videos/README.md). The MIT license does not grant rights to personal photos, names/likenesses, the college/gym branding and logo, screenshots, or the payment QR in this repository — please do not reuse those.

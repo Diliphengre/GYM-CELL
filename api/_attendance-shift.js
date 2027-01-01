@@ -38,10 +38,13 @@ export function minutesIST(at = new Date()) {
 export function attendanceShiftStatus(shift, at = new Date()) {
   const key = normalizeShift(shift);
   if (!key) {
-    // Legacy members should always have Morning/Evening because join and
-    // admin-add require it. If an old record is missing/unknown, do not
-    // lock that member out forever; existing login + 50 m rules still apply.
-    return { known: false, allowed: true, shift: '', message: '' };
+    // Fail closed (audit fix): join/admin-add/profile all require
+    // Morning/Evening, so an unknown shift means a corrupt/legacy record.
+    // IN is blocked with a clear next step; EXIT never reaches this
+    // helper, so nobody is trapped inside. Admin fixes the shift via
+    // profile update / member edit, then IN works again.
+    return { known: false, allowed: false, shift: '',
+      message: 'Your shift is not set correctly, so attendance IN cannot be marked. Please contact IC Gym Cell to fix your shift (Morning/Evening).' };
   }
   const win = SHIFT_WINDOWS[key];
   const nowMinute = minutesIST(at);

@@ -153,13 +153,19 @@ const HI = {
   '🖼️ Choose from Gallery': '🖼️ गैलरी से चुनें', 'Caption (optional)': 'कैप्शन (चाहें तो)',
   'Post Photo': 'फ़ोटो लगाएँ',
   'Only approved GYM CELL members can post a pic.': 'सिर्फ़ मंज़ूर GYM CELL सदस्य फ़ोटो लगा सकते हैं।',
-  'Your pic appears in the Gallery right away — no approval needed. It disappears automatically after 24 hours.':
-    'आपकी फ़ोटो तुरंत गैलरी में दिखेगी — मंज़ूरी की ज़रूरत नहीं। 24 घंटे बाद अपने आप हट जाएगी।',
+  'Your pic appears in the Gallery right away — no approval needed. It is removed from the Gallery after 24 hours.':
+    'आपकी फ़ोटो तुरंत गैलरी में दिखेगी — मंज़ूरी की ज़रूरत नहीं। 24 घंटे बाद गैलरी से हट जाएगी।',
+  '⏳ Pics are removed from the Gallery after 24 hours. Your pic appears right away; after 24 hours it no longer shows in the Gallery. Copies in server backups may remain for a limited time, and other members could save or screenshot a pic while it is live — please post only what you are comfortable sharing.':
+    '⏳ फ़ोटो 24 घंटे बाद गैलरी से हट जाती है। आपकी फ़ोटो तुरंत दिखेगी; 24 घंटे बाद गैलरी में नहीं दिखेगी। सर्वर बैकअप में कुछ समय तक कॉपी रह सकती है, और दूसरे सदस्य लाइव रहते हुए फ़ोटो सेव या स्क्रीनशॉट कर सकते हैं — सिर्फ़ वही लगाएँ जो साझा करने में आपको ठीक लगे।',
   'No pics yet. Be the first to post your gym pic! 📸': 'अभी कोई फ़ोटो नहीं है। अपनी जिम फ़ोटो सबसे पहले लगाएँ! 📸',
   '💬 Chat': '💬 चैट',
   'Pick a member and chat with them directly (1-to-1). Share workout ideas ❤️':
     'किसी सदस्य को चुनकर सीधे चैट करें (1-से-1)। वर्कआउट के विचार साझा करें ❤️',
-  'End-to-end encrypted': 'एंड-टू-एंड एन्क्रिप्टेड',
+  'Encrypted chat': 'एन्क्रिप्टेड चैट',
+  'Messages and photos are encrypted on your phone — only you two can read them. If the other member has not opened the app yet, the first message is sealed to a temporary key held by the server until they claim it; that key is then deleted from the server. If you change your phone, old messages will not open on the new phone.':
+    'संदेश और फ़ोटो आपके फ़ोन पर एन्क्रिप्ट होते हैं — सिर्फ़ आप दोनों पढ़ सकते हैं। अगर दूसरे सदस्य ने अभी ऐप नहीं खोला है, तो पहला संदेश सर्वर पर रखी अस्थायी कुंजी से बंद होता है, जब तक वे उसे ले न लें; फिर वह कुंजी सर्वर से हट जाती है। फ़ोन बदलने पर पुराने संदेश नए फ़ोन पर नहीं खुलेंगे।',
+  'Encrypted chat — messages and photos are encrypted on your phone and only you two can read them. If the other member has not opened the app yet, the first message is sealed to a temporary key held by the server until they claim it; that key is then deleted from the server. If you change your phone, old messages will not open on the new phone.':
+    'एन्क्रिप्टेड चैट — संदेश और फ़ोटो आपके फ़ोन पर एन्क्रिप्ट होते हैं और सिर्फ़ आप दोनों पढ़ सकते हैं। अगर दूसरे सदस्य ने अभी ऐप नहीं खोला है, तो पहला संदेश सर्वर पर रखी अस्थायी कुंजी से बंद होता है, जब तक वे उसे ले न लें; फिर वह कुंजी सर्वर से हट जाती है। फ़ोन बदलने पर पुराने संदेश नए फ़ोन पर नहीं खुलेंगे।',
   'New messages': 'नए संदेश', 'Request sent': 'अनुरोध भेजा गया',
   'Accept': 'स्वीकार करें', 'Block': 'ब्लॉक करें', 'Unblock': 'अनब्लॉक करें', 'Delete': 'हटाएँ',
   'Loading messages…': 'संदेश आ रहे हैं…', 'Loading…': 'आ रहा है…',
@@ -418,7 +424,8 @@ Object.assign(HI, {
   'Enter how many reps you did.': 'बताएँ कितने रेप्स किए।',
   'Members only. Please join and login first.': 'सिर्फ़ सदस्यों के लिए। पहले जुड़ें और लॉगिन करें।',
   'Something went wrong. Please try again.': 'कुछ गड़बड़ हुई। फिर से कोशिश करें।',
-  '✅ Photo posted! It will disappear after 24 hours.': '✅ फ़ोटो लग गई! 24 घंटे बाद हट जाएगी।',
+  '✅ Photo posted — live in the Gallery! It will be removed from the Gallery after 24 hours.':
+    '✅ फ़ोटो लग गई — गैलरी में लाइव है! 24 घंटे बाद गैलरी से हट जाएगी।',
   '✅ App link copied. Paste it anywhere to share.': '✅ ऐप लिंक कॉपी हो गया। कहीं भी चिपकाकर साझा करें।',
   '✅ Poster downloading — full HD, A4 print ready.': '✅ पोस्टर डाउनलोड हो रहा है — पूरा HD, A4 प्रिंट के लिए तैयार।',
 });

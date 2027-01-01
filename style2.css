@@ -58,3 +58,10 @@ body.swipe-end-prev main{animation:pageSwipeEndPrev .30s ease}
  body.page-menu #tabs{max-width:1120px}
  #tabs button{flex:1 1 0;min-width:0;padding:8px 4px}
 }
+
+/* Audit a11y: visible keyboard focus + minimum tap targets */
+button,a,input,select,textarea,[tabindex]{-webkit-tap-highlight-color:transparent}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:3px solid rgba(255,215,130,.95);outline-offset:2px}
+.btn,button,input,select{min-height:44px}
+textarea{min-height:44px}
+.legal-nav a{display:inline-flex;align-items:center;min-height:44px;padding:6px 4px}

@@ -269,7 +269,7 @@ async function noticeImageChosen(input){
  $('nImagePreview').innerHTML='<p class="muted">Compressing image…</p>';
  try{
   pendingNoticeImage=await fileToNoticeImage(file);
-  $('nImagePreview').innerHTML=`<img src="${pendingNoticeImage}" alt="Selected notice image preview">
+  $('nImagePreview').innerHTML=`<img src="${safeImgAttr(pendingNoticeImage)}" alt="Selected notice image preview">
   <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="clearNoticeImage()">Remove image</button></div>
   <p class="muted">Image ready. It will be posted with this notice.</p>`;
  }catch(e){pendingNoticeImage='';input.value='';$('nImagePreview').innerHTML='';show(e.message,false)}
@@ -282,7 +282,7 @@ async function addNotice(){
  if(!title||!message){show('Title and message are required.',false);return}
  postingNotice=true;show('Posting notice… please wait.');
  try{
-  const clientId='n'+Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+  const clientId=globalThis.clientId('n-');
   await adminAct({action:'noticeAdd',clientId,title,message,by:$('nBy').value,pinned:!!($('nPinned')&&$('nPinned').checked),image:pendingNoticeImage,...(pendingNoticePdf?{pdf:{name:pendingNoticePdf.name,data:pendingNoticePdf.data}}:{})},'✅ Notice posted.');pendingNoticePdf=null;
  }finally{postingNotice=false}
 }
@@ -308,19 +308,19 @@ async function loadProfilePics(){
  for(const img of imgs){
   const id=img.dataset.picId,v=img.dataset.picV||'';
   const key=id+'|'+v;
-  if(picUrlCache[key]){if(img.src!==picUrlCache[key])img.src=picUrlCache[key];continue}
+  if(picUrlCache[key]){if(img.src!==picUrlCache[key])setSafeImgSrc(img,picUrlCache[key]);continue}
   if(picLoading[key])continue;
   picLoading[key]=1;
   try{
    // Version URL mein hai + no-store: nayi photo par purani cached
    // photo kabhi nahi dikhegi.
-   const r=await fetch('/api/state?pic='+encodeURIComponent(id)+'&v='+encodeURIComponent(v),
-    {cache:'no-store',headers:authToken?{Authorization:'Bearer '+authToken}:{}});
+   const r=await fetchWithTimeout('/api/state?pic='+encodeURIComponent(id)+'&v='+encodeURIComponent(v),
+    {cache:'no-store',headers:{...csrfHeaders(),...(authToken?{Authorization:'Bearer '+authToken}:{})}},20000);
    if(!r.ok)continue;
    const url=URL.createObjectURL(await r.blob());
    picUrlCache[key]=url;
-   document.querySelectorAll('img[data-pic-id="'+id+'"]').forEach(el=>{
-    if((el.dataset.picV||'')===v)el.src=url});
+   document.querySelectorAll('img[data-pic-id="'+CSS.escape(id)+'"]').forEach(el=>{
+    if((el.dataset.picV||'')===v)setSafeImgSrc(el,url)});
   }catch(e){}finally{delete picLoading[key]}
  }
 }
@@ -332,7 +332,7 @@ function profilePicChosen(input){
  const img=new Image();
  img.onload=()=>{openCrop(img,url)};
  img.onerror=()=>{URL.revokeObjectURL(url);show('This image could not be read.',false)};
- img.src=url;
+ if(!setSafeImgSrc(img,url)){URL.revokeObjectURL(url);return show('This image could not be read.',false)}
 }
 function openCrop(img,url){
  let ov=$('cropOverlay');
@@ -560,7 +560,7 @@ function downloadMonthlyPdf(){
 }
 async function jpegForPdf(dataUrl){
  try{
-  const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=dataUrl});
+  const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;if(!setSafeImgSrc(i,dataUrl))rej(new Error('bad image'))});
   const scale=Math.min(1,900/img.naturalWidth);
   const w=Math.max(1,Math.round(img.naturalWidth*scale)),h=Math.max(1,Math.round(img.naturalHeight*scale));
   const cv=document.createElement('canvas');cv.width=w;cv.height=h;
@@ -587,7 +587,7 @@ function jpegDims(b){
 }
 async function jpegFileForPdf(url){
  try{
-  const r=await fetch(url);
+  const r=await fetchWithTimeout(url,{},20000);
   if(!r.ok)return null;
   const bytes=new Uint8Array(await r.arrayBuffer());
   const d=jpegDims(bytes);
@@ -807,7 +807,7 @@ async function complaintPhotoChosen(input){
  $('cPhotoPreview').innerHTML='<p class="muted">Compressing photo…</p>';
  try{
   pendingComplaintImage=await fileToNoticeImage(file);
-  $('cPhotoPreview').innerHTML=`<img src="${pendingComplaintImage}" alt="Selected complaint photo preview">
+  $('cPhotoPreview').innerHTML=`<img src="${safeImgAttr(pendingComplaintImage)}" alt="Selected complaint photo preview">
   <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="clearComplaintPhoto()">Remove photo</button></div>
   <p class="muted">Photo ready. It will be sent with your complaint.</p>`;
  }catch(e){pendingComplaintImage='';input.value='';$('cPhotoPreview').innerHTML='';show(e.message,false)}
@@ -824,7 +824,7 @@ async function sendComplaint(){
  busyComplaint=true;
  try{const d=await api({action:'complaintAdd',type,name:$('cName').value,batch:$('cBatch')?$('cBatch').value:'',
    shift:$('cShift')?$('cShift').value:'',machine:$('cMachine').value,
-   detail:$('cDetail').value,phone:phoneDigits($('cPhone').value),image:pendingComplaintImage});
+   detail:$('cDetail').value,phone:phoneDigits($('cPhone').value),image:pendingComplaintImage,website:($('cWebsite')||{}).value||''});
   S=d.state;render();
   $('cMachine').value='';$('cDetail').value='';clearComplaintPhoto();
   if(!me()){$('cName').value='';if($('cBatch'))$('cBatch').value='';if($('cShift'))$('cShift').value='';$('cPhone').value=''}
@@ -917,7 +917,7 @@ async function sendFeedback(){
  if(!$('fbMsg').value.trim())return show('Please write your feedback.',false);
  busyFeedback=true;
  try{
-  const d=await api({action:'feedbackAdd',name:$('fbName').value,rating:feedbackStars,message:$('fbMsg').value});
+  const d=await api({action:'feedbackAdd',name:$('fbName').value,rating:feedbackStars,message:$('fbMsg').value,website:($('fbWebsite')||{}).value||''});
   S=d.state;render();
   $('fbMsg').value='';setFeedbackStars(0);
   if(!me())$('fbName').value='';
@@ -932,7 +932,7 @@ const delFeedback=id=>{
 };
 // ---------- Report a Bug with screenshot (Dilip, 2026-12-31) ----------
 let pendingBugScreenshot='',busyBug=false,bugClientId='';
-function bugNewClientId(){return 'bug-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10)}
+function bugNewClientId(){return clientId('bug-')}
 function bugDeviceLabel(){
  const ua=navigator.userAgent||'';
  const os=/iPhone|iPad|iPod/i.test(ua)?'iPhone/iPad':/Android/i.test(ua)?'Android':/Windows/i.test(ua)?'Windows':/Macintosh/i.test(ua)?'Mac':'Device';
@@ -982,7 +982,7 @@ async function bugScreenshotChosen(input){
  const btn=$('bugShotBtn');if(btn)btn.textContent='Compressing screenshot…';
  try{
   pendingBugScreenshot=await fileToNoticeImage(file,1080,520000);
-  $('bugShotPreview').innerHTML='<img src="'+pendingBugScreenshot+'" alt="Bug screenshot preview">'
+  $('bugShotPreview').innerHTML='<img src="'+safeImgAttr(pendingBugScreenshot)+'" alt="Bug screenshot preview">'
    +'<div class="row" style="margin-top:8px"><button type="button" class="btn small grey" onclick="document.getElementById(\'bugShotInput\').click()">Change screenshot</button>'
    +'<button type="button" class="btn small" onclick="clearBugScreenshot()">Remove screenshot</button></div>';
   if(btn)btn.textContent='📷 Screenshot added';
@@ -1006,7 +1006,7 @@ async function sendBugReport(){
   const appScript=document.querySelector('script[src^="app.js"]');
   const d=await api({action:'bugAdd',clientId:bugClientId,
    name:me()?S.me.name:$('bugName').value,
-   description:desc,screenshot:pendingBugScreenshot||undefined,
+   description:desc,screenshot:pendingBugScreenshot||undefined,website:($('bugWebsite')||{}).value||'',
    context:{page:window.__bugLastPage||'more',
     appVersion:appScript?('app '+appScript.getAttribute('src')):'',
     device:bugDeviceLabel(),screen:window.innerWidth+'x'+window.innerHeight,

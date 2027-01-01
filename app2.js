@@ -9,7 +9,7 @@ async function sendJoin(){
  const pe=phoneError($('jPhone').value);if(pe)return show(pe,false);
  if(!/^\d{4}$/.test($('jPin').value.trim()))return show('Create a 4-digit PIN (numbers only). You will use it with your mobile number to login.',false);
  busyJoin=true;
- try{const d=await api({action:'join',name:$('jName').value,batch:$('jBatch').value,shift:$('jShift').value,designation:$('jDesig').value,phone:phoneDigits($('jPhone').value),memberPin:$('jPin').value.trim()});
+ try{const d=await api({action:'join',name:$('jName').value,batch:$('jBatch').value,shift:$('jShift').value,designation:$('jDesig').value,phone:phoneDigits($('jPhone').value),memberPin:$('jPin').value.trim(),website:($('jWebsite')||{}).value||''});
   S=d.state;render();$('jPin').value='';show('✅ Join request sent. The IC Gym Cell or the Principal will approve it. After approval, login with your mobile number and PIN.');
  }catch(e){show(e.message,false)}
  busyJoin=false;
@@ -50,8 +50,8 @@ async function submitPin(){
  pinMsg('Checking PIN…');
  document.querySelectorAll('#pinPad .pin-key').forEach(b=>b.disabled=true);
  try{
-  adminData=await api({action:'adminState',pin:entered});
-  adminPin=entered;adminToken='';pinEntry='';pinAttempts=0;adminUnlocked=true;
+  adminData=await api({action:'adminPinAuth',pin:entered});
+  adminPin='';adminToken=adminData.adminToken||'';pinEntry='';pinAttempts=0;adminUnlocked=true;
   $('adminLock').style.display='none';$('adminPanelWrap').style.display='';
   renderPinDots();pinMsg('');armAdminIdle();askAdminWho();
   // Heavy Admin DOM builds after the unlock/who screen paints.
@@ -70,7 +70,7 @@ async function submitPin(){
  }finally{pinSubmitting=false;refreshPinPad()}
 }
 function lockAdmin(manual){
- adminPin='';adminToken='';pinEntry='';adminData=null;adminUnlocked=false;adminName='';
+ const revokeToken=adminToken;adminPin='';adminToken='';if(revokeToken)api({action:'adminTokenRevoke',adminToken:revokeToken}).catch(()=>{});pinEntry='';adminData=null;adminUnlocked=false;adminName='';
  const whoO=$('whoOverlay');if(whoO)whoO.classList.remove('open');updateAdminWhoLine();
  clearTimeout(adminIdleTimer);
  $('adminBox').innerHTML='';
@@ -82,7 +82,7 @@ function lockAdmin(manual){
 }
 function askAdminWho(){const o=$('whoOverlay');if(o)o.classList.add('open')}
 function updateAdminWhoLine(){const el=$('adminWhoLine');if(el)el.textContent=adminName?('You are in as '+adminName+' • locks after 5 minutes of inactivity'):'It will lock automatically after 5 minutes of inactivity'}
-function chooseAdminWho(name){adminName=String(name||'').trim().slice(0,60);if(!adminName)return;
+function chooseAdminWho(name){adminName=String(name||'').trim().slice(0,60);if(!adminName)return;if(adminToken)api({action:'adminBindIdentity',adminToken,adminName}).catch(e=>show(e.message,false));
  const o=$('whoOverlay');if(o)o.classList.remove('open');updateAdminWhoLine();buzzTick();
  show('👋 Welcome, '+adminName+'. Approvals will show “Approved by '+adminName+'”.')}
 function armAdminIdle(){
@@ -274,7 +274,7 @@ const delAdminCred=id=>{if(confirm('Remove '+bioNameFull()+' from that device?')
 function updateAdminBadge(){
  // S is refreshed every 25s, so a new notification (or one seen on
  // another device) updates the badge without reopening the panel.
- const n=(S&&S.notifUnread!=null)?S.notifUnread:((adminData&&adminData.notifUnread)||0);
+ const n=(adminData&&adminData.notifUnread)||0;
  const b=$('adminBadge');if(!b)return;
  b.textContent=n>99?'99+':n;b.style.display=n>0?'':'none';
 }
@@ -292,7 +292,6 @@ async function markNotifsSeen(){
  try{
   const d=await api({action:'notifMarkRead',pin:pin(),adminToken,ids});
   if(adminData)adminData.notifUnread=d.notifUnread;
-  if(S)S.notifUnread=d.notifUnread;
   updateAdminBadge();
   if(!(d.notifUnread>0)){
    document.querySelectorAll('.notif-count').forEach(e=>e.remove());
@@ -413,7 +412,6 @@ async function markNotifRead(id){
  try{
   const d=await api({action:'notifMarkRead',pin:pin(),adminToken,id});
   adminData.notifications=d.notifications;adminData.notifUnread=d.notifUnread;
-  if(S)S.notifUnread=d.notifUnread;
   renderAdmin();
  }catch(e){show(e.message,false)}
 }
@@ -421,7 +419,6 @@ async function markAllNotifRead(){
  try{
   const d=await api({action:'notifMarkRead',pin:pin(),adminToken});
   adminData.notifications=d.notifications;adminData.notifUnread=d.notifUnread;
-  if(S)S.notifUnread=d.notifUnread;
   renderAdmin();show('✅ All notifications marked as read.');
  }catch(e){show(e.message,false)}
 }
@@ -508,7 +505,7 @@ function renderAdmin(){
  <button class="btn" onclick="addNotice()">Post Notice</button>
  <h3>Manage notices</h3>
  ${S.notices.map(n=>`<div class="card">${n.pinned?'<span class="pin-badge">📌 Pinned</span>':''}<b>${esc(n.title)}</b><br><span class="muted">Posted by ${esc(n.postedBy||n.by)} • ${fmt(n.createdAt)}${n.updatedBy?' • Updated by '+esc(n.updatedBy)+' • '+fmt(n.updatedAt):''}</span>
- ${n.hasImage?`<img class="notice-thumb" src="/api/state?noticeImg=${esc(n.id)}" alt="${esc(n.title)}" loading="lazy" onclick="openNoticeImage(this.src)">`:''}
+ ${n.hasImage?`<img class="notice-thumb" src="/api/state?noticeImg=${encodeURIComponent(n.id)}" alt="${esc(n.title)}" loading="lazy" onclick="openNoticeImage(this.src)">`:''}
  <input id="chgImg-${n.id}" type="file" accept="image/*" style="display:none" onchange="changeNoticeImage('${n.id}',this)">
  <input id="chgPdf-${n.id}" type="file" accept="application/pdf,.pdf" style="display:none" onchange="changeNoticePdf('${n.id}',this)">
  ${n.pdf?pdfCardHtml(n):''}
@@ -516,11 +513,11 @@ function renderAdmin(){
  <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="document.getElementById('chgImg-${n.id}').click()">${n.hasImage?'Change image':'Add image'}</button>${n.hasImage?`<button class="btn small grey" onclick="removeNoticeImage('${n.id}')">Remove image</button>`:''}</div>
  <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="document.getElementById('chgPdf-${n.id}').click()">${n.pdf?'Change PDF':'Add PDF'}</button>${n.pdf?`<button class="btn small grey" onclick="removeNoticePdf('${n.id}')">Remove PDF</button>`:''}</div></div>`).join('')||'<p class="muted">No notices.</p>'}
  <h3>Gallery photos (${(adminData.photos||[]).length})</h3>
- <p class="muted">Member photos appear in the Gallery right away — no approval needed. Every pic disappears automatically 24 hours after posting. Remove any photo from here.</p>
+ <p class="muted">Member photos appear in the Gallery right away — no approval needed. Every pic is removed from the Gallery 24 hours after posting (copies in server backups may remain for a limited time). Remove any photo from here.</p>
  ${(adminData.photos||[]).length?(adminData.photos||[]).map(ph=>`<div class="card"><b>${esc(ph.name)}</b>
  <span class="photo-left">${photoTimeLeft(ph)}</span><br>
  <span class="muted">${ph.caption?esc(ph.caption)+' • ':''}❤️ ${esc(ph.likes||0)} • ${fmt(ph.createdAt)}</span>
- <img class="notice-thumb" data-photo-thumb="${esc(ph.id)}" ${photoImages[ph.id]?`src="${photoImages[ph.id]}"`:''} alt="Gallery pic by ${esc(ph.name)}" loading="lazy" onclick="if(this.src)openNoticeImage(this.src)">
+ <img class="notice-thumb" data-photo-thumb="${esc(ph.id)}" ${safeImageSrc(photoImages[ph.id])?`src="${safeImgAttr(photoImages[ph.id])}"`:''} alt="Gallery pic by ${esc(ph.name)}" loading="lazy" onclick="if(this.src)openNoticeImage(this.src)">
  <div style="margin-top:8px"><button class="btn small" onclick="delPhoto('${ph.id}')">Remove photo</button></div></div>`).join('')
  :'<p class="muted">No photos in gallery.</p>'}
  <h3>Workout plan (Today's Workout)</h3>
@@ -578,7 +575,7 @@ function renderAdmin(){
  ${adminData.members.filter(m=>m.chatBlocked||m.chatWarnings).length?adminData.members.filter(m=>m.chatBlocked||m.chatWarnings).map(m=>`<div class="card"><b>${esc(m.name)}</b>
  <span class="tag ${m.chatBlocked?'red':'amber'}">${m.chatBlocked?'Chat blocked':'Warning '+esc(m.chatWarnings||0)}</span><br>
  <span class="muted">Warnings: ${esc(m.chatWarnings||0)}${m.chatBlocked?' • Chat is blocked':''}</span>
- <div style="margin-top:8px"><button class="btn small green" onclick="unblockChat('${m.id}')">Unblock chat</button></div></div>`).join('')
+ <div style="margin-top:8px"><button class="btn small green" onclick="unblockChat('${esc(m.id)}')">Unblock chat</button></div></div>`).join('')
  :'<p class="muted">No chat warnings or blocks.</p>'}
  <h3>Members (${adminData.members.length})</h3>
  ${adminData.members.map(m=>`<div class="card"><b>${esc(m.name)}</b> <span class="muted">+91 ${esc(phoneDigits(m.phone))}</span><br>${batchTag(m.batch)}<span class="tag">${esc(m.shift)}</span><span class="tag">${esc(m.designation)}</span><span class="tag ${m.hasPin?'green':'amber'}">${m.hasPin?'PIN set':'No PIN yet'}</span>${m.chatBlocked?'<span class="tag red">Chat blocked</span>':(m.chatWarnings?'<span class="tag amber">Chat warning '+esc(m.chatWarnings)+'</span>':'')}
@@ -593,7 +590,6 @@ function renderAdmin(){
  loadMaintImages();
  updateBioPanelCard();
  updateNotifCard();
- if(S&&adminData&&adminData.notifUnread!=null)S.notifUnread=adminData.notifUnread;
  updateAdminBadge();
  if(adminBottomOpen==='notif')markNotifsSeen();
 }
@@ -611,7 +607,9 @@ function saveWorkout(){adminWorkoutDay=$('woDay').value;
  adminAct({action:'workoutSave',day:adminWorkoutDay,title:$('woTitle').value,exercises:$('woExercises').value},'✅ Workout plan saved.')}
 function resetWorkout(){adminWorkoutDay=$('woDay').value;
  if(confirm('Reset this day to the default workout plan?'))adminAct({action:'workoutReset',day:adminWorkoutDay},'Workout reset to default.')}
-async function adminAct(body,msg){if(!adminUnlocked||(!adminPin&&!adminToken)){show('🔒 Admin Panel is locked. Enter your PIN to open it.',false);return}if(!adminName){askAdminWho();show('👋 Please choose who is in the Admin Panel first.',false);return}try{const d=await api({...body,pin:pin(),adminToken,adminName});if(d.state)S=d.state;try{adminData=await api({action:'adminState',pin:pin(),adminToken})}catch(e){render();show(msg+' (Admin list could not refresh — please lock and reopen the Admin Panel.)');return}render();renderAdmin();show(msg)}catch(e){if(/Wrong admin PIN/i.test(e.message))lockAdmin(false);show(e.message,false)}}
+let adminActBusy=false;
+async function adminAct(body,msg){if(adminActBusy)return;adminActBusy=true;try{return await adminActInner(body,msg)}finally{adminActBusy=false}}
+async function adminActInner(body,msg){if(!adminUnlocked||(!adminPin&&!adminToken)){show('🔒 Admin Panel is locked. Enter your PIN to open it.',false);return}if(!adminName){askAdminWho();show('👋 Please choose who is in the Admin Panel first.',false);return}try{const d=await api({...body,pin:pin(),adminToken,adminName});if(d.state)S=d.state;try{adminData=await api({action:'adminState',pin:pin(),adminToken})}catch(e){render();show(msg+' (Admin list could not refresh — please lock and reopen the Admin Panel.)');return}render();renderAdmin();show(msg)}catch(e){if(/Wrong admin PIN/i.test(e.message))lockAdmin(false);show(e.message,false)}}
 // Join Window ON/OFF (Dilip, 2026-12-30): alag saaf switch Admin
 // Panel mein. ON = naye member join request bhej sakte hain, OFF =
 // form ki jagah "Join window is closed". Badalne wale ka naam
@@ -645,18 +643,18 @@ const resetMemberPin=(id)=>{const name=((adminData.members||[]).find(m=>m.id===i
  if(!/^\d{4}$/.test(v.trim()))return show('PIN must be exactly 4 digits.',false);
  adminAct({action:'memberPinReset',id,newPin:v.trim()},'✅ New PIN set for '+name+'. Please tell the member their new PIN.')}
 const delMember=id=>{if(confirm('Remove this member?'))adminAct({action:'deleteMember',id},'Member removed.')};
-const unblockChat=(id)=>{const name=((adminData.members||[]).find(m=>m.id===id)||{}).name||'this member';if(confirm('Unblock chat for '+name+'? Their warning count will be cleared.'))adminAct({action:'chatUnblock',id},'✅ Chat unblocked for '+name+'.')};
+const unblockChat=(id)=>{const name=((adminData.members||[]).find(m=>m.id===id)||{}).name||'this member';if(confirm('Unblock chat for '+name+'? Their warning count will be cleared.'))adminAct({action:'adminChatUnblock',id},'✅ Chat unblocked for '+name+'.')};
 const editMemberPhone=(id)=>{const mm=(adminData.members||[]).find(m=>m.id===id)||{};const name=mm.name||'this member';const v=prompt('Mobile number for '+name+' — type the 10-digit number after +91',phoneDigits(mm.phone));if(v===null)return;
  const pe=phoneError(v);if(pe)return show(pe,false);
  adminAct({action:'editMemberPhone',id,phone:phoneDigits(v)},'✅ Mobile number updated.')};
-function openNoticeImage(src){$('imgOverlayImg').src=src;$('imgOverlay').classList.add('open')}
+function openNoticeImage(src){const img=$('imgOverlayImg');if(!setSafeImgSrc(img,src))return;const ov=$('imgOverlay');ov.classList.add('open');if(ov.focus)ov.focus({preventScroll:true})}
 function closeNoticeImage(){$('imgOverlay').classList.remove('open');$('imgOverlayImg').removeAttribute('src')}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeNoticeImage()});
 async function fileToNoticeImage(file,maxDim=1080,targetChars=520000){
  if(!file||!file.type||!file.type.startsWith('image/'))throw new Error('Please choose an image file.');
  const url=URL.createObjectURL(file);
  try{
-  const img=await new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(new Error('This image could not be read. Please choose another image.'));i.src=url});
+  const img=await new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(new Error('This image could not be read. Please choose another image.'));if(!setSafeImgSrc(i,url))reject(new Error('This image could not be read. Please choose another image.'))});
   let scale=Math.min(1,maxDim/img.naturalWidth,(maxDim*4/3)/img.naturalHeight);
   let quality=0.78,dataUrl='';
   for(let attempt=0;attempt<10;attempt++){
@@ -1037,7 +1035,7 @@ async function shareQr(){
  const url='https://gym-cell-gmc-barmer.vercel.app';
  const text='GYM CELL — Government Medical College, Barmer. Scan the QR or open the app: '+url;
  try{
-  const r=await fetch('poster.jpg');
+  const r=await fetchWithTimeout('poster.jpg',{},20000);
   if(r.ok){
    const blob=await r.blob();
    const file=new File([blob],'gym-cell-poster.jpg',{type:'image/jpeg'});
@@ -1114,7 +1112,7 @@ document.addEventListener('keydown', function(e){
 });
 async function saveCoffeeQr(){
   try {
-    const res = await fetch('payment-qr.webp?v=4');
+    const res = await fetchWithTimeout('payment-qr.webp?v=4',{},20000);
     if (!res.ok) throw new Error('qr');
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
