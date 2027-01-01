@@ -190,12 +190,12 @@
 <p class="muted" id="loggedInText"></p>
 <button class="btn grey" onclick="doLogout()">Logout</button>
 </div>
-<div id="loginForm">
-<label for="lPhone">Mobile number</label><div class="phone-wrap"><span class="phone-prefix">+91</span><input id="lPhone" class="phone-input" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit mobile number"></div>
-<label for="lPin">4-digit PIN</label><input id="lPin" inputmode="numeric" autocomplete="current-password" type="password" maxlength="4" placeholder="4-digit PIN">
-<button class="btn" id="loginBtn" onclick="doLogin()">Login</button>
+<form id="loginForm" onsubmit="event.preventDefault();doLogin()">
+<label for="lPhone">Mobile number</label><div class="phone-wrap"><span class="phone-prefix">+91</span><input id="lPhone" name="username" class="phone-input" inputmode="numeric" autocomplete="tel-national" maxlength="10" enterkeyhint="next" placeholder="10-digit mobile number"></div>
+<label for="lPin">4-digit PIN</label><input id="lPin" name="password" inputmode="numeric" autocomplete="current-password" type="password" maxlength="4" enterkeyhint="go" placeholder="4-digit PIN">
+<button class="btn" id="loginBtn" type="submit">Login</button>
 <a class="forgot-pin-btn" href="https://wa.me/918094751121?text=Hello%20Sir%2C%20I%20am%20a%20GYM%20CELL%20member.%20I%20forgot%20my%20login%20PIN.%20Please%20reset%20my%20PIN.%20My%20name%20is%20___%20and%20my%20mobile%20number%20is%20___." target="_blank" rel="noopener" onclick="buzzTick()">🔑 Forgot PIN? Contact Dilip Hengre</a>
-</div>
+</form>
 </div>
 </div></section>
 
