@@ -134,3 +134,8 @@ body.page-menu footer{padding-bottom:calc(206px + env(safe-area-inset-bottom,0px
 html,body{overflow-x:clip}
 .page-pill{position:fixed!important;left:12px!important;right:12px!important;bottom:calc(12px + env(safe-area-inset-bottom,0px))!important;z-index:999!important;transform:none!important;opacity:1!important;visibility:visible!important;margin-left:auto!important;margin-right:auto!important;box-shadow:0 18px 44px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.45)!important}
 body.page-menu #tabs{position:fixed!important;left:12px!important;right:12px!important;bottom:calc(92px + env(safe-area-inset-bottom,0px))!important;z-index:998!important;transform:none!important}
+/* PC wide duplicate overlay fix: Menu tabs bottom bar se zyada chaudi
+   background pill nahi banayengi, dono side extension band. */
+#tabs{max-width:min(736px,calc(100vw - 24px))!important;margin-left:auto!important;margin-right:auto!important;box-shadow:0 14px 34px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.35)!important}
+body.page-menu #tabs{bottom:calc(96px + env(safe-area-inset-bottom,0px))!important}
+@media(min-width:900px){body.page-menu #tabs{max-width:min(736px,calc(100vw - 24px))!important}#tabs button{flex:1 1 0;min-width:0;padding:8px 2px;font-size:11px}}
