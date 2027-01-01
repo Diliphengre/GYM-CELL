@@ -541,14 +541,18 @@ Object.assign(HI_TRAINER, {
 
 Object.assign(HI, {
   '☕ Buy Me a Coffee': '☕ कॉफ़ी पिलाएँ',
-  'Choose payment app': 'भुगतान ऐप चुनें',
-  'BHIM / Other UPI': 'BHIM / अन्य UPI',
-  'Cancel': 'रद्द करें',
+  'Scan QR to pay': 'भुगतान के लिए QR स्कैन करें',
+  'Close': 'बंद करें',
+  'Save QR': 'QR सेव करें',
+  'Scan this QR from PhonePe, Paytm or any UPI app on another phone. On this phone, save the QR and scan it from your payment app gallery, or copy the UPI ID and pay inside the app.':
+    'दूसरे फ़ोन से PhonePe, Paytm या किसी UPI ऐप से यह QR स्कैन करें। इसी फ़ोन पर QR सेव करके भुगतान ऐप की गैलरी से स्कैन करें, या UPI ID कॉपी करके ऐप के अंदर भुगतान करें।',
+  '✅ QR saved. Open your payment app and scan it from the gallery.': '✅ QR सेव हो गया। अपना भुगतान ऐप खोलकर गैलरी से स्कैन करें।',
+  'Long-press the QR to save it, then scan it from your payment app gallery.': 'QR को देर तक दबाकर सेव करें, फिर भुगतान ऐप की गैलरी से स्कैन करें।',
   'Voluntary support for the GYM CELL project. Gym and attendance are free, and donating gives no extra benefit.':
     'GYM CELL प्रोजेक्ट के लिए स्वैच्छिक सहयोग। जिम और उपस्थिति मुफ़्त हैं, और दान देने से कोई अतिरिक्त लाभ नहीं मिलेगा।',
   'Show UPI ID / QR': 'UPI ID / QR दिखाएँ',
   'Hide QR': 'QR छिपाएँ',
-  'Tap QR to pay': 'भुगतान के लिए QR पर टैप करें',
+  'Tap QR to enlarge': 'बड़ा देखने के लिए QR पर टैप करें',
   'Copy UPI ID': 'UPI ID कॉपी करें',
   '✅ UPI ID copied: paytm.s27wx4z@pty': '✅ UPI ID कॉपी हो गई: paytm.s27wx4z@pty',
   'Copy this UPI ID: paytm.s27wx4z@pty': 'यह UPI ID कॉपी करें: paytm.s27wx4z@pty'

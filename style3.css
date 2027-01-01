@@ -110,3 +110,10 @@ img,video,canvas,svg,a,button{-webkit-user-drag:none}
 ::selection{background:transparent}
 input,textarea,select,[contenteditable="true"],[contenteditable=""]{-webkit-touch-callout:default;-webkit-user-select:text;user-select:text}
 input::selection,textarea::selection,[contenteditable="true"]::selection{background:rgba(194,20,39,.45)}
+
+/* Coffee QR scan flow (2027-01-01): no failing deep-link chooser. */
+.coffee-how{margin:10px auto;color:#e7d7d2;font-size:13px;line-height:1.55;letter-spacing:normal;max-width:360px}
+.coffee-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:4px}
+.coffee-qr-sheet{max-height:calc(100dvh - 24px);overflow-y:auto}
+.coffee-qr-large{margin:4px auto 2px}
+.coffee-qr-large img{width:min(320px,76vw);height:min(320px,76vw)}

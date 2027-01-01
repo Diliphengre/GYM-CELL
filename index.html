@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="GYM CELL">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<link rel="stylesheet" href="style.css?v=63"><link rel="stylesheet" href="style2.css?v=64"><link rel="stylesheet" href="style3.css?v=76"></head><body class="page-dashboard">
+<link rel="stylesheet" href="style.css?v=63"><link rel="stylesheet" href="style2.css?v=64"><link rel="stylesheet" href="style3.css?v=77"></head><body class="page-dashboard">
 <div id="splash" aria-hidden="true">
 <img class="s-logo" src="college-logo.jpg" alt="">
 <svg class="s-barbell" viewBox="0 0 320 124" role="img" aria-label="Barbell">
@@ -268,14 +268,15 @@
 </div>
 <footer><button class="admin-login-btn" onclick="openAdmin()">🔒 Admin Login <span class="notif-bell">🔔<span class="notif-badge" id="adminBadge" style="display:none">0</span></span></button>
 <div class="coffee-box">
-<button class="coffee-btn" type="button" onclick="openCoffeeChooser()" aria-haspopup="dialog">☕ Buy Me a Coffee</button>
+<button class="coffee-btn" type="button" onclick="openCoffeeQr()" aria-haspopup="dialog">☕ Buy Me a Coffee</button>
 <p class="coffee-note">Voluntary support for the GYM CELL project. Gym and attendance are free, and donating gives no extra benefit.</p>
 <button class="coffee-fallback-btn" type="button" onclick="toggleCoffeeFallback()" aria-expanded="false" aria-controls="coffeeFallback">Show UPI ID / QR</button>
 <div class="coffee-fallback" id="coffeeFallback" hidden>
-<button class="coffee-qr-link" type="button" onclick="openCoffeeChooser()" aria-haspopup="dialog" aria-label="Tap QR to choose a UPI payment app for GYM CELL project support"><span class="coffee-qr"><img id="coffeeQr" src="payment-qr.webp?v=4" width="800" height="800" alt="UPI QR code for GYM CELL project support" loading="lazy"></span></button>
-<p class="coffee-tap-hint">Tap QR to pay</p>
+<button class="coffee-qr-link" type="button" onclick="openCoffeeQr()" aria-haspopup="dialog" aria-label="Tap QR to enlarge the UPI QR code for GYM CELL project support"><span class="coffee-qr"><img id="coffeeQr" src="payment-qr.webp?v=4" width="800" height="800" alt="UPI QR code for GYM CELL project support" loading="lazy"></span></button>
+<p class="coffee-tap-hint">Tap QR to enlarge</p>
+<p class="coffee-how">Scan this QR from PhonePe, Paytm or any UPI app on another phone. On this phone, save the QR and scan it from your payment app gallery, or copy the UPI ID and pay inside the app.</p>
 <p class="coffee-upi">UPI ID: <b>paytm.s27wx4z@pty</b></p>
-<button class="coffee-copy-btn" type="button" onclick="copyCoffeeUpi()">Copy UPI ID</button>
+<div class="coffee-actions"><button class="coffee-copy-btn" type="button" onclick="saveCoffeeQr()">Save QR</button><button class="coffee-copy-btn" type="button" onclick="copyCoffeeUpi()">Copy UPI ID</button></div>
 </div>
 </div><br>GYM CELL • Government Medical College, Barmer<br><span style="display:inline-block;margin-top:6px;font-size:13px;line-height:1.55">Developed and Maintained by<br><b style="color:#ffb3ba;letter-spacing:.5px">DILIP HENGRE</b><br><span style="font-size:18px">🫶</span></span>
 <div id="langWrap">
@@ -288,18 +289,16 @@
 </div>
 </div></footer>
 
-<div id="coffeeChooser" class="coffee-chooser" hidden role="dialog" aria-modal="true" aria-labelledby="coffeeChooserTitle">
-<div class="coffee-chooser-backdrop" onclick="closeCoffeeChooser()"></div>
-<div class="coffee-chooser-sheet">
-<h2 id="coffeeChooserTitle">Choose payment app</h2>
-<p>Pay Dilip Kumar · paytm.s27wx4z@pty<br>Enter the amount in your payment app.</p>
-<div class="coffee-app-list">
-<a href="phonepe://pay?pa=paytm.s27wx4z@pty&amp;pn=Paytm&amp;tn=Verified%20Paytm%20Merchant">PhonePe</a>
-<a href="paytmmp://pay?pa=paytm.s27wx4z@pty&amp;pn=Paytm&amp;tn=Verified%20Paytm%20Merchant">Paytm</a>
-<a href="tez://upi/pay?pa=paytm.s27wx4z@pty&amp;pn=Paytm&amp;tn=Verified%20Paytm%20Merchant">Google Pay</a>
-<a href="upi://pay?pa=paytm.s27wx4z@pty&amp;pn=Paytm&amp;tn=Verified%20Paytm%20Merchant">BHIM / Other UPI</a>
-</div>
-<button type="button" class="coffee-chooser-cancel" onclick="closeCoffeeChooser()">Cancel</button>
+<div id="coffeeQrModal" class="coffee-chooser" hidden role="dialog" aria-modal="true" aria-labelledby="coffeeQrTitle">
+<div class="coffee-chooser-backdrop" onclick="closeCoffeeQr()"></div>
+<div class="coffee-chooser-sheet coffee-qr-sheet">
+<h2 id="coffeeQrTitle">Scan QR to pay</h2>
+<p>Voluntary support for the GYM CELL project. Gym and attendance are free, and donating gives no extra benefit.</p>
+<span class="coffee-qr coffee-qr-large"><img src="payment-qr.webp?v=4" width="800" height="800" alt="UPI QR code for GYM CELL project support"></span>
+<p class="coffee-how">Scan this QR from PhonePe, Paytm or any UPI app on another phone. On this phone, save the QR and scan it from your payment app gallery, or copy the UPI ID and pay inside the app.</p>
+<p class="coffee-upi">UPI ID: <b>paytm.s27wx4z@pty</b></p>
+<div class="coffee-actions"><button class="coffee-copy-btn" type="button" onclick="saveCoffeeQr()">Save QR</button><button class="coffee-copy-btn" type="button" onclick="copyCoffeeUpi()">Copy UPI ID</button></div>
+<button type="button" class="coffee-chooser-cancel" onclick="closeCoffeeQr()">Close</button>
 </div></div>
 <div id="whoOverlay" class="who-overlay" role="dialog" aria-label="Who is in the Admin Panel">
 <div class="who-sheet">
@@ -317,4 +316,4 @@
 <button class="btn grey" style="width:100%;margin-top:14px" onclick="closeDangerView()">Close — back to Danger Zone</button>
 </div></div>
 <div id="imgOverlay" onclick="closeNoticeImage()" role="dialog" aria-label="Notice image, tap to close"><img id="imgOverlayImg" alt="Notice image"></div>
-<script src="admin.js?v=55"></script><script src="app.js?v=69"></script><script src="app2.js?v=69"></script><script src="chat.js?v=47"></script><script src="trainer.js?v=67"></script><script src="i18n.js?v=69"></script></body></html>
+<script src="admin.js?v=55"></script><script src="app.js?v=69"></script><script src="app2.js?v=70"></script><script src="chat.js?v=47"></script><script src="trainer.js?v=67"></script><script src="i18n.js?v=70"></script></body></html>

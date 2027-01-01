@@ -1031,12 +1031,11 @@ function downloadPoster(){
  show('✅ Poster downloading — full HD, A4 print ready.');
 }
 
-// Buy Me a Coffee (Dilip): tap never auto-opens an app. The user
-// first chooses PhonePe / Paytm / Google Pay / BHIM-Other; each
-// app-specific deep link carries pa/pn/cu/tn prefilled, amount is
-// entered in the chosen app. QR scan uses the same generic UPI link
-// encoded in the theme photo-dot QR image.
-const COFFEE_UPI_LINK = 'upi://pay?pa=paytm.s27wx4z@pty&pn=Paytm&tn=Verified%20Paytm%20Merchant';
+// Buy Me a Coffee (Dilip): QR scan payment works, but website UPI
+// deep links to this offline merchant QR are declined by payment
+// apps ("merchant not accepting payments"). So tapping Buy Me a
+// Coffee or the QR opens an enlarged QR with scan / save / copy
+// instructions instead of a failing payment-app chooser.
 function toggleCoffeeFallback(){
   const box = document.getElementById('coffeeFallback');
   const btn = document.querySelector('.coffee-fallback-btn');
@@ -1050,23 +1049,39 @@ function toggleCoffeeFallback(){
       : (hi ? 'QR छिपाएँ' : 'Hide QR');
   }
 }
-function openCoffeeChooser(){
-  const box = document.getElementById('coffeeChooser');
+function openCoffeeQr(){
+  const box = document.getElementById('coffeeQrModal');
   if (!box) return;
   box.hidden = false;
   document.body.style.overflow = 'hidden';
-  const first = box.querySelector('.coffee-app-list a');
-  if (first) first.focus({preventScroll:true});
+  const btn = box.querySelector('.coffee-actions button');
+  if (btn) btn.focus({preventScroll:true});
 }
-function closeCoffeeChooser(){
-  const box = document.getElementById('coffeeChooser');
+function closeCoffeeQr(){
+  const box = document.getElementById('coffeeQrModal');
   if (!box) return;
   box.hidden = true;
   document.body.style.overflow = '';
 }
 document.addEventListener('keydown', function(e){
-  if (e.key === 'Escape') closeCoffeeChooser();
+  if (e.key === 'Escape') closeCoffeeQr();
 });
+async function saveCoffeeQr(){
+  try {
+    const res = await fetch('payment-qr.webp?v=4');
+    if (!res.ok) throw new Error('qr');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'gym-cell-payment-qr.webp';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    show('✅ QR saved. Open your payment app and scan it from the gallery.');
+  } catch (e) {
+    window.open('payment-qr.webp?v=4', '_blank');
+    show('Long-press the QR to save it, then scan it from your payment app gallery.');
+  }
+}
 async function copyCoffeeUpi(){
   try {
     await navigator.clipboard.writeText('paytm.s27wx4z@pty');
