@@ -1025,7 +1025,10 @@ body.greeting-open{overflow:hidden}
 
 /* Monthly Championship Points + rules (Dilip, 2026-12-31) */
 .lb-heading{display:flex;align-items:center;gap:9px}
-.points-info-btn{flex:0 0 auto;width:27px;height:27px;border-radius:50%;border:1px solid rgba(255,217,122,.65);background:rgba(255,217,122,.12);color:#ffd97a;font:italic 900 16px Georgia,serif;line-height:1;cursor:pointer}
+.points-info-btn{flex:0 0 auto;display:grid;place-items:center;width:34px;height:34px;min-width:34px;min-height:34px;aspect-ratio:1;padding:0;margin:0;border-radius:50%;border:1.5px solid rgba(255,217,122,.75);background:rgba(255,217,122,.14);color:#ffd97a;font:italic 900 17px/1 Georgia,serif;text-align:center;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.25)}
+.points-info-btn:active{transform:scale(.92);background:rgba(255,217,122,.28)}
+.points-rules-overlay{transition:opacity .12s ease;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.points-rules-overlay .greeting-sheet{transition:transform .12s ease,opacity .12s ease}
 .points-info-btn:focus-visible{outline:3px solid rgba(255,215,130,.9);outline-offset:2px}
 .lb-own{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin:14px 0 4px;padding:11px 13px;border-radius:15px;background:rgba(255,217,122,.09);border:1px solid rgba(255,217,122,.34)}
 .lb-own span{color:var(--muted);font-size:13px;font-weight:700}

@@ -391,7 +391,7 @@ function closeLoginGreeting(){
  const ov=byId('loginGreetingOverlay');if(!ov)return;
  ov.classList.remove('open');
  document.body.classList.remove('greeting-open');
- setTimeout(()=>{if(ov.parentNode)ov.remove()},180);
+ ov.remove();
  if(greetingReturnFocus&&document.contains(greetingReturnFocus)&&greetingReturnFocus.offsetParent!==null)greetingReturnFocus.focus();
  greetingReturnFocus=null;
 }
@@ -749,7 +749,7 @@ let pointsRulesReturnFocus=null;
 function closePointsRules(){
  const ov=byId('pointsRulesOverlay');if(!ov)return;
  ov.classList.remove('open');document.body.classList.remove('greeting-open');
- setTimeout(()=>{if(ov.parentNode)ov.remove()},180);
+ ov.remove();
  if(pointsRulesReturnFocus&&document.contains(pointsRulesReturnFocus))pointsRulesReturnFocus.focus();
  pointsRulesReturnFocus=null;
 }
@@ -790,7 +790,7 @@ function openPointsRules(){
  ov.addEventListener('click',e=>{if(e.target===ov)closePointsRules()});
  ov.querySelector('.greeting-close').onclick=closePointsRules;
  ov.querySelector('.greeting-btn').onclick=closePointsRules;
- requestAnimationFrame(()=>{ov.classList.add('open');const btn=ov.querySelector('.greeting-btn');if(btn)btn.focus()});
+ ov.classList.add('open');const btn=ov.querySelector('.greeting-btn');if(btn)btn.focus({preventScroll:true});
 }
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&byId('pointsRulesOverlay'))closePointsRules();
