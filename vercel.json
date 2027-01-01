@@ -105,6 +105,24 @@
       ]
     },
     {
+      "source": "/exercise3d.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/exercise3d.css",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ]
+    },
+    {
       "source": "/(.*)",
       "headers": [
         {
@@ -141,6 +159,10 @@
     {
       "destination": "/api/payment-qr",
       "source": "/payment-qr.webp"
+    },
+    {
+      "source": "/exercise3d-data/:path*",
+      "destination": "https://cihataykas.github.io/talktofit-3d-exercises/:path*"
     }
   ],
   "git": {

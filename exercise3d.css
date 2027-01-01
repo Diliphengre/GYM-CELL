@@ -1,0 +1,54 @@
+/* 3D Exercise Library — lazy-loaded inside My Trainer (2027-01-01). */
+.ex3d-card{margin-top:14px;overflow:hidden}
+.ex3d-head{display:flex;align-items:flex-start;gap:10px}
+.ex3d-new{flex:none;margin-top:3px;padding:4px 9px;border-radius:999px;background:linear-gradient(135deg,#f4c542,#d99a16);color:#2b1600;font-size:11px;font-weight:900;letter-spacing:.06em}
+.ex3d-head h3{margin:0;font-size:25px;line-height:1.15}
+.ex3d-sub{margin:5px 0 0;color:var(--muted,#cbb9b4);font-size:14px}
+.ex3d-open{width:100%;margin-top:14px}
+.ex3d-body{margin-top:16px}
+.ex3d-search{position:relative}
+.ex3d-search span{position:absolute;left:15px;top:50%;transform:translateY(-50%);font-size:19px;opacity:.75;pointer-events:none}
+.ex3d-search input{width:100%;box-sizing:border-box;padding:14px 16px 14px 44px;border-radius:999px;font-size:16px}
+.ex3d-chips{display:flex;gap:8px;overflow-x:auto;padding:12px 1px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.ex3d-chips::-webkit-scrollbar{display:none}
+.ex3d-chip{flex:none;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);color:#fff;border-radius:999px;padding:9px 15px;font:inherit;font-weight:750;cursor:pointer}
+.ex3d-chip.on{background:linear-gradient(135deg,#c9142c,#8f0f22);border-color:rgba(255,217,122,.75);box-shadow:0 8px 22px rgba(194,20,39,.35)}
+.ex3d-count{margin:8px 2px 0;color:var(--muted,#cbb9b4);font-size:13px}
+.ex3d-segment{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:12px;padding:4px;border-radius:999px;background:rgba(0,0,0,.38);border:1px solid rgba(255,255,255,.14)}
+.ex3d-segment button{border:0;border-radius:999px;padding:11px 8px;background:transparent;color:#fff;font:inherit;font-weight:850;cursor:pointer}
+.ex3d-segment button.on{background:#fff;color:#5b0d18;box-shadow:0 4px 16px rgba(0,0,0,.28)}
+.ex3d-segment .ex3d-correct.on{background:linear-gradient(135deg,#079455,#067647);color:#fff}
+.ex3d-segment .ex3d-wrong.on{background:linear-gradient(135deg,#d92d20,#a8071a);color:#fff}
+.ex3d-stage{position:relative;margin-top:12px;border:1px solid rgba(255,217,122,.42);border-radius:22px;overflow:hidden;background:radial-gradient(circle at 50% 18%,rgba(194,20,39,.34),transparent 52%),linear-gradient(180deg,#2b0d13,#12070a 72%);min-height:430px}
+.ex3d-stage canvas{display:block;width:100%;height:430px;touch-action:none;cursor:grab}
+.ex3d-stage canvas:active{cursor:grabbing}
+.ex3d-badge,.ex3d-drag{position:absolute;top:12px;z-index:3;padding:6px 10px;border-radius:999px;background:rgba(0,0,0,.48);border:1px solid rgba(255,217,122,.45);color:#ffe1a1;font-size:12px;font-weight:850;backdrop-filter:blur(8px)}
+.ex3d-badge{left:12px}.ex3d-drag{right:12px;color:#fff}
+.ex3d-loading{position:absolute;inset:0;z-index:4;display:grid;place-items:center;padding:24px;text-align:center;background:rgba(10,4,6,.42);color:#fff;font-weight:750}
+.ex3d-loading[hidden]{display:none}
+.ex3d-spinner{width:38px;height:38px;margin:0 auto 12px;border-radius:50%;border:4px solid rgba(255,255,255,.25);border-top-color:#f4c542;animation:ex3dSpin .8s linear infinite}
+@keyframes ex3dSpin{to{transform:rotate(360deg)}}
+.ex3d-controls{position:absolute;left:10px;right:10px;bottom:10px;z-index:3;display:flex;align-items:center;gap:10px;padding:10px;border-radius:18px;background:rgba(8,4,6,.66);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(14px)}
+.ex3d-play{flex:none;width:48px;height:48px;border-radius:50%;border:1px solid rgba(255,217,122,.7);background:linear-gradient(135deg,#d71932,#8f0f22);color:#fff;font-size:19px;cursor:pointer}
+.ex3d-now{min-width:0;flex:1}.ex3d-now b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ex3d-now small{display:block;color:#e8d8d2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.ex3d-speed{display:flex;gap:5px;flex:none}.ex3d-speed button{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);color:#fff;border-radius:999px;padding:7px 9px;font:inherit;font-size:13px;font-weight:800;cursor:pointer}.ex3d-speed button.on{background:#fff;color:#5b0d18}
+.ex3d-seek{width:100%;margin:10px 0 0;accent-color:#e01b31}
+.ex3d-muscles{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.ex3d-muscle{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#fff;border-radius:999px;padding:7px 11px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.ex3d-muscle.on{background:rgba(244,197,66,.2);border-color:#f4c542;color:#ffe1a1}
+.ex3d-mistakes{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.ex3d-mistake{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#fff;border-radius:999px;padding:8px 11px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.ex3d-mistake.on{background:rgba(217,45,32,.28);border-color:#ff6b5e}
+.ex3d-error{margin-top:12px;padding:13px;border-radius:16px;background:rgba(217,45,32,.16);border:1px solid rgba(255,107,94,.55);color:#fff}
+.ex3d-error button{margin-top:9px}
+.ex3d-list{display:grid;gap:9px;margin-top:14px}
+.ex3d-item{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;text-align:left;padding:12px;border-radius:18px;border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.055);color:#fff;font:inherit;cursor:pointer}
+.ex3d-item.on{border-color:rgba(244,197,66,.8);background:rgba(244,197,66,.11)}
+.ex3d-thumb{flex:none;width:48px;height:48px;display:grid;place-items:center;border-radius:14px;background:linear-gradient(135deg,rgba(194,20,39,.75),rgba(122,16,32,.9));border:1px solid rgba(255,217,122,.35);font-size:21px}
+.ex3d-item-main{min-width:0;flex:1}.ex3d-item-main b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ex3d-item-main small{display:block;margin-top:3px;color:var(--muted,#cbb9b4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ex3d-item-play{flex:none;width:42px;height:42px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(135deg,#d71932,#8f0f22);color:#fff}
+.ex3d-more{width:100%;margin-top:11px}
+.ex3d-note{margin:13px 2px 0;color:var(--muted,#cbb9b4);font-size:12px;line-height:1.5}
+.ex3d-note a{color:#ffd77a}
+@media(max-width:430px){.ex3d-stage{min-height:390px}.ex3d-stage canvas{height:390px}.ex3d-head h3{font-size:23px}.ex3d-controls{gap:8px;padding:9px}.ex3d-play{width:44px;height:44px}}
+@media(prefers-reduced-motion:reduce){.ex3d-spinner{animation:none}}

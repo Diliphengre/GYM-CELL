@@ -559,3 +559,26 @@ Object.assign(HI, {
   '✅ UPI ID copied: paytm.s27wx4z@pty': '✅ UPI ID कॉपी हो गई: paytm.s27wx4z@pty',
   'Copy this UPI ID: paytm.s27wx4z@pty': 'यह UPI ID कॉपी करें: paytm.s27wx4z@pty'
 });
+
+
+// 3D Exercise Library (2027-01-01). Exercise names stay in English.
+Object.assign(HI, {
+  'NEW':'नया', '3D Exercise Library':'3D एक्सरसाइज़ लाइब्रेरी',
+  '684 exercises • Male / Female • Learn correct form':'684 एक्सरसाइज़ • पुरुष / महिला • सही फ़ॉर्म सीखें',
+  'Open 3D Library':'3D लाइब्रेरी खोलें',
+  'The 3D player loads only when you open it, so My Trainer stays fast.':'3D प्लेयर तभी लोड होगा जब आप इसे खोलेंगे, ताकि मेरा ट्रेनर तेज़ रहे।',
+  'All':'सभी', 'Back':'पीठ', 'Arms':'बाँहें', '♂ Male':'♂ पुरुष', '♀ Female':'♀ महिला',
+  'Drag to rotate':'घुमाने के लिए खींचें', 'Loading 3D library…':'3D लाइब्रेरी लोड हो रही है…',
+  '✓ Correct form':'✓ सही फ़ॉर्म', '✕ Common mistake':'✕ आम गलती',
+  'No exercise found. Try another name or muscle.':'कोई एक्सरसाइज़ नहीं मिली। दूसरा नाम या मांसपेशी आज़माएँ।',
+  'Start light and stop if you feel sharp pain. Muscle colours are a guide, not a measurement.':'हल्के भार से शुरू करें और तेज दर्द हो तो रुकें। मांसपेशियों के रंग सिर्फ़ मार्गदर्शन हैं, माप नहीं।',
+  '3D library licenses':'3D लाइब्रेरी लाइसेंस', 'Try again':'फिर कोशिश करें',
+  '3D library could not be loaded. Check your internet and try again.':'3D लाइब्रेरी लोड नहीं हो सकी। इंटरनेट जाँचकर फिर कोशिश करें।',
+  'This exercise could not be loaded. Check your internet and try again.':'यह एक्सरसाइज़ लोड नहीं हो सकी। इंटरनेट जाँचकर फिर कोशिश करें।',
+  'No common-mistake view is available for this exercise.':'इस एक्सरसाइज़ के लिए आम गलती वाला दृश्य उपलब्ध नहीं है।'
+});
+HI_PATTERNS.push(
+  [/^(\d+) exercises$/, '$1 एक्सरसाइज़'],
+  [/^Show more exercises \((\d+) left\)$/, 'और एक्सरसाइज़ दिखाएँ ($1 बाकी)'],
+  [/^Loading (.+)…$/, '$1 लोड हो रहा है…']
+);

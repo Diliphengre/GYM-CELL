@@ -53,6 +53,10 @@ Both apps open the live GYM CELL web app full-screen, so every update appears au
 - **Regular Members — This Month** leaderboard uses Monthly Championship Points: 10 points per attendance day, cumulative streak bonuses (7 days +20, 15 days +40, 30 days +80), and cumulative consistency bonuses (20 days +30, 25 days +50). Ranking is by points, then attendance days, then longest streak; all three equal means a shared rank. Ranks 1–3 receive place certificates and ranks 4–10 receive Regular Member Appreciation certificates, including everyone tied at rank 3 or rank 10. A points-rules (i) button on the leaderboard explains the formula.
 - Mobile numbers are visible only in the Admin Panel, not to everyone.
 
+## My Trainer and 3D Exercise Library
+- My Trainer has a Monday–Sunday weekly plan, Beginner/Intermediate/Expert levels, exercise guides and videos, set logging, water counting, and progress.
+- Below it, the **3D Exercise Library** has 684 exercises with search, muscle-group filters, Male/Female bodies, drag-to-rotate 3D animation, speed control, and correct-form/common-mistake views. The heavy 3D player loads only when the library is opened.
+
 ## Maintenance and Equipment
 - A member can send a **Complaint** (for example, a faulty machine) or a **Demand** (for example, new equipment) through "Complaint & Demand", with a photo.
 - After admin approval, it appears in Maintenance as Pending, and becomes Done when the work is finished.
@@ -93,4 +97,4 @@ Email: [heydiliphengre@gmail.com](mailto:heydiliphengre@gmail.com)
 
 ## License
 
-This project is licensed under the MIT License — see [LICENSE](LICENSE).
+This project is licensed under the MIT License — see [LICENSE](LICENSE). Third-party 3D exercise library licenses are in [exercise3d-licenses.txt](exercise3d-licenses.txt).
