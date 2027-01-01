@@ -221,6 +221,9 @@ const HI = {
   '↗ Share QR': '↗ QR साझा करें', '⬇ Download QR': '⬇ QR डाउनलोड करें',
   'Download gives the full HD print poster (A4, 300 DPI).':
     'डाउनलोड से पूरा HD प्रिंट पोस्टर मिलेगा (A4, 300 DPI)।',
+  '⬇ Download Android App': '⬇ Android ऐप डाउनलोड करें',
+  'For Android phones. You may need to allow installation from your browser.':
+    'Android फोन के लिए। ब्राउज़र से इंस्टॉल करने की अनुमति देनी पड़ सकती है।',
   // Admin
   '🔐 Admin Panel': '🔐 एडमिन पैनल', 'Admin Panel': 'एडमिन पैनल',
   'IC Gym Cell / Principal only': 'सिर्फ़ IC Gym Cell / प्राचार्य के लिए',
