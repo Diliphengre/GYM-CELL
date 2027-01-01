@@ -62,7 +62,7 @@
 <p class="hint" id="markHint">Login first, then mark IN at the gym (within 50 m). EXIT can be marked from anywhere.</p>
 <div class="banner" id="reminder"></div>
 <button class="trainer-card" onclick="openTrainer()" aria-label="Open My Trainer">
-<span class="tr-body-wrap tc-body tr-clear-wrap"><img class="tr-gif tr-clear-video" id="trainerGif" src="trainer-transparent.webp?v=1" data-animated-src="trainer-transparent.webp?v=1" data-poster-src="trainer-poster.png?v=45" width="720" height="880" alt="Live trainer lifting weights" fetchpriority="high"><span class="tr-live-dot"></span></span>
+<span class="tr-body-wrap tc-body tr-clear-wrap"><img class="tr-gif tr-clear-video" id="trainerGif" src="trainer-transparent.webp?v=1" data-animated-src="trainer-transparent.webp?v=1" data-poster-src="trainer-poster.png?v=45" width="720" height="880" alt="Live trainer lifting weights" loading="lazy" decoding="async" fetchpriority="low"><span class="tr-live-dot"></span></span>
 <span class="tc-main"><span class="tc-title">MY TRAINER</span><span class="tc-sub">Weekly plan • 3D exercise videos • Sets • Water • Progress</span></span>
 <span class="tc-open">Open</span>
 </button>
@@ -264,9 +264,9 @@
 </div></section>
 
 <div class="contact-always" id="contactUs"><h2>Contact Us</h2>
-<a class="call card principal-card" href="tel:+919929094165"><img src="principal.jpg" alt="Dr. Anoop Singh Gurjar, Principal and Controller, GMC Barmer"><span class="pc-main"><span class="pc-name">Dr. Anoop Singh Gurjar</span><br><span class="pc-post">Principal and Controller, GMC Barmer</span><br><span class="pc-phone">📞 +91 99290 94165</span></span></a>
-<a class="call card principal-card" href="tel:+919785829334"><img src="yog.jpg" alt="Dr. Yog Prakash Bairwa, Assistant Professor &amp; Sports In-charge, GMC, Barmer"><span class="pc-main"><span class="pc-name">Dr. Yog Prakash Bairwa</span><br><span class="pc-post">Assistant Professor &amp; Sports In-charge, GMC, Barmer</span><br><span class="pc-phone">📞 +91 97858 29334</span></span></a>
-<a class="call card principal-card" href="tel:+918094751121"><img src="dilip.jpg" alt="Dilip Hengre, Nursing Officer / IC Gym Cell, GMC Barmer"><span class="pc-main"><span class="pc-name">Dilip Hengre</span><br><span class="pc-post">Nursing Officer / IC Gym Cell, GMC Barmer</span><br><span class="pc-phone">📞 +91 80947 51121</span></span></a>
+<a class="call card principal-card" href="tel:+919929094165"><img loading="lazy" decoding="async" src="principal.jpg" alt="Dr. Anoop Singh Gurjar, Principal and Controller, GMC Barmer"><span class="pc-main"><span class="pc-name">Dr. Anoop Singh Gurjar</span><br><span class="pc-post">Principal and Controller, GMC Barmer</span><br><span class="pc-phone">📞 +91 99290 94165</span></span></a>
+<a class="call card principal-card" href="tel:+919785829334"><img loading="lazy" decoding="async" src="yog.jpg" alt="Dr. Yog Prakash Bairwa, Assistant Professor &amp; Sports In-charge, GMC, Barmer"><span class="pc-main"><span class="pc-name">Dr. Yog Prakash Bairwa</span><br><span class="pc-post">Assistant Professor &amp; Sports In-charge, GMC, Barmer</span><br><span class="pc-phone">📞 +91 97858 29334</span></span></a>
+<a class="call card principal-card" href="tel:+918094751121"><img loading="lazy" decoding="async" src="dilip.jpg" alt="Dilip Hengre, Nursing Officer / IC Gym Cell, GMC Barmer"><span class="pc-main"><span class="pc-name">Dilip Hengre</span><br><span class="pc-post">Nursing Officer / IC Gym Cell, GMC Barmer</span><br><span class="pc-phone">📞 +91 80947 51121</span></span></a>
 </div>
 </main>
 <nav id="tabs" aria-label="GYM CELL menu">
@@ -317,9 +317,9 @@
 <div class="who-sheet">
 <h3>👋 Who is in the Admin Panel?</h3>
 <p class="muted" style="margin:7px 0 4px">Please choose your name. Every approval and action will show <b>“Approved by your name”</b> with the time.</p>
-<button class="who-opt" onclick="chooseAdminWho('Dilip Hengre')"><img src="dilip.jpg" alt="Dilip Hengre"><span><span class="wo-name">Dilip Hengre</span><div class="wo-role">Nursing Officer / IC Gym Cell</div></span></button>
-<button class="who-opt" onclick="chooseAdminWho('Dr. Anoop Singh Gurjar')"><img src="principal.jpg" alt="Dr. Anoop Singh Gurjar"><span><span class="wo-name">Dr. Anoop Singh Gurjar</span><div class="wo-role">Principal and Controller, GMC Barmer</div></span></button>
-<button class="who-opt" onclick="chooseAdminWho('Dr. Yog Prakash Bairwa')"><img src="yog.jpg" alt="Dr. Yog Prakash Bairwa"><span><span class="wo-name">Dr. Yog Prakash Bairwa</span><div class="wo-role">Assistant Professor &amp; Sports In-charge, GMC, Barmer</div></span></button>
+<button class="who-opt" onclick="chooseAdminWho('Dilip Hengre')"><img loading="lazy" decoding="async" src="dilip.jpg" alt="Dilip Hengre"><span><span class="wo-name">Dilip Hengre</span><div class="wo-role">Nursing Officer / IC Gym Cell</div></span></button>
+<button class="who-opt" onclick="chooseAdminWho('Dr. Anoop Singh Gurjar')"><img loading="lazy" decoding="async" src="principal.jpg" alt="Dr. Anoop Singh Gurjar"><span><span class="wo-name">Dr. Anoop Singh Gurjar</span><div class="wo-role">Principal and Controller, GMC Barmer</div></span></button>
+<button class="who-opt" onclick="chooseAdminWho('Dr. Yog Prakash Bairwa')"><img loading="lazy" decoding="async" src="yog.jpg" alt="Dr. Yog Prakash Bairwa"><span><span class="wo-name">Dr. Yog Prakash Bairwa</span><div class="wo-role">Assistant Professor &amp; Sports In-charge, GMC, Barmer</div></span></button>
 </div></div>
 <div id="dangerViewOverlay" class="who-overlay" role="dialog" aria-label="What will be deleted">
 <div class="who-sheet danger-view-sheet">
@@ -329,4 +329,4 @@
 <button class="btn grey" style="width:100%;margin-top:14px" onclick="closeDangerView()">Close — back to Danger Zone</button>
 </div></div>
 <div id="imgOverlay" onclick="closeNoticeImage()" role="dialog" aria-modal="true" aria-label="Image preview, tap to close" tabindex="-1"><img id="imgOverlayImg" alt="Notice image"></div>
-<script defer src="admin.js?v=59"></script><script defer src="app.js?v=76"></script><script defer src="app2.js?v=77"></script><script defer src="chat.js?v=50"></script><script defer src="trainer.js?v=69"></script><script defer src="i18n.js?v=77"></script><script defer src="exercise3d.js?v=2"></script></body></html>
+<script defer src="admin.js?v=60"></script><script defer src="app.js?v=76"></script><script defer src="app2.js?v=78"></script><script defer src="chat.js?v=50"></script><script defer src="trainer.js?v=69"></script><script defer src="i18n.js?v=77"></script><script defer src="exercise3d.js?v=2"></script></body></html>

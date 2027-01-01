@@ -1093,12 +1093,14 @@ async function shareQr(){
   toastMsg('✅ App link copied. Paste it anywhere to share.');
  }catch(e){toastMsg('Copy this link to share: '+url)}
 }
-function downloadPoster(){
+async function downloadPoster(){
  buzzTick();
- const a=document.createElement('a');
- a.href='poster.jpg';a.download='gym-cell-poster.jpg';
- document.body.appendChild(a);a.click();a.remove();
- toastMsg('✅ Poster downloading — full HD, A4 print ready.');
+ try{
+  const res=await fetch('poster.jpg');
+  if(!res.ok)throw new Error('poster');
+  downloadBlob(await res.blob(),'gym-cell-poster.jpg');
+  toastMsg('✅ Poster downloading — full HD, A4 print ready.');
+ }catch(e){toastMsg('Poster download failed. Please try again.')}
 }
 
 // Buy Me a Coffee (Dilip): the top button is for payment-app
@@ -1155,12 +1157,7 @@ async function saveCoffeeQr(){
   try {
     const res = await fetchWithTimeout('payment-qr.webp?v=4',{},20000);
     if (!res.ok) throw new Error('qr');
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = 'gym-cell-payment-qr.webp';
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    downloadBlob(await res.blob(), 'gym-cell-payment-qr.webp');
     toastMsg('✅ QR saved. Open your payment app and scan it from the gallery.');
   } catch (e) {
     window.open('payment-qr.webp?v=4', '_blank');

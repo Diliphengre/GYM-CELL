@@ -479,6 +479,16 @@ const pdfCenterC=(t,y,size,bold,rgb)=>pdfTextC(t,Math.max(40,297-pdfClean(t).len
 const pdfRight=(t,y,size,bold)=>pdfText(t,Math.max(40,547-pdfClean(t).length*size*0.56),y,size,bold);
 const pdfRule=(y,w,rgb)=>w+' w '+rgb+' RG 48 '+y+' m 547 '+y+' l S';
 function downloadBlob(blob,name){
+ // Android app: hand the file straight to the native bridge, which
+ // saves it into the phone Downloads folder (MediaStore). WebView
+ // blob-anchor downloads silently fail on Android.
+ if(window.GymCellNative&&GymCellNative.saveBase64){
+  const fr=new FileReader();
+  fr.onload=()=>{try{GymCellNative.saveBase64(name,String(fr.result).split(',')[1]||'',blob.type||'application/octet-stream')}catch(e){toastMsg('Download failed. Please try again.')}};
+  fr.onerror=()=>toastMsg('Download failed. Please try again.');
+  fr.readAsDataURL(blob);
+  return;
+ }
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
  document.body.appendChild(a);a.click();a.remove();
  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
