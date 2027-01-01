@@ -304,25 +304,25 @@ function editNotice(id){const n=S.notices.find(x=>x.id===id);if(!n)return toastM
 // saved 512x512 (Dilip, 2026-12-30)
 const picUrlCache={},picLoading={};
 async function loadProfilePics(){
- const imgs=document.querySelectorAll('img[data-pic-id]');
- for(const img of imgs){
+ const imgs=[...document.querySelectorAll('img[data-pic-id]')];
+ await Promise.all(imgs.map(async img=>{
   const id=img.dataset.picId,v=img.dataset.picV||'';
   const key=id+'|'+v;
-  if(picUrlCache[key]){if(img.src!==picUrlCache[key])setSafeImgSrc(img,picUrlCache[key]);continue}
-  if(picLoading[key])continue;
+  if(picUrlCache[key]){if(img.src!==picUrlCache[key])setSafeImgSrc(img,picUrlCache[key]);return}
+  if(picLoading[key])return;
   picLoading[key]=1;
   try{
    // Version URL mein hai + no-store: nayi photo par purani cached
    // photo kabhi nahi dikhegi.
    const r=await fetchWithTimeout('/api/state?pic='+encodeURIComponent(id)+'&v='+encodeURIComponent(v),
-    {cache:'no-store',headers:{...csrfHeaders(),...(authToken?{Authorization:'Bearer '+authToken}:{})}},20000);
-   if(!r.ok)continue;
+    {cache:'force-cache',headers:{...csrfHeaders(),...(authToken?{Authorization:'Bearer '+authToken}:{})}},20000);
+   if(!r.ok)return;
    const url=URL.createObjectURL(await r.blob());
    picUrlCache[key]=url;
    document.querySelectorAll('img[data-pic-id="'+CSS.escape(id)+'"]').forEach(el=>{
     if((el.dataset.picV||'')===v)setSafeImgSrc(el,url)});
   }catch(e){}finally{delete picLoading[key]}
- }
+ }));
 }
 let cropState=null;
 function profilePicChosen(input){

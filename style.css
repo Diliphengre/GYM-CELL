@@ -1054,3 +1054,24 @@ body.greeting-open{overflow:hidden}
 .danger-view-close{font-size:15px}
 .back-btn{width:44px;height:44px;min-width:44px;min-height:44px}
 .tr-del{width:34px;height:34px;min-width:34px;min-height:34px;font-size:13px}
+
+/* Speed first (Dilip, 2027-01-01): instant tap response, lighter glass
+   blur and cheaper decorative paint. Look/icons/layout unchanged. */
+html{scroll-behavior:auto}
+button,a,[role="button"],.tab,.page-seg,input,select,textarea,label{
+ -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button,a,[role="button"],.tab,.page-seg{transition:transform .08s ease,opacity .08s ease,background-color .12s ease,border-color .12s ease}
+button:active,a:active,[role="button"]:active,.tab:active{transform:scale(.97)}
+.page-seg:active{transform:none}
+.card,.stat,.tabs,.page-pill,.top-actions button,.trainer-card,.contact-card,.menu-card,
+input,select,textarea,.btn,.tag,.lb-row,.member-card,.notice-card{
+ -webkit-backdrop-filter:blur(8px) saturate(1.25)!important;
+ backdrop-filter:blur(8px) saturate(1.25)!important}
+body::before{animation-duration:42s}
+.glow-orb{filter:blur(34px);animation-duration:26s}
+@media (hover:none){
+ .card:hover,.btn:hover,.tab:hover{transform:none}
+}
+@media (prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}

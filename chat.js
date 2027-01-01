@@ -88,7 +88,7 @@ async function loadChatThread(scroll=true){
   if(chatFirstLoad&&d.firstUnreadId)chatNewFromId=d.firstUnreadId;
   chatMsgs=d.messages||[];
   chatRequestState=d.request||'';
-  await decryptChatMsgs(chatThreadId,chatMsgs);
+  if(changed||chatFirstLoad)await decryptChatMsgs(chatThreadId,chatMsgs);
   paintChatRequestBanner();
   if(S&&d.chat)S.chat=d.chat;
   updateChatBadge();

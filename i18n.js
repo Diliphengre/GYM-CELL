@@ -398,16 +398,20 @@ document.addEventListener('click', e => {
   if (wrap && !wrap.contains(e.target)) closeLangMenu();
 });
 // Naya content (render/refresh/toast) aate hi Hindi lag jaye.
+let langQueue=[],langScheduled=false;
 const langObserver = new MutationObserver(muts => {
   if (gymLang !== 'hi') return;
-  for (const m of muts) {
+  langQueue.push(...muts);
+  if(langScheduled)return;langScheduled=true;
+  requestAnimationFrame(()=>{langScheduled=false;const queued=langQueue;langQueue=[];
+  for (const m of queued) {
     if (m.type === 'childList')
       m.addedNodes.forEach(n => { if (n.nodeType === 1) translateTree(n); });
     else if (m.type === 'characterData' && !langSkip(m.target)) {
       const out = hiTranslate(m.target.nodeValue, !!m.target.parentElement?.closest('#trainer'));
       if (out !== m.target.nodeValue) m.target.nodeValue = out;
     }
-  }
+  }});
 });
 document.addEventListener('DOMContentLoaded', () => {
   document.documentElement.lang = gymLang;

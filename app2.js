@@ -609,7 +609,7 @@ function resetWorkout(){adminWorkoutDay=byId('woDay').value;
  if(confirm('Reset this day to the default workout plan?'))adminAct({action:'workoutReset',day:adminWorkoutDay},'Workout reset to default.')}
 let adminActBusy=false;
 async function adminAct(body,msg){if(adminActBusy)return;adminActBusy=true;try{return await adminActInner(body,msg)}finally{adminActBusy=false}}
-async function adminActInner(body,msg){if(!adminUnlocked||(!adminPin&&!adminToken)){toastMsg('🔒 Admin Panel is locked. Enter your PIN to open it.',false);return}if(!adminName){askAdminWho();toastMsg('👋 Please choose who is in the Admin Panel first.',false);return}try{const d=await api({...body,pin:pin(),adminToken,adminName});if(d.state)S=d.state;try{adminData=await api({action:'adminState',pin:pin(),adminToken})}catch(e){render();toastMsg(msg+' (Admin list could not refresh — please lock and reopen the Admin Panel.)');return}render();renderAdmin();toastMsg(msg)}catch(e){if(/Wrong admin PIN/i.test(e.message))lockAdmin(false);toastMsg(e.message,false)}}
+async function adminActInner(body,msg){if(!adminUnlocked||(!adminPin&&!adminToken)){toastMsg('🔒 Admin Panel is locked. Enter your PIN to open it.',false);return}if(!adminName){askAdminWho();toastMsg('👋 Please choose who is in the Admin Panel first.',false);return}try{const d=await api({...body,pin:pin(),adminToken,adminName});if(d.state)S=d.state;render();if(adminData)renderAdmin();toastMsg(msg);api({action:'adminState',pin:pin(),adminToken}).then(fresh=>{adminData=fresh;if(adminUnlocked)renderAdmin()}).catch(()=>{})}catch(e){if(/Wrong admin PIN/i.test(e.message))lockAdmin(false);toastMsg(e.message,false)}}
 // Join Window ON/OFF (Dilip, 2026-12-30): alag saaf switch Admin
 // Panel mein. ON = naye member join request bhej sakte hain, OFF =
 // form ki jagah "Join window is closed". Badalne wale ka naam
@@ -655,11 +655,11 @@ async function setJoinWindow(open){
    const d=await api({action:'setJoinWindow',open:target,pin:pin(),adminToken,adminName});
    joinWindowConfirmed=target;
    if(d.state)S=d.state;
-   try{adminData=await api({action:'adminState',pin:pin(),adminToken})}catch(e){}
+   api({action:'adminState',pin:pin(),adminToken}).then(fresh=>{adminData=fresh;paintJoinWindow(target)}).catch(()=>{});
    if(joinWindowQueued===null||joinWindowQueued===target){joinWindowQueued=null;break}
    target=joinWindowQueued;joinWindowQueued=null;paintJoinWindow(target);
   }
-  joinWindowSaving=false;render();renderAdmin();
+  joinWindowSaving=false;render();paintJoinWindow(target);
   toastMsg(target?'✅ Join window is ON — new members can send a join request.':'Join window is OFF — join window is closed for new members.');
  }catch(e){
   joinWindowSaving=false;joinWindowQueued=null;
@@ -797,10 +797,10 @@ function showPage(page){
  if(m)m.classList.toggle('on',page==='menu'&&(!open||open.id!=='profile'));
  if(pr)pr.classList.toggle('on',page==='menu'&&!!open&&open.id==='profile');
  if(window.syncPageLens)syncPageLens();
- window.scrollTo({top:0,behavior:'smooth'});
+ window.scrollTo({top:0});
 }
-function openProfilePage(){showSection('profile');window.scrollTo({top:0,behavior:'smooth'})}
-function openDashSection(id){showSection(id);window.scrollTo({top:0,behavior:'smooth'})}
+function openProfilePage(){showSection('profile');window.scrollTo({top:0})}
+function openDashSection(id){showSection(id);window.scrollTo({top:0})}
 function showSection(id){
  document.body.classList.remove('page-dashboard');
  document.body.classList.add('page-menu');
@@ -820,6 +820,8 @@ function showSection(id){
  if(id==='more'&&typeof markFeedbackRepliesSeen==='function')markFeedbackRepliesSeen();
  if(id==='more'&&typeof markBugRepliesSeen==='function')markBugRepliesSeen();
  if(window.syncPageLens)syncPageLens();
+ if(window.renderSectionNow&&S&&!['attendance','members','notices','more'].includes(id))renderSectionNow(id);
+ else if(S&&['attendance','members','notices','more'].includes(id))render();
 }
 
 // Unified Liquid Glass lens (Dilip reference video, 2026-12-31):
@@ -970,22 +972,22 @@ function swipeExcluded(target){
 })();
 function openTopSection(id){
  showSection(id);
- byId(id).scrollIntoView({behavior:'smooth',block:'start'});
+ byId(id).scrollIntoView({block:'start'});
 }
 function openAdmin(){
  showSection('admin');
  if(!adminUnlocked){renderPinDots();refreshPinPad();refreshWebauthnButton(true);
   // Warm the API function while the PIN is being typed.
   api().then(fresh=>{if(fresh&&fresh.members&&!adminUnlocked){S=fresh;render()}}).catch(()=>{});}
- byId('admin').scrollIntoView({behavior:'smooth',block:'start'});
+ byId('admin').scrollIntoView({block:'start'});
 }
 function goBack(){showSection(lastMainTab||'profile');
- byId(lastMainTab||'profile').scrollIntoView({behavior:'smooth',block:'start'})}
+ byId(lastMainTab||'profile').scrollIntoView({block:'start'})}
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
  b.classList.remove('tap');void b.offsetWidth;b.classList.add('tap');setTimeout(()=>b.classList.remove('tap'),560);
  showSection(b.dataset.t);
- window.scrollTo({top:0,behavior:'smooth'});
- const nav=byId('tabs');nav.scrollTo({left:b.offsetLeft-nav.clientWidth/2+b.clientWidth/2,behavior:'smooth'})});
+ window.scrollTo({top:0});
+ const nav=byId('tabs');nav.scrollTo({left:b.offsetLeft-nav.clientWidth/2+b.clientWidth/2})});
 // PC/desktop Menu tabs (Dilip, 2027-01-01): mouse wheel se horizontal
 // scroll + drag karke scroll, taki Feedback tak aaram se pahunche.
 // Mobile swipe waisa hi hai; drag ke baad galti se tab click nahi hota.
@@ -1041,7 +1043,7 @@ async function autoRefresh(){
  if(editMaintId||editEquipId)return;
  const ov=byId('imgOverlay');if(ov&&ov.classList.contains('open'))return;
  refreshing=true;
- try{const fresh=await api();if(fresh&&fresh.members){S=fresh;render();if(window.ensureChatKey)ensureChatKey()}}catch(e){}
+ try{const fresh=await api();if(fresh&&fresh.members){const sig=JSON.stringify(fresh);if(sig!==autoRefresh._sig){autoRefresh._sig=sig;S=fresh;render()}if(window.ensureChatKey)ensureChatKey()}}catch(e){}
  refreshing=false;
 }
 renderPinDots();

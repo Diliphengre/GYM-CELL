@@ -6,10 +6,8 @@
 // deliberately NOT precached: they are cached cache-first at runtime
 // the first time the trainer actually needs them, so install stays
 // light and one missing chunk can never block the whole precache.
-const CACHE = 'gym-cell-v96';
-const CORE = ['/', '/index.html', '/style.css?v=64', '/style2.css?v=66', '/style3.css?v=78', '/exercise3d.css?v=1', '/app.js?v=73', '/admin.js?v=57', '/app2.js?v=75', '/chat.js?v=49', '/trainer.js?v=69', '/i18n.js?v=76', '/exercise3d.js?v=2', '/manifest.json', '/terms.html', '/privacy.html', '/refund.html', '/contact.html',
-  '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png',
-  '/trainer-videos/trainer-poster.jpg?v=1', '/trainer-poster.png?v=45', '/college-logo.jpg', '/hero.jpg', '/logo.jpg', '/principal.jpg', '/yog.jpg', '/dilip.jpg'];
+const CACHE = 'gym-cell-v97';
+const CORE = ['/', '/index.html', '/style.css?v=65', '/style2.css?v=66', '/style3.css?v=78', '/exercise3d.css?v=1', '/app.js?v=74', '/admin.js?v=58', '/app2.js?v=76', '/chat.js?v=50', '/trainer.js?v=69', '/i18n.js?v=77', '/exercise3d.js?v=2', '/manifest.json', '/icon-192.png', '/college-logo.jpg', '/hero.jpg', '/logo.jpg'];
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -59,13 +57,24 @@ self.addEventListener('fetch', event => {
     })));
     return;
   }
-  // Everything else (shell, JS/CSS, photos, payment QR) is network-first
-  // so updates and a changed QR are never served stale; cache is the
-  // offline / mid-deploy fallback only.
+  // Versioned JS/CSS and static images: cache-first + background
+  // revalidate. A version bump is a new URL, so updates stay fresh
+  // while repeat opens/taps never wait on the network.
+  const versioned = url.searchParams.has('v') && /\.(?:js|css|png|jpg|jpeg|webp)$/.test(url.pathname);
+  const staticImage = /\.(?:png|jpg|jpeg|webp|svg)$/.test(url.pathname);
+  if (versioned || staticImage) {
+    event.respondWith(caches.match(req).then(hit => {
+      const refresh = fetch(req).then(res => {
+        if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {}); }
+        return res;
+      }).catch(() => hit || Response.error());
+      return hit || refresh;
+    }));
+    return;
+  }
+  // HTML/pages stay network-first so a new release is picked up at once.
   event.respondWith(
-    // cache:'reload' bypasses the browser HTTP cache so a broken/404
-    // image or old page from an earlier moment can never stick.
-    fetch(req, { cache: 'reload' })
+    fetch(req, { cache: 'no-cache' })
       .then(async res => {
         if (res && res.ok) {
           const copy = res.clone();

@@ -255,14 +255,23 @@ function memberCard(m,clickable){const o=openVisit(m.id);return `<div class="car
 ${avatarHtml(m,'member-ava')}<b>${esc(m.name)}</b> ${o?'<span class="tag" style="background:#dff3e6;color:#0b5c30">IN since '+fmt(o.inAt)+'</span>':''}<br>
 ${batchTag(m.batch)}<span class="tag">${esc(m.shift)} shift</span>${m.designation?`<span class="tag">${esc(m.designation)}</span>`:''}${streakTag(m.id)}
 ${clickable?`<div class="qr" id="qr-${m.id}"></div><p class="muted" style="text-align:center">Your QR — scan to open the app with your name selected</p>`:''}</div>`}
-function drawQr(id,text,size=150){const el=byId(id);if(el&&window.QRCode&&!el.dataset.done){el.dataset.done=1;new QRCode(el,{text,width:size,height:size})}}
+let qrLibPromise=null;
+function ensureQrLib(){if(window.QRCode)return Promise.resolve(true);if(qrLibPromise)return qrLibPromise;
+ qrLibPromise=new Promise(resolve=>{const sc=document.createElement('script');
+ sc.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
+ sc.integrity='sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU';sc.crossOrigin='anonymous';sc.referrerPolicy='no-referrer';
+ sc.onload=()=>resolve(!!window.QRCode);sc.onerror=()=>{qrLibPromise=null;resolve(false)};document.head.appendChild(sc)});return qrLibPromise}
+function drawQr(id,text,size=150){const el=byId(id);if(!el||el.dataset.done)return;
+ if(!window.QRCode){ensureQrLib().then(ok=>{if(ok)drawQr(id,text,size)});return}
+ el.dataset.done=1;new QRCode(el,{text,width:size,height:size})}
 // Stylish GYM CELL QR (Dilip, 2026-12-31): member QRs same theme as app/UPI
 // QR — round dots, rounded finder corners, maroon-red-gold gradient, white
 // card, NO centre logo. Rendered once per member URL and cached as data URL
 // so long member lists stay fast.
 const fancyQrCache=new Map();
 function drawFancyQr(id,text,css=168){
- const el=byId(id);if(!el||el.dataset.done||!window.QRCode)return;
+ const el=byId(id);if(!el||el.dataset.done)return;
+ if(!window.QRCode){ensureQrLib().then(ok=>{if(ok)drawFancyQr(id,text,css)});return}
  el.dataset.done=1;
  const cached=fancyQrCache.get(text);
  if(cached){const img=document.createElement('img');if(!setSafeImgSrc(img,cached))return;img.className='fancy-qr-img';img.alt='Member QR code';el.appendChild(img);return}
@@ -303,7 +312,7 @@ function drawFancyQr(id,text,css=168){
 function drawFancyAppQr(){
  const el=byId('appQr');if(!el||el.dataset.done)return;
  const text='https://gym-cell-gmc-barmer.vercel.app';
- if(!window.QRCode){return}
+ if(!window.QRCode){ensureQrLib().then(ok=>{if(ok)drawFancyAppQr()});return}
  let qr;
  try{
   const tmp=document.createElement('div');
@@ -367,8 +376,8 @@ function drawFancyAppQr(){
 // Member login (mobile + 4-digit PIN). Without login the server sends no
 // member data at all; locked sections show an English lock page.
 const me=()=>S&&S.me;
-function goJoinLogin(){showSection('profile');byId('profile').scrollIntoView({behavior:'smooth',block:'start'});
- setTimeout(()=>{const el=me()?byId('loggedInBox'):byId('lPhone');if(el)el.scrollIntoView({behavior:'smooth',block:'center'})},350)}
+function goJoinLogin(){showSection('profile');byId('profile').scrollIntoView({block:'start'});
+ requestAnimationFrame(()=>{const el=me()?byId('loggedInBox'):byId('lPhone');if(el)el.scrollIntoView({block:'center'})})}
 let busyLogin=false,busyJoin=false,busyPhoto=false;
 // Login greeting popup (Dilip, 2026-12-31): sirf Profile se manual
 // login safal hone par. Remembered session/refresh/auto-refresh par nahi.
@@ -515,7 +524,7 @@ function openProfile(){
  profileFormDirty=false;
  renderProfile();
  showSection('profile');
- byId('profile').scrollIntoView({behavior:'smooth',block:'start'});
+ byId('profile').scrollIntoView({block:'start'});
 }
 function togglePicMenu(ev){
  if(ev)ev.stopPropagation();
@@ -665,7 +674,23 @@ function renderProfileNavBtn(){
   ?'<img data-pic-id="'+esc(m.id)+'" data-pic-v="'+esc(m.picUpdatedAt||'')+'" alt="">'
   :PROFILE_ICON_SVG;
 }
+function activeSectionId(){if(document.body.classList.contains('page-dashboard'))return 'dashboard';
+ const el=document.querySelector('section.on');return el?el.id:''}
+function renderSectionNow(id){
+ if(!S)return;
+ if(id==='gallery')renderGallery();
+ else if(id==='chat'&&window.renderChatList)renderChatList();
+ else if(id==='records'||id==='leaderboardTab')renderRecords();
+ else if(id==='maintenance')renderMaintenance();
+ else if(id==='equipment')renderEquipment();
+ else if(id==='trainer'&&window.renderTrainer)renderTrainer();
+ else if(id==='workout')renderWorkout();
+ else if(id==='profile'&&!profileFormDirty)renderProfile();
+ else render();
+ if(window.loadProfilePics)loadProfilePics();
+}
 function render(){
+ const active=activeSectionId();
  const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
  const tv=S.visits.filter(v=>new Date(v.inAt).toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'})===today);
  if(me())selected=S.me.id;
@@ -675,29 +700,42 @@ function render(){
  setStat('totalMembers',cnt.totalMembers??S.members.length);
  setStat('insideCount',cnt.inside??S.visits.filter(v=>!v.outAt).length);
  setStat('inToday',cnt.entriesToday??tv.length);setStat('outToday',cnt.exitsToday??tv.filter(v=>v.outAt).length);
- const list=me()?S.members.filter(m=>m.id===S.me.id):[];
+ const list=(active==='attendance'&&me())?S.members.filter(m=>m.id===S.me.id):[];
  byId('memberList').innerHTML=list.length?list.map(m=>memberCard(m,true)).join(''):'<p class="muted">No member found. New here? Join from the Profile tab first.</p>';
  list.forEach(m=>drawFancyQr('qr-'+m.id,location.origin+'/?member='+m.id,168));
- const inside=S.visits.filter(v=>!v.outAt);
- byId('insideList').innerHTML=inside.length?inside.map(v=>{const m=S.members.find(x=>x.id===v.memberId);return `<div class="card"><b>${esc(m?m.name:'Member')}</b><br><span class="muted">In at ${fmt(v.inAt)}</span></div>`}).join(''):'<p class="muted">Nobody is inside right now.</p>';
- byId('history').innerHTML=tv.length?[...tv].reverse().map(v=>{const m=S.members.find(x=>x.id===v.memberId);return `<div class="card"><b>${esc(m?m.name:'Member')}</b><br><span class="muted">In: ${fmt(v.inAt)} &nbsp;•&nbsp; Out: ${fmt(v.outAt)}${v.autoOut?' (auto)':''}</span></div>`}).join(''):'<p class="muted">No entries today yet.</p>';
- byId('fBatch').innerHTML=batchOptions(byId('fBatch').value);
- const fm=S.members.filter(m=>batchMatch(m,byId('fBatch').value)&&(!byId('fShift').value||m.shift===byId('fShift').value));
- byId('membersHeading').textContent=`Members (${S.members.length})`;
- byId('membersShowing').textContent=`Showing ${fm.length} of ${S.members.length} members`;
- byId('allMembers').innerHTML=fm.length?fm.map(m=>memberCard(m,false)).join(''):(S.members.length?'<p class="muted">No members match this filter.</p>':'<p class="muted">No members yet.</p>');
- byId('noticeList').innerHTML=S.notices.length?S.notices.map(n=>`<div class="card${n.pinned?' pinned-notice':''}">${n.pinned?'<span class="pin-badge">📌 Pinned</span>':''}<b>${esc(n.title)}</b><p>${esc(n.message)}</p>${n.hasImage?`<img class="notice-img" src="/api/state?noticeImg=${encodeURIComponent(n.id)}" alt="${esc(n.title)}" loading="lazy" onclick="openNoticeImage(this.src)">`:''}${n.pdf?pdfCardHtml(n):''}<span class="muted">Posted by ${esc(n.postedBy||n.by)} • ${fmt(n.createdAt)}${n.hasImage?' • Tap image to enlarge':''}</span></div>`).join(''):'<p class="muted">No notices yet.</p>';
+ const inside=active==='attendance'?S.visits.filter(v=>!v.outAt):[];
+ if(active==='attendance')byId('insideList').innerHTML=inside.length?inside.map(v=>{const m=S.members.find(x=>x.id===v.memberId);return `<div class="card"><b>${esc(m?m.name:'Member')}</b><br><span class="muted">In at ${fmt(v.inAt)}</span></div>`}).join(''):'<p class="muted">Nobody is inside right now.</p>';
+ if(active==='attendance')byId('history').innerHTML=tv.length?[...tv].reverse().map(v=>{const m=S.members.find(x=>x.id===v.memberId);return `<div class="card"><b>${esc(m?m.name:'Member')}</b><br><span class="muted">In: ${fmt(v.inAt)} &nbsp;•&nbsp; Out: ${fmt(v.outAt)}${v.autoOut?' (auto)':''}</span></div>`}).join(''):'<p class="muted">No entries today yet.</p>';
+ if(active==='members'){
+  byId('fBatch').innerHTML=batchOptions(byId('fBatch').value);
+  const fm=S.members.filter(m=>batchMatch(m,byId('fBatch').value)&&(!byId('fShift').value||m.shift===byId('fShift').value));
+  byId('membersHeading').textContent=`Members (${S.members.length})`;
+  byId('membersShowing').textContent=`Showing ${fm.length} of ${S.members.length} members`;
+  byId('allMembers').innerHTML=fm.length?fm.map(m=>memberCard(m,false)).join(''):(S.members.length?'<p class="muted">No members match this filter.</p>':'<p class="muted">No members yet.</p>');
+ }
+ if(active==='notices')byId('noticeList').innerHTML=S.notices.length?S.notices.map(n=>`<div class="card${n.pinned?' pinned-notice':''}">${n.pinned?'<span class="pin-badge">📌 Pinned</span>':''}<b>${esc(n.title)}</b><p>${esc(n.message)}</p>${n.hasImage?`<img class="notice-img" src="/api/state?noticeImg=${encodeURIComponent(n.id)}" alt="${esc(n.title)}" loading="lazy" onclick="openNoticeImage(this.src)">`:''}${n.pdf?pdfCardHtml(n):''}<span class="muted">Posted by ${esc(n.postedBy||n.by)} • ${fmt(n.createdAt)}${n.hasImage?' • Tap image to enlarge':''}</span></div>`).join(''):'<p class="muted">No notices yet.</p>';
  const waUrl=safeWhatsAppUrl(S.settings.whatsappLink);
- byId('waBox').innerHTML=waUrl?`<a class="btn green" style="display:block;text-align:center;text-decoration:none" href="${esc(waUrl)}" target="_blank" rel="noopener noreferrer">Join WhatsApp Group</a>`:'<p class="muted">WhatsApp group link coming soon.</p>';
- drawFancyAppQr();
- renderMyAttendance();updateMarkBtn();syncAutoExit();
- renderWorkout();renderDashboard();renderGallery();if(window.renderChatList)renderChatList();renderRecords();renderMaintenance();renderEquipment();updateAdminBadge();if(window.renderTrainer)renderTrainer();
+ if(active==='more')byId('waBox').innerHTML=waUrl?`<a class="btn green" style="display:block;text-align:center;text-decoration:none" href="${esc(waUrl)}" target="_blank" rel="noopener noreferrer">Join WhatsApp Group</a>`:'<p class="muted">WhatsApp group link coming soon.</p>';
+ if(active==='more')drawFancyAppQr();
+ if(active==='attendance')renderMyAttendance();
+ updateMarkBtn();syncAutoExit();
+ if(active==='workout')renderWorkout();
+ renderDashboard();
+ const gb=byId('galleryBadge');if(gb){const n=(S.photos||[]).length;gb.textContent=n;gb.style.display=n?'':'none'}
+ if(window.updateChatBadge)updateChatBadge();
+ if(active==='gallery')renderGallery();
+ if(active==='chat'&&window.renderChatList)renderChatList();
+ if(active==='records'||active==='leaderboardTab')renderRecords();
+ if(active==='maintenance')renderMaintenance();
+ if(active==='equipment')renderEquipment();
+ updateAdminBadge();
+ if(active==='trainer'&&window.renderTrainer)renderTrainer();
  // Profile pehle render karo, phir photo load karo — ulta karne par
  // profile ki nayi <img> bina src ke reh jati thi aur photo live nahi
  // dikhti thi (Dilip, 2026-12-30: "Photo add krne par live show nhi ho rha h").
  if(byId('profile')&&byId('profile').classList.contains('on')&&!profileFormDirty)renderProfile();
  if(window.loadProfilePics)loadProfilePics();
- loadMaintImages();
+ if(active==='maintenance'||active==='admin')loadMaintImages();
  checkReminder();
 }
 const fmtDate=t=>t?new Date(t).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}):'—';
@@ -932,7 +970,8 @@ function renderGallery(){
  if(byId('gallery').classList.contains('on'))loadPhotoImages();
 }
 async function loadPhotoImages(){
- for(const ph of [...(S.photos||[]),...((adminUnlocked&&adminData&&adminData.photos)||[])]){
+ const queue=[...(S.photos||[]),...((adminUnlocked&&adminData&&adminData.photos)||[])];
+ const workers=Array.from({length:Math.min(4,queue.length)},async()=>{while(queue.length){const ph=queue.shift();
   if(photoImages[ph.id]||photoLoading[ph.id])continue;
   photoLoading[ph.id]=1;
   try{
@@ -947,7 +986,8 @@ async function loadPhotoImages(){
    document.querySelectorAll('[data-photo-thumb="'+CSS.escape(ph.id)+'"]').forEach(t=>{setSafeImgSrc(t,d.image)});
   }catch(e){const el=byId('ph-'+ph.id);if(el)el.textContent='📸 Photo could not load — reopen Gallery to retry'}
   delete photoLoading[ph.id];
- }
+ }});
+ await Promise.all(workers);
 }
 async function togglePhotoLike(id){
  const ph=(S.photos||[]).find(x=>x.id===id);if(!ph)return;
@@ -993,7 +1033,7 @@ async function sendPhoto(){
 }
 
 // Chat code lives in chat.js (loaded after app.js).
-function selectMember(id){selected=id;render();window.scrollTo({top:0,behavior:'smooth'})}
+function selectMember(id){selected=id;render();window.scrollTo({top:0})}
 function checkReminder(){
  const long=me()?S.visits.filter(v=>v.memberId===S.me.id&&!v.outAt&&Date.now()-new Date(v.inAt)>3*3600*1000):[];
  const b=byId('reminder');
