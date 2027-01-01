@@ -512,11 +512,11 @@ async function refreshChatNotifCard(){
  const standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone;
  if(!('Notification' in window)||!('serviceWorker' in navigator)||!('PushManager' in window)){
   box.innerHTML='<span>Chat notifications</span><span class="muted">'
-   +(isIphone&&!standalone?'Home Screen app se on hoga':'Is browser mein nahi chalega')+'</span>';
+   +(isIphone&&!standalone?'Turn on from the Home Screen app':'Not available in this browser')+'</span>';
   return;
  }
  if(Notification.permission==='denied'){
-  box.innerHTML='<span>Chat notifications</span><span class="muted">Phone settings mein band hai</span>';
+  box.innerHTML='<span>Chat notifications</span><span class="muted">Turned off in phone settings</span>';
   return;
  }
  const sub=await memberPushSub();

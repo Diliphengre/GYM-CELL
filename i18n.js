@@ -483,8 +483,8 @@ HI_PATTERNS.push(
   [/^Workout complete at (.+)$/, 'वर्कआउट $1 पर पूरा'],
   [/^(.+) • Today's tasks$/, '$1 • आज के टास्क'],
 );
-Object.assign(HI, { 'Turn on': 'चालू करें', 'Home Screen app se on hoga': 'होम स्क्रीन ऐप से चालू होगा',
-  'Is browser mein nahi chalega': 'इस ब्राउज़र में नहीं चलेगा', 'Phone settings mein band hai': 'फ़ोन सेटिंग में बंद है' });
+Object.assign(HI, { 'Turn on': 'चालू करें', 'Turn on from the Home Screen app': 'होम स्क्रीन ऐप से चालू होगा',
+  'Not available in this browser': 'इस ब्राउज़र में उपलब्ध नहीं है', 'Turned off in phone settings': 'फ़ोन सेटिंग में बंद है' });
 
 // Join Window ON/OFF (Dilip, 2026-12-30)
 Object.assign(HI, {
