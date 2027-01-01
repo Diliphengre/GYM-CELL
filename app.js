@@ -464,23 +464,25 @@ async function doLogin(){
  const pe=phoneError(byId('lPhone').value);if(pe)return toastMsg(pe,false);
  const phone=phoneDigits(byId('lPhone').value),memberPin=byId('lPin').value.trim();
  if(!/^\d{4}$/.test(memberPin))return toastMsg('Enter your 4-digit PIN.',false);
- busyLogin=true;
+ busyLogin=true;const lb=byId('loginBtn');if(lb){lb.disabled=true;lb.textContent='Checking…';}
  try{const d=await api({action:'login',phone,memberPin});
   authToken=d.token||'';try{localStorage.removeItem('gymcell-token')}catch(e){} // HttpOnly cookie is the remembered login; token stays memory-only
   S=d.state;selected=S.me?S.me.id:null;byId('lPin').value='';render();if(window.ensureChatKey)ensureChatKey();
   if(window.resyncMemberPush)resyncMemberPush();
   if(S.me)showLoginGreeting();else toastMsg('✅ Welcome, member! You are logged in.');
  }catch(e){toastMsg(e.message,false)}
- busyLogin=false;
+ busyLogin=false;if(lb){lb.disabled=false;lb.textContent='Login';}
 }
 async function doLogout(){
- try{const d=await api({action:'logout'});if(d.state)S=d.state}catch(e){}
+ const logoutPromise=api({action:'logout'}).catch(()=>null);
  authToken='';selected=null;profileFormDirty=false;closeChatThread();
+ if(S)S.me=null;
  if(window.clearChatSessionState)try{clearChatSessionState()}catch(e){}
  for(const k of Object.keys(photoImages))delete photoImages[k];
  try{localStorage.removeItem('gymcell-token')}catch(e){}
  if(byId('profile'))showSection('profile');
  render();toastMsg('Logged out. Member data is now hidden on this device.');
+ const d=await logoutPromise;if(d&&d.state){S=d.state;render()}
 }
 function applyLocks(){
  const locked=!me();
