@@ -802,6 +802,7 @@ function showPage(page){
 function openProfilePage(){showSection('profile');window.scrollTo({top:0})}
 function openDashSection(id){showSection(id);window.scrollTo({top:0})}
 function showSection(id){
+ const target=byId(id);if(!target)return false;
  document.body.classList.remove('page-dashboard');
  document.body.classList.add('page-menu');
  const d=byId('pageDashBtn'),m=byId('pageMenuBtn'),pr=byId('pageProfileBtn');
@@ -809,19 +810,27 @@ function showSection(id){
  if(m)m.classList.toggle('on',id!=='profile');
  if(pr)pr.classList.toggle('on',id==='profile');
  document.querySelectorAll('section').forEach(s=>s.classList.remove('on'));
- byId(id).classList.add('on');
+ target.classList.add('on');
  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x.dataset.t===id));
- byId('topGallery').classList.toggle('on',id==='gallery');
- byId('topChat').classList.toggle('on',id==='chat');
+ const tg=byId('topGallery'),tc=byId('topChat');
+ if(tg)tg.classList.toggle('on',id==='gallery');
+ if(tc)tc.classList.toggle('on',id==='chat');
  if(BOTTOM_TABS.includes(id))lastMainTab=id;
  if(id!=='profile'&&BOTTOM_TABS.includes(id))lastMenuTab=id;
- if(id==='gallery'&&S)loadPhotoImages();
  if(id!=='more'&&id!=='admin')window.__bugLastPage=id;
- if(id==='more'&&typeof markFeedbackRepliesSeen==='function')markFeedbackRepliesSeen();
- if(id==='more'&&typeof markBugRepliesSeen==='function')markBugRepliesSeen();
- if(window.syncPageLens)syncPageLens();
- if(window.renderSectionNow&&S&&!['attendance','members','notices','more'].includes(id))renderSectionNow(id);
- else if(S&&['attendance','members','notices','more'].includes(id))render();
+ if(window.syncPageLens)try{syncPageLens()}catch(e){}
+ // Navigation pehle, render baad mein: kisi section ke render error se
+ // tap dead nahi hona chahiye, khula section hamesha dikhega.
+ requestAnimationFrame(()=>{
+  try{
+   if(id==='gallery'&&S)loadPhotoImages();
+   if(id==='more'&&typeof markFeedbackRepliesSeen==='function')markFeedbackRepliesSeen();
+   if(id==='more'&&typeof markBugRepliesSeen==='function')markBugRepliesSeen();
+   if(window.renderSectionNow&&S&&!['attendance','members','notices','more'].includes(id))renderSectionNow(id);
+   else if(S&&['attendance','members','notices','more'].includes(id))render();
+  }catch(e){console.error('section render',id,e)}
+ });
+ return true;
 }
 
 // Unified Liquid Glass lens (Dilip reference video, 2026-12-31):
@@ -971,18 +980,25 @@ function swipeExcluded(target){
  document.addEventListener('pointercancel',()=>{tracking=false},{passive:true});
 })();
 function openTopSection(id){
- showSection(id);
- byId(id).scrollIntoView({block:'start'});
+ if(showSection(id))byId(id).scrollIntoView({block:'start',behavior:'auto'});
 }
 function openAdmin(){
- showSection('admin');
- if(!adminUnlocked){renderPinDots();refreshPinPad();refreshWebauthnButton(true);
+ // PIN screen turant samne: section + scroll pehle, baaki kaam baad mein.
+ if(!showSection('admin'))return;
+ const adminEl=byId('admin');
+ adminEl.scrollIntoView({block:'start',behavior:'auto'});
+ if(!adminUnlocked){
+  try{renderPinDots();refreshPinPad()}catch(e){console.error('admin pin render',e)}
+  requestAnimationFrame(()=>{
+   try{refreshWebauthnButton(true)}catch(e){}
+   const firstKey=document.querySelector('#pinPad .pin-key:not(:disabled)');
+   if(firstKey&&window.matchMedia&&matchMedia('(pointer:fine)').matches)firstKey.focus({preventScroll:true});
+  });
   // Warm the API function while the PIN is being typed.
-  api().then(fresh=>{if(fresh&&fresh.members&&!adminUnlocked){S=fresh;render()}}).catch(()=>{});}
- byId('admin').scrollIntoView({block:'start'});
+  api().then(fresh=>{if(fresh&&fresh.members&&!adminUnlocked){S=fresh;try{render()}catch(e){}}}).catch(()=>{});
+ }
 }
-function goBack(){showSection(lastMainTab||'profile');
- byId(lastMainTab||'profile').scrollIntoView({block:'start'})}
+function goBack(){const id=lastMainTab||'profile';if(showSection(id))byId(id).scrollIntoView({block:'start',behavior:'auto'})}
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
  b.classList.remove('tap');void b.offsetWidth;b.classList.add('tap');setTimeout(()=>b.classList.remove('tap'),560);
  showSection(b.dataset.t);
@@ -1170,3 +1186,20 @@ async function copyCoffeeUpi(){
     toastMsg('✅ UPI ID copied: paytm.s27wx4z@pty');
   } catch (e) { toastMsg('Copy this UPI ID: paytm.s27wx4z@pty'); }
 }
+// Early taps (scripts load hone se pehle) ab asal functions se chalao.
+window.__gymCoreReady=true;
+try{sessionStorage.removeItem('gymcell-boot-reload')}catch(e){}
+(function drainGymQueue(){
+ const q=Array.isArray(window.__gymQueue)?window.__gymQueue.splice(0):[];
+ q.forEach(([name,args])=>{
+  try{
+   if(name==='showSection')showSection(args[0]);
+   else if(typeof window[name]==='function')window[name](...args);
+  }catch(e){console.error('queued action',name,e)}
+ });
+ // Chat/Gallery script core ke baad aata hai; early open hua ho to
+ // load par ek baar phir render karke list turant bhar do.
+ const open=document.querySelector('section.on');
+ if(open&&['chat','gallery','trainer'].includes(open.id)&&document.readyState!=='complete')
+  window.addEventListener('load',()=>{try{showSection(open.id)}catch(e){}},{once:true});
+})();

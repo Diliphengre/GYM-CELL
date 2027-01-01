@@ -1,5 +1,16 @@
 
-let S=null,selected=null,authToken='';try{authToken=localStorage.getItem('gymcell-token')||''}catch(e){}
+let S=null,selected=null,authToken='';
+const IS_GYMCELL_APP=/GymCellApp/i.test(navigator.userAgent);
+try{authToken=localStorage.getItem('gymcell-token')||''}catch(e){}
+function persistAuthToken(){
+ try{
+  // Web/PWA: HttpOnly cookie yaad rakhta hai, token JS storage mein nahi.
+  // Android WebView mein cookie kabhi persist nahi hota tha, isliye app
+  // ke andar token local rakho taki login refresh/reopen par na gire.
+  if(IS_GYMCELL_APP&&authToken)localStorage.setItem('gymcell-token',authToken);
+  else localStorage.removeItem('gymcell-token');
+ }catch(e){}
+}
 let adminData=null,editMaintId=null,editEquipId=null,pendingNoticeImage='',pendingNoticePdf=null,pendingComplaintImage='';
 let workoutDay=null,adminWorkoutDay=null,myStreakId=null,pendingGalleryImage='';
 let lastMainTab='profile',chatThreadId=null;
@@ -130,7 +141,10 @@ async function api(body){
     handleSessionRevoked(null,false);
     throw new Error(sessionRevokedMessage());
    }
-   if(r.ok&&authToken&&document.cookie.split(';').some(x=>x.trim().startsWith('gymcell_csrf='))){try{localStorage.removeItem('gymcell-token')}catch(e){}authToken=''}
+   // Login token memory mein rakho: sirf CSRF cookie dikhne par token
+   // saaf karne se kuch WebView/browser mein agli request anon ho jati
+   // thi aur login "not right" lagta tha. Web par storage phir bhi saaf.
+   if(r.ok&&authToken&&document.cookie.split(';').some(x=>x.trim().startsWith('gymcell_csrf=')))persistAuthToken();
    if(!r.ok){
     // Kabhi-kabhi wala server error: padhne wale kaam ek baar khud dobara
     // try ho jayein (certificate download isi se rukta tha).
@@ -470,28 +484,48 @@ document.addEventListener('keydown',e=>{
 });
 async function doLogin(){
  if(busyLogin)return;
- const pe=phoneError(byId('lPhone').value);if(pe)return toastMsg(pe,false);
- const phone=phoneDigits(byId('lPhone').value),memberPin=byId('lPin').value.trim();
- if(!/^\d{4}$/.test(memberPin))return toastMsg('Enter your 4-digit PIN.',false);
+ const phoneEl=byId('lPhone'),pinEl=byId('lPin');
+ if(!phoneEl||!pinEl)return;
+ const pe=phoneError(phoneEl.value);if(pe){toastMsg(pe,false);phoneEl.focus();return}
+ const phone=phoneDigits(phoneEl.value),memberPin=pinEl.value.trim();
+ if(!/^\d{4}$/.test(memberPin)){toastMsg('Enter your 4-digit PIN.',false);pinEl.focus();return}
  busyLogin=true;const lb=byId('loginBtn');if(lb){lb.disabled=true;lb.textContent='Checking…';}
- try{const d=await api({action:'login',phone,memberPin});
-  authToken=d.token||'';try{localStorage.removeItem('gymcell-token')}catch(e){} // HttpOnly cookie is the remembered login; token stays memory-only
-  S=d.state;selected=S.me?S.me.id:null;byId('lPin').value='';render();if(window.ensureChatKey)ensureChatKey();
-  if(window.resyncMemberPush)resyncMemberPush();
-  if(S.me)showLoginGreeting();else toastMsg('✅ Welcome, member! You are logged in.');
- }catch(e){toastMsg(e.message,false)}
- busyLogin=false;if(lb){lb.disabled=false;lb.textContent='Login';}
+ try{
+  const d=await api({action:'login',phone,memberPin});
+  authToken=d.token||authToken;persistAuthToken();
+  S=d.state||S;
+  // Agar response state mein me na aaye to ek fresh authenticated state
+  // le lo; login success ke baad screen logged-out nahi dikhni chahiye.
+  if(!S||!S.me){const fresh=await api();if(fresh&&fresh.members)S=fresh}
+  if(!S||!S.me)throw new Error('Login could not be completed. Please try again.');
+  selected=S.me.id;pinEl.value='';
+  try{render()}catch(e){console.error('login render',e);applyLocks()}
+  if(window.ensureChatKey)Promise.resolve().then(()=>ensureChatKey()).catch(()=>{});
+  if(window.resyncMemberPush)Promise.resolve().then(()=>resyncMemberPush()).catch(()=>{});
+  try{showLoginGreeting()}catch(e){toastMsg('✅ Welcome, '+S.me.name+'! You are logged in.')}
+ }catch(e){toastMsg(e.message||'Login failed. Please try again.',false)}
+ finally{busyLogin=false;if(lb){lb.disabled=false;lb.textContent='Login';}}
 }
+// Kuch Android keyboards ka Go/Enter form submit nahi karte; PIN par
+// Enter seedha login kare, mobile par Enter PIN box mein le jaye.
+document.addEventListener('keydown',e=>{
+ if(e.key!=='Enter')return;
+ if(e.target&&e.target.id==='lPhone'){e.preventDefault();const p=byId('lPin');if(p)p.focus()}
+ else if(e.target&&e.target.id==='lPin'){e.preventDefault();doLogin()}
+});
 async function doLogout(){
  const logoutPromise=api({action:'logout'}).catch(()=>null);
- authToken='';selected=null;profileFormDirty=false;closeChatThread();
+ authToken='';selected=null;profileFormDirty=false;
+ try{closeChatThread()}catch(e){}
  if(S)S.me=null;
  if(window.clearChatSessionState)try{clearChatSessionState()}catch(e){}
  for(const k of Object.keys(photoImages))delete photoImages[k];
- try{localStorage.removeItem('gymcell-token')}catch(e){}
- if(byId('profile'))showSection('profile');
- render();toastMsg('Logged out. Member data is now hidden on this device.');
- const d=await logoutPromise;if(d&&d.state){S=d.state;render()}
+ persistAuthToken();
+ try{if(byId('profile'))showSection('profile')}catch(e){}
+ try{render()}catch(e){applyLocks()}
+ toastMsg('Logged out. Member data is now hidden on this device.');
+ const d=await logoutPromise;
+ if(d&&d.state){S=d.state;try{render()}catch(e){applyLocks()}}
 }
 function applyLocks(){
  const locked=!me();
