@@ -9,14 +9,15 @@ This app is built for the gym at GMC Barmer, where members from different batche
 ## Screenshots
 
 <p align="center">
-  <img src="screenshots/screenshot-home.svg" width="175" alt="GYM CELL dashboard in an iPhone frame">
-  <img src="screenshots/screenshot-attendance.svg" width="175" alt="GYM CELL attendance screen in an iPhone frame">
-  <img src="screenshots/screenshot-workout.svg" width="175" alt="GYM CELL My Trainer screen in an iPhone frame">
-  <img src="screenshots/screenshot-records.svg" width="175" alt="GYM CELL leaderboard and championship points in an iPhone frame">
-  <img src="screenshots/screenshot-report-bug.svg" width="175" alt="GYM CELL Report a Bug screen in an iPhone frame">
+  <img src="screenshots/screenshot-home.svg" width="160" alt="GYM CELL dashboard in an iPhone frame">
+  <img src="screenshots/screenshot-attendance.svg" width="160" alt="GYM CELL attendance screen in an iPhone frame">
+  <img src="screenshots/screenshot-workout.svg" width="160" alt="GYM CELL My Trainer screen in an iPhone frame">
+  <img src="screenshots/screenshot-records.svg" width="160" alt="GYM CELL leaderboard and championship points in an iPhone frame">
+  <img src="screenshots/screenshot-profile.svg" width="160" alt="GYM CELL member profile in an iPhone frame">
+  <img src="screenshots/screenshot-report-bug.svg" width="160" alt="GYM CELL Report a Bug screen in an iPhone frame">
 </p>
 
-<p align="center"><i>Dashboard &nbsp;•&nbsp; Attendance &nbsp;•&nbsp; My Trainer &nbsp;•&nbsp; Leaderboard &nbsp;•&nbsp; Report a Bug</i></p>
+<p align="center"><i>Dashboard &nbsp;•&nbsp; Attendance &nbsp;•&nbsp; My Trainer &nbsp;•&nbsp; Leaderboard &nbsp;•&nbsp; Profile &nbsp;•&nbsp; Report a Bug</i></p>
 
 ## Download the App
 
