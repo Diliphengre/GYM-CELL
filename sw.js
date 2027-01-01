@@ -6,8 +6,8 @@
 // deliberately NOT precached: they are cached cache-first at runtime
 // the first time the trainer actually needs them, so install stays
 // light and one missing chunk can never block the whole precache.
-const CACHE = 'gym-cell-v91';
-const CORE = ['/', '/index.html', '/style.css?v=63', '/style2.css?v=66', '/style3.css?v=78', '/exercise3d.css?v=1', '/app.js?v=70', '/admin.js?v=56', '/app2.js?v=73', '/chat.js?v=48', '/trainer.js?v=68', '/i18n.js?v=75', '/exercise3d.js?v=1', '/manifest.json', '/terms.html', '/privacy.html', '/refund.html', '/contact.html',
+const CACHE = 'gym-cell-v92';
+const CORE = ['/', '/index.html', '/style.css?v=63', '/style2.css?v=66', '/style3.css?v=78', '/exercise3d.css?v=1', '/app.js?v=71', '/admin.js?v=57', '/app2.js?v=74', '/chat.js?v=49', '/trainer.js?v=69', '/i18n.js?v=76', '/exercise3d.js?v=2', '/manifest.json', '/terms.html', '/privacy.html', '/refund.html', '/contact.html',
   '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png',
   '/trainer-videos/trainer-poster.jpg?v=1', '/trainer-poster.png?v=45', '/college-logo.jpg', '/hero.jpg', '/logo.jpg', '/principal.jpg', '/yog.jpg', '/dilip.jpg'];
 

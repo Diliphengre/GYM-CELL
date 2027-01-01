@@ -7,7 +7,7 @@ let chatMsgs=[],chatPollTimer=null,chatSending=false,chatNewFromId=null,chatFirs
 const chatDecCache={},chatPreviewCache={};let chatPendingPhoto='';
 const chatPeerInfo=id=>((S.chat&&S.chat.peers)||{})[id]||{unread:0,lastText:'',lastAt:''};
 function updateChatBadge(){
- const b=$('chatBadge');if(!b)return;
+ const b=byId('chatBadge');if(!b)return;
  const n=me()&&S.chat?(S.chat.unread||0)+((S.chat.requests||[]).length):0;
  b.textContent=n>99?'99+':n;b.style.display=n?'':'none';
 }
@@ -21,8 +21,8 @@ const chatStatusHtml=m=>{
 const chatTime=t=>t?new Date(t).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}):'';
 function renderChatList(){
  updateChatBadge();
- const box=$('chatList');if(!box||!S)return;
- const q=($('chatSearch').value||'').trim().toLowerCase();
+ const box=byId('chatList');if(!box||!S)return;
+ const q=(byId('chatSearch').value||'').trim().toLowerCase();
  const reqFrom=new Set(((S.chat&&S.chat.requests)||[]).map(r=>r.from));
  const reqHtml=reqFrom.size?`<div class="card chat-requests"><b>Message Requests (${reqFrom.size})</b>
   ${[...reqFrom].map(id=>{const m=S.members.find(x=>x.id===id);if(!m)return '';
@@ -70,10 +70,10 @@ function chatBubblesHtml(){
  }).join('');
 }
 function paintChatMsgs(scroll=true){
- const box=$('chatMsgs');if(!box)return;
+ const box=byId('chatMsgs');if(!box)return;
  const nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<140;
  box.innerHTML=chatBubblesHtml();
- const tag=$('chatNewTag');
+ const tag=byId('chatNewTag');
  if(scroll&&chatFirstLoad&&tag){tag.scrollIntoView({block:'center'});chatFirstLoad=false;return}
  if(scroll||nearBottom)box.scrollTop=box.scrollHeight;
 }
@@ -100,7 +100,7 @@ function startChatPoll(){
  stopChatPoll();
  chatPollTimer=setInterval(()=>{
   if(!chatThreadId||document.hidden)return;
-  if(!$('chat')||!$('chat').classList.contains('on'))return;
+  if(!byId('chat')||!byId('chat').classList.contains('on'))return;
   loadChatThread(false);
  },4000);
 }
@@ -108,8 +108,8 @@ function stopChatPoll(){if(chatPollTimer){clearInterval(chatPollTimer);chatPollT
 function openChatThread(id){
  const m=S.members.find(x=>x.id===id);if(!m)return;
  chatThreadId=id;chatMsgs=[];chatNewFromId=null;chatFirstLoad=true;
- $('chatListWrap').style.display='none';
- const t=$('chatThread');t.style.display='';
+ byId('chatListWrap').style.display='none';
+ const t=byId('chatThread');t.style.display='';
  const blocked=me()&&S.me.chatBlocked;
  const iBlocked=(S.me.blockedIds||[]).includes(id);
  t.innerHTML=`<div class="thread-head">
@@ -140,7 +140,7 @@ function openChatThread(id){
  startChatPoll();
 }
 async function sendChatMsg(){
- const input=$('chatMsgInput');if(!input||chatSending)return;
+ const input=byId('chatMsgInput');if(!input||chatSending)return;
  const text=input.value.trim();if(!text||!chatThreadId)return;
  if(chatAbusiveHit(text)){input.value='';await reportChatAbuse();return}
  chatSending=true;
@@ -148,44 +148,44 @@ async function sendChatMsg(){
   const enc=await encryptForPeer(chatThreadId,{text});
   const d=await api({action:'chatSend',to:chatThreadId,kind:'text',enc:enc.enc,iv:enc.iv,eph:enc.eph,wk:enc.wk,wkIv:enc.wkIv,wkSelf:enc.wkSelf,wkSelfIv:enc.wkSelfIv});
   if(d.state)S=d.state;
-  if(d.blocked){show(d.message,false);openChatThread(chatThreadId)}
+  if(d.blocked){toastMsg(d.message,false);openChatThread(chatThreadId)}
   else{
    input.value='';
    if(d.messages){chatMsgs=d.messages;await decryptChatMsgs(chatThreadId,chatMsgs)}
    paintChatMsgs(true);renderChatList();
-   if(d.requestSent){chatRequestState='sent';paintChatRequestBanner();show('Request sent. Chat will start after they accept.')}
-   const inp=$('chatMsgInput');if(inp)inp.focus();
+   if(d.requestSent){chatRequestState='sent';paintChatRequestBanner();toastMsg('Request sent. Chat will start after they accept.')}
+   const inp=byId('chatMsgInput');if(inp)inp.focus();
   }
- }catch(e){show(e.message,false)}
+ }catch(e){toastMsg(e.message,false)}
  chatSending=false;
 }
 async function reportChatAbuse(){
  try{
   const d=await api({action:'chatAbuseReport'});
   if(d.state)S=d.state;
-  const warn=$('chatWarn');
+  const warn=byId('chatWarn');
   if(warn)warn.innerHTML='<div class="card" style="border-color:rgba(255,90,90,.7);font-weight:800">'+esc(d.message)+'</div>';
-  show(d.message,false);
+  toastMsg(d.message,false);
   if(d.blocked&&chatThreadId){const id=chatThreadId;openChatThread(id);
-   const w2=$('chatWarn');if(w2)w2.innerHTML='<div class="card" style="border-color:rgba(255,90,90,.7);font-weight:800">'+esc(d.message)+'</div>'}
- }catch(e){show(e.message,false)}
+   const w2=byId('chatWarn');if(w2)w2.innerHTML='<div class="card" style="border-color:rgba(255,90,90,.7);font-weight:800">'+esc(d.message)+'</div>'}
+ }catch(e){toastMsg(e.message,false)}
 }
 async function chatPhotoChosen(input){
  const file=input.files&&input.files[0];input.value='';
  if(!file||!chatThreadId)return;
  try{
   chatPendingPhoto=await fileToNoticeImage(file,900,340000);
-  const box=$('chatPhotoPreview');
+  const box=byId('chatPhotoPreview');
   if(box)box.innerHTML=`<div class="card chat-photo-preview"><img src="${safeImgAttr(chatPendingPhoto)}" alt="Photo preview">
    <input id="chatPhotoCaption" placeholder="Add a caption (optional)" maxlength="200">
    <div class="row" style="margin-top:8px"><button class="btn small green" onclick="sendChatPhoto()">Send photo</button>
    <button class="btn small grey" onclick="cancelChatPhoto()">Cancel</button></div></div>`;
- }catch(e){show(e.message,false)}
+ }catch(e){toastMsg(e.message,false)}
 }
-function cancelChatPhoto(){chatPendingPhoto='';const b=$('chatPhotoPreview');if(b)b.innerHTML=''}
+function cancelChatPhoto(){chatPendingPhoto='';const b=byId('chatPhotoPreview');if(b)b.innerHTML=''}
 async function sendChatPhoto(){
  if(!chatPendingPhoto||!chatThreadId||chatSending)return;
- const caption=($('chatPhotoCaption')||{}).value||'';
+ const caption=(byId('chatPhotoCaption')||{}).value||'';
  if(caption.trim()&&chatAbusiveHit(caption)){cancelChatPhoto();await reportChatAbuse();return}
  chatSending=true;
  try{
@@ -195,30 +195,30 @@ async function sendChatPhoto(){
   cancelChatPhoto();
   if(d.messages){chatMsgs=d.messages;await decryptChatMsgs(chatThreadId,chatMsgs)}
   paintChatMsgs(true);renderChatList();
-  show('Photo sent 🔒');
- }catch(e){show(e.message,false)}
+  toastMsg('Photo sent 🔒');
+ }catch(e){toastMsg(e.message,false)}
  chatSending=false;
 }
 function toggleChatMenu(ev){
  if(ev)ev.stopPropagation();
- const m=$('chatMenu');if(m)m.hidden=!m.hidden;
+ const m=byId('chatMenu');if(m)m.hidden=!m.hidden;
 }
-document.addEventListener('click',()=>{const m=$('chatMenu');if(m&&!m.hidden)m.hidden=true});
+document.addEventListener('click',()=>{const m=byId('chatMenu');if(m&&!m.hidden)m.hidden=true});
 async function chatBlockToggle(id,block){
  const m=S.members.find(x=>x.id===id);const name=m?m.name:'this member';
  if(block&&!confirm('Block '+name+'?\n\nThey will not be able to message you. Old chat will still show. You can unblock anytime.'))return;
  try{
   const d=await api({action:block?'chatBlock':'chatUnblock',id});
   if(d.state)S=d.state;
-  show(block?name+' blocked. They cannot message you now.':name+' unblocked.');
+  toastMsg(block?name+' blocked. They cannot message you now.':name+' unblocked.');
   renderChatList();
   if(chatThreadId===id)openChatThread(id);
   if(window.renderProfile)renderProfile();
- }catch(e){show(e.message,false)}
+ }catch(e){toastMsg(e.message,false)}
 }
 function closeChatThread(){chatThreadId=null;chatMsgs=[];chatNewFromId=null;chatFirstLoad=true;stopChatPoll();
- const t=$('chatThread');if(t){t.style.display='none';t.innerHTML=''}
- const w=$('chatListWrap');if(w)w.style.display='';
+ const t=byId('chatThread');if(t){t.style.display='none';t.innerHTML=''}
+ const w=byId('chatListWrap');if(w)w.style.display='';
  renderChatList()}
 
 // ---- Encrypted chat (Dilip, 2026-12-30; copy corrected 2027-01-01) ----
@@ -481,7 +481,7 @@ function clearChatSessionState(){
  for(const k of Object.keys(chatDecCache))delete chatDecCache[k];
  for(const k of Object.keys(chatPreviewCache))delete chatPreviewCache[k];
  for(const k of Object.keys(chatSharedCache))delete chatSharedCache[k];
- const pv=$('chatPhotoPreview');if(pv)pv.innerHTML='';
+ const pv=byId('chatPhotoPreview');if(pv)pv.innerHTML='';
  stopChatPoll();updateChatBadge();
 }
 // Login ke baad is device ki push subscription chup-chaap dobara register:
@@ -505,7 +505,7 @@ async function memberPushSub(){
  }catch(e){return null}
 }
 async function refreshChatNotifCard(){
- const box=$('chatNotifCard');if(!box||!me())return;
+ const box=byId('chatNotifCard');if(!box||!me())return;
  // Bada box hide (Dilip, 2026-12-30): sirf ek chhoti line, kaam waisa hi.
  const isIphone=/iphone|ipad/i.test(navigator.userAgent);
  const standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone;
@@ -532,25 +532,25 @@ async function enableMemberPush(){
   let sub=await reg.pushManager.getSubscription();
   if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlB64ToUint8Chat(S.me.pushKey)});
   await api({action:'memberPushSubscribe',subscription:sub.toJSON()});
-  show('Chat notifications on. New messages will alert you even when the app is closed.');
- }catch(e){show(e.message,false)}
+  toastMsg('Chat notifications on. New messages will alert you even when the app is closed.');
+ }catch(e){toastMsg(e.message,false)}
  refreshChatNotifCard();
 }
 async function disableMemberPush(){
  try{
   const sub=await memberPushSub();
   if(sub){await api({action:'memberPushUnsubscribe',endpoint:sub.endpoint});await sub.unsubscribe()}
-  show('Chat notifications off on this phone.');
- }catch(e){show(e.message,false)}
+  toastMsg('Chat notifications off on this phone.');
+ }catch(e){toastMsg(e.message,false)}
  refreshChatNotifCard();
 }
 
 // ---- Message Requests (Dilip, 2026-12-30) ----
 function paintChatRequestBanner(){
- const box=$('chatReqBanner');if(!box||!chatThreadId)return;
+ const box=byId('chatReqBanner');if(!box||!chatThreadId)return;
  const m=S.members.find(x=>x.id===chatThreadId);
  const name=m?m.name:'this member';
- const input=$('chatMsgInput');
+ const input=byId('chatMsgInput');
  if(chatRequestState==='incoming'){
   box.innerHTML=`<div class="card chat-req-banner"><b>Message request from ${esc(name)}</b>
    <p class="muted" style="margin:6px 0 10px">Accept karne par chat shuru hogi. Aap seedha Block ya Delete bhi kar sakte hain.</p>
@@ -575,9 +575,9 @@ async function chatRequestDecide(decision){
  try{
   const d=await api({action:'chatRequestDecide',id:chatThreadId,decision});
   if(d.state)S=d.state;
-  if(decision==='accept'){chatRequestState='';show('Request accepted. Chat shuru ho gayi ❤️');
+  if(decision==='accept'){chatRequestState='';toastMsg('Request accepted. Chat shuru ho gayi ❤️');
    renderChatList();loadChatThread(true);paintChatRequestBanner()}
-  else{show(decision==='block'?'Blocked. They cannot message you.':'Request deleted.');
+  else{toastMsg(decision==='block'?'Blocked. They cannot message you.':'Request deleted.');
    closeChatThread()}
- }catch(e){show(e.message,false)}
+ }catch(e){toastMsg(e.message,false)}
 }

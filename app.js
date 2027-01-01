@@ -7,7 +7,7 @@ let adminPin='',adminToken='',pinEntry='',pinAttempts=0,pinLockUntil=0,pinLockTi
 const photoImages={},photoLoading={};
 let likedPhotos=[];try{likedPhotos=JSON.parse(localStorage.getItem('gymcell-photo-likes')||'[]')}catch(e){}
 try{myStreakId=localStorage.getItem('gymcell-my-streak')||null}catch(e){}
-const $=id=>document.getElementById(id);
+const byId=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // ---- Audit hardening helpers (2027-01-01) ----
 // Dynamic image sources are allow-listed before they reach the DOM:
@@ -77,8 +77,8 @@ const buzzTick=()=>buzz(8);
 // Floating notification (toast): appears on the same screen at the top,
 // no scrolling needed; auto-hides, has a close button, new replaces old.
 let toastTimer=null;
-function show(t,ok=true){
- let toast=$('toast');
+function toastMsg(t,ok=true){
+ let toast=byId('toast');
  if(!toast){toast=document.createElement('div');toast.id='toast';toast.setAttribute('role','status');
   toast.innerHTML='<span id="toastText"></span><button id="toastClose" aria-label="Close notification">✕</button>';
   document.body.appendChild(toast);
@@ -111,8 +111,8 @@ function handleSessionRevoked(anonState,showMessage=true){
  for(const k of Object.keys(photoImages))delete photoImages[k];
  if(anonState&&anonState.members)S=anonState;
  if(S){S.me=null;render()}
- if($('profile'))showSection('profile');
- if(showMessage)show(sessionRevokedMessage(),false);
+ if(byId('profile'))showSection('profile');
+ if(showMessage)toastMsg(sessionRevokedMessage(),false);
  if(!anonState){api().then(fresh=>{if(fresh&&fresh.members){S=fresh;render()}}).catch(()=>{})}
  setTimeout(()=>{sessionRevokedHandling=false},1500);
 }
@@ -172,7 +172,7 @@ function renderWorkout(){
  if(!workoutDay)workoutDay=today;
  const day=plan[workoutDay]||{title:'Workout',exercises:[]};
  const dayName=(WO_DAYS.find(d=>d[0]===workoutDay)||[])[1]||'';
- $('workoutBox').innerHTML=`
+ byId('workoutBox').innerHTML=`
  <div class="day-chips">${WO_DAYS.map(([k,name])=>`<button class="day-chip ${k===workoutDay?'on':''}" onclick="pickWorkoutDay('${k}')">${name.slice(0,3)}${k===today?'<span class="today-dot">TODAY</span>':''}</button>`).join('')}</div>
  <div class="card">
  <div class="wo-day">${esc(dayName)}${workoutDay===today?' • Today\'s workout':''}</div>
@@ -188,24 +188,24 @@ function pickWorkoutDay(k){workoutDay=k;renderWorkout()}
 // Dashboard page (Dilip, 2026-12-30): streak flame card, aaj ka
 // workout card aur pinned notice — asal data se, koi naya data nahi.
 function renderDashboard(){
- const flame=$('dashFlame');if(!flame)return;
+ const flame=byId('dashFlame');if(!flame)return;
  const st=me()?((S.memberStats||{})[S.me.id]||{}):{};
  const streak=st.streak||0;
  flame.className='dash-flame'+(streak?'':' f0');flame.innerHTML=flameSvg('flame-lg');
- $('dashStreakNum').textContent=me()?(streak+' '+(streak===1?'day':'days')):'–';
- $('dashStreakSub').textContent=!me()?'Login to see your streak'
+ byId('dashStreakNum').textContent=me()?(streak+' '+(streak===1?'day':'days')):'–';
+ byId('dashStreakSub').textContent=!me()?'Login to see your streak'
   :(st.todayDone?'Streak safe 🔥 Today\'s attendance is marked!'
    :(streak>0?'Come today and save your streak!':'Mark your attendance today and start a new streak 🔥'));
  const day=(S.workout||{})[todayKeyIST()]||{title:'Today\'s Workout',exercises:[]};
- $('dashWorkoutTitle').textContent=day.title||'Today\'s Workout';
- $('dashWorkoutSub').textContent=(day.exercises||[]).slice(0,4).map(ex=>String(ex).split('—')[0].trim()).join(' • ');
+ byId('dashWorkoutTitle').textContent=day.title||'Today\'s Workout';
+ byId('dashWorkoutSub').textContent=(day.exercises||[]).slice(0,4).map(ex=>String(ex).split('—')[0].trim()).join(' • ');
  const pinned=(S.notices||[]).find(n=>n.pinned);
- $('dashNotice').innerHTML=pinned?`<div class="card pinned-notice"><span class="pin-badge">📌 Pinned</span><b>${esc(pinned.title)}</b><p>${esc(pinned.message)}</p><span class="muted">Posted by ${esc(pinned.postedBy||pinned.by)} • ${fmt(pinned.createdAt)}</span></div>`:'';
+ byId('dashNotice').innerHTML=pinned?`<div class="card pinned-notice"><span class="pin-badge">📌 Pinned</span><b>${esc(pinned.title)}</b><p>${esc(pinned.message)}</p><span class="muted">Posted by ${esc(pinned.postedBy||pinned.by)} • ${fmt(pinned.createdAt)}</span></div>`:'';
 }
 
 // My Streak card (Snapchat-style): big flame, week circles, next-badge progress
 function renderMyStreak(){
- const box=$('myStreak');if(!box)return;
+ const box=byId('myStreak');if(!box)return;
  if(!S.members.length){box.innerHTML='';return}
  if(me())myStreakId=S.me.id;
  if(!myStreakId||!S.members.some(m=>m.id===myStreakId))myStreakId=S.members[0].id;
@@ -240,7 +240,7 @@ function renderMyStreak(){
 function pickMyStreak(id){myStreakId=id;try{localStorage.setItem('gymcell-my-streak',id)}catch(e){}renderMyStreak()}
 function renderStreakChampions(){
  const list=S.streakChampions||[];
- $('streakChampions').innerHTML=`<div class="card"><b>🔥 Streak Champions</b>
+ byId('streakChampions').innerHTML=`<div class="card"><b>🔥 Streak Champions</b>
  <br><span class="muted">Longest current streak — come every day and keep the flame burning!</span>
  ${list.length?list.map((x,i)=>`<div class="lb-row"><div class="lb-rank ${i<3?'r'+(i+1):''}">${i+1}</div>
   <div class="lb-main"><b>${esc(x.name)}</b><br>${batchTag(x.batch)}<span class="tag">${esc(x.shift)} shift</span>${badgeFor(x.streak)?`<span class="tag badge">${badgeFor(x.streak)}</span>`:''}</div>
@@ -249,19 +249,19 @@ function renderStreakChampions(){
  </div>`;
 }
 // Life effect: stat number pops when its value changes (incl. auto-refresh)
-function setStat(id,val){const el=$(id),v=String(val);if(el.textContent!==v){el.textContent=v;el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop')}}
+function setStat(id,val){const el=byId(id),v=String(val);if(el.textContent!==v){el.textContent=v;el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop')}}
 function memberCard(m,clickable){const o=openVisit(m.id);return `<div class="card ${selected===m.id?'sel':''}" ${clickable?`onclick="selectMember('${m.id}')" style="cursor:pointer"`:''}>
 ${avatarHtml(m,'member-ava')}<b>${esc(m.name)}</b> ${o?'<span class="tag" style="background:#dff3e6;color:#0b5c30">IN since '+fmt(o.inAt)+'</span>':''}<br>
 ${batchTag(m.batch)}<span class="tag">${esc(m.shift)} shift</span>${m.designation?`<span class="tag">${esc(m.designation)}</span>`:''}${streakTag(m.id)}
 ${clickable?`<div class="qr" id="qr-${m.id}"></div><p class="muted" style="text-align:center">Your QR — scan to open the app with your name selected</p>`:''}</div>`}
-function drawQr(id,text,size=150){const el=$(id);if(el&&window.QRCode&&!el.dataset.done){el.dataset.done=1;new QRCode(el,{text,width:size,height:size})}}
+function drawQr(id,text,size=150){const el=byId(id);if(el&&window.QRCode&&!el.dataset.done){el.dataset.done=1;new QRCode(el,{text,width:size,height:size})}}
 // Stylish GYM CELL QR (Dilip, 2026-12-31): member QRs same theme as app/UPI
 // QR — round dots, rounded finder corners, maroon-red-gold gradient, white
 // card, NO centre logo. Rendered once per member URL and cached as data URL
 // so long member lists stay fast.
 const fancyQrCache=new Map();
 function drawFancyQr(id,text,css=168){
- const el=$(id);if(!el||el.dataset.done||!window.QRCode)return;
+ const el=byId(id);if(!el||el.dataset.done||!window.QRCode)return;
  el.dataset.done=1;
  const cached=fancyQrCache.get(text);
  if(cached){const img=document.createElement('img');if(!setSafeImgSrc(img,cached))return;img.className='fancy-qr-img';img.alt='Member QR code';el.appendChild(img);return}
@@ -300,7 +300,7 @@ function drawFancyQr(id,text,css=168){
 // finder corners, maroon-red gradient and the GYM CELL logo in the middle.
 // Error correction stays at level H so it still scans with the logo.
 function drawFancyAppQr(){
- const el=$('appQr');if(!el||el.dataset.done)return;
+ const el=byId('appQr');if(!el||el.dataset.done)return;
  const text='https://gym-cell-gmc-barmer.vercel.app';
  if(!window.QRCode){return}
  let qr;
@@ -366,8 +366,8 @@ function drawFancyAppQr(){
 // Member login (mobile + 4-digit PIN). Without login the server sends no
 // member data at all; locked sections show an English lock page.
 const me=()=>S&&S.me;
-function goJoinLogin(){showSection('profile');$('profile').scrollIntoView({behavior:'smooth',block:'start'});
- setTimeout(()=>{const el=me()?$('loggedInBox'):$('lPhone');if(el)el.scrollIntoView({behavior:'smooth',block:'center'})},350)}
+function goJoinLogin(){showSection('profile');byId('profile').scrollIntoView({behavior:'smooth',block:'start'});
+ setTimeout(()=>{const el=me()?byId('loggedInBox'):byId('lPhone');if(el)el.scrollIntoView({behavior:'smooth',block:'center'})},350)}
 let busyLogin=false,busyJoin=false,busyPhoto=false;
 // Login greeting popup (Dilip, 2026-12-31): sirf Profile se manual
 // login safal hone par. Remembered session/refresh/auto-refresh par nahi.
@@ -378,7 +378,7 @@ function greetingHourIST(){
  return Number(part?part.value:0)%24;
 }
 function closeLoginGreeting(){
- const ov=$('loginGreetingOverlay');if(!ov)return;
+ const ov=byId('loginGreetingOverlay');if(!ov)return;
  ov.classList.remove('open');
  document.body.classList.remove('greeting-open');
  setTimeout(()=>{if(ov.parentNode)ov.remove()},180);
@@ -388,7 +388,7 @@ function closeLoginGreeting(){
 function centerMarkAttendanceCard(){
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const doScroll=()=>{
-  const sec=$('attendance');if(!sec||!sec.classList.contains('on'))return;
+  const sec=byId('attendance');if(!sec||!sec.classList.contains('on'))return;
   const title=sec.querySelector('h2'),card=sec.querySelector('.my-att');
   if(!title||!card)return;
   const tr=title.getBoundingClientRect(),cr=card.getBoundingClientRect();
@@ -396,7 +396,7 @@ function centerMarkAttendanceCard(){
   // Visible area = screen top se fixed bottom bars (Menu tabs + liquid
   // glass pill) ke upar tak; card usi hisse ke beech mein rahe.
   let visibleBottom=window.innerHeight;
-  [$('tabs'),$('pagePill')].forEach(el=>{
+  [byId('tabs'),byId('pagePill')].forEach(el=>{
    if(!el||getComputedStyle(el).display==='none')return;
    const r=el.getBoundingClientRect();
    if(r.height>0&&r.top>0)visibleBottom=Math.min(visibleBottom,r.top);
@@ -456,20 +456,20 @@ function showLoginGreeting(){
  buzzOk();
 }
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'&&$('loginGreetingOverlay'))closeLoginGreeting();
+ if(e.key==='Escape'&&byId('loginGreetingOverlay'))closeLoginGreeting();
 });
 async function doLogin(){
  if(busyLogin)return;
- const pe=phoneError($('lPhone').value);if(pe)return show(pe,false);
- const phone=phoneDigits($('lPhone').value),memberPin=$('lPin').value.trim();
- if(!/^\d{4}$/.test(memberPin))return show('Enter your 4-digit PIN.',false);
+ const pe=phoneError(byId('lPhone').value);if(pe)return toastMsg(pe,false);
+ const phone=phoneDigits(byId('lPhone').value),memberPin=byId('lPin').value.trim();
+ if(!/^\d{4}$/.test(memberPin))return toastMsg('Enter your 4-digit PIN.',false);
  busyLogin=true;
  try{const d=await api({action:'login',phone,memberPin});
   authToken=d.token||'';try{localStorage.removeItem('gymcell-token')}catch(e){} // HttpOnly cookie is the remembered login; token stays memory-only
-  S=d.state;selected=S.me?S.me.id:null;$('lPin').value='';render();if(window.ensureChatKey)ensureChatKey();
+  S=d.state;selected=S.me?S.me.id:null;byId('lPin').value='';render();if(window.ensureChatKey)ensureChatKey();
   if(window.resyncMemberPush)resyncMemberPush();
-  if(S.me)showLoginGreeting();else show('✅ Welcome, member! You are logged in.');
- }catch(e){show(e.message,false)}
+  if(S.me)showLoginGreeting();else toastMsg('✅ Welcome, member! You are logged in.');
+ }catch(e){toastMsg(e.message,false)}
  busyLogin=false;
 }
 async function doLogout(){
@@ -478,18 +478,18 @@ async function doLogout(){
  if(window.clearChatSessionState)try{clearChatSessionState()}catch(e){}
  for(const k of Object.keys(photoImages))delete photoImages[k];
  try{localStorage.removeItem('gymcell-token')}catch(e){}
- if($('profile'))showSection('profile');
- render();show('Logged out. Member data is now hidden on this device.');
+ if(byId('profile'))showSection('profile');
+ render();toastMsg('Logged out. Member data is now hidden on this device.');
 }
 function applyLocks(){
  const locked=!me();
- ['attendance','gallery','chat','members','leaderboardTab','records'].forEach(id=>{const el=$(id);if(el)el.classList.toggle('locked',locked)});
- const jw=$('joinLoginWrap');if(jw)jw.style.display=me()?'none':'';
+ ['attendance','gallery','chat','members','leaderboardTab','records'].forEach(id=>{const el=byId(id);if(el)el.classList.toggle('locked',locked)});
+ const jw=byId('joinLoginWrap');if(jw)jw.style.display=me()?'none':'';
  renderJoinWindow();
- const lb=$('loggedInBox'),lf=$('loginForm');
+ const lb=byId('loggedInBox'),lf=byId('loginForm');
  if(lb&&lf){lb.style.display=me()?'':'none';lf.style.display=me()?'none':'';
-  if(me())$('loggedInText').textContent='✅ Logged in as '+S.me.name+(S.me.batch?' • Batch '+S.me.batch:'')+' • '+S.me.shift+' shift. Your login stays saved on this device for 30 days.'}
- const pa=$('gPostingAs');
+  if(me())byId('loggedInText').textContent='✅ Logged in as '+S.me.name+(S.me.batch?' • Batch '+S.me.batch:'')+' • '+S.me.shift+' shift. Your login stays saved on this device for 30 days.'}
+ const pa=byId('gPostingAs');
  if(pa)pa.textContent=me()?('Posting as '+S.me.name+'. Your pic appears in the Gallery right away and is removed from the Gallery after 24 hours.')
   :'Only approved GYM CELL members can post a pic.';
 }
@@ -512,22 +512,22 @@ function openProfile(){
  profileFormDirty=false;
  renderProfile();
  showSection('profile');
- $('profile').scrollIntoView({behavior:'smooth',block:'start'});
+ byId('profile').scrollIntoView({behavior:'smooth',block:'start'});
 }
 function togglePicMenu(ev){
  if(ev)ev.stopPropagation();
- const menu=$('picMenu');if(!menu)return;
+ const menu=byId('picMenu');if(!menu)return;
  const open=menu.hidden;menu.hidden=!open;
  const pen=document.querySelector('.profile-pen');
  if(pen)pen.setAttribute('aria-expanded',open?'true':'false');
 }
 function closePicMenu(){
- const menu=$('picMenu');if(menu)menu.hidden=true;
+ const menu=byId('picMenu');if(menu)menu.hidden=true;
  const pen=document.querySelector('.profile-pen');
  if(pen)pen.setAttribute('aria-expanded','false');
 }
 document.addEventListener('click',e=>{
- const menu=$('picMenu');
+ const menu=byId('picMenu');
  if(menu&&!menu.hidden&&!e.target.closest('.profile-pic-wrap'))closePicMenu();
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closePicMenu()});
@@ -537,12 +537,12 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closePicMenu()});
 const joinWindowOpen=()=>!!(S&&S.settings&&S.settings.joinOpen===true);
 function renderJoinWindow(){
  const open=joinWindowOpen();
- const jf=$('joinFormWrap'),jc=$('joinClosedBox');
+ const jf=byId('joinFormWrap'),jc=byId('joinClosedBox');
  if(jf)jf.style.display=open?'':'none';
  if(jc)jc.style.display=open?'none':'';
 }
 function renderProfile(){
- const box=$('profileBox');if(!box)return;
+ const box=byId('profileBox');if(!box)return;
  if(!me()){box.innerHTML='<div class="card profile-hero"><div class="profile-avatar"><img src="logo.jpg" alt="GYM CELL logo"></div><div class="profile-name">Welcome to GYM CELL</div><p class="muted" style="margin:6px 0 0">'+(joinWindowOpen()?'Already a member? Login below. New here? Send a join request below — after approval your profile, streak and attendance will show here.':'Already a member? Login below. The join window is closed right now.')+'</p></div>';return}
  const m=S.me,st=(S.memberStats||{})[m.id]||{};
  const req=m.profileRequest||null;
@@ -608,21 +608,21 @@ function renderProfile(){
  if(window.ensureChatKey)ensureChatKey();
 }
 async function sendProfileUpdate(){
- if(!$('pName').value.trim())return show('Please enter your name.',false);
- if($('pBatch').value.trim()&&!/^\d{4}$/.test($('pBatch').value.trim()))return show('Batch must be a year like 2024, or leave it blank.',false);
- if(!$('pDesig').value.trim())return show('Please enter your designation.',false);
- const pe=phoneError($('pPhone').value);if(pe)return show(pe,false);
- const body={action:'profileUpdateRequest',name:$('pName').value.trim(),phone:phoneDigits($('pPhone').value),
-  batch:$('pBatch').value.trim(),shift:$('pShift').value,designation:$('pDesig').value.trim()};
+ if(!byId('pName').value.trim())return toastMsg('Please enter your name.',false);
+ if(byId('pBatch').value.trim()&&!/^\d{4}$/.test(byId('pBatch').value.trim()))return toastMsg('Batch must be a year like 2024, or leave it blank.',false);
+ if(!byId('pDesig').value.trim())return toastMsg('Please enter your designation.',false);
+ const pe=phoneError(byId('pPhone').value);if(pe)return toastMsg(pe,false);
+ const body={action:'profileUpdateRequest',name:byId('pName').value.trim(),phone:phoneDigits(byId('pPhone').value),
+  batch:byId('pBatch').value.trim(),shift:byId('pShift').value,designation:byId('pDesig').value.trim()};
  try{const d=await api(body);if(d.state)S=d.state;profileFormDirty=false;render();renderProfile();
-  show('✅ Update request sent to the Admin Panel. Your details will change after approval.');
- }catch(e){show(e.message,false)}
+  toastMsg('✅ Update request sent to the Admin Panel. Your details will change after approval.');
+ }catch(e){toastMsg(e.message,false)}
 }
 async function cancelProfileUpdate(){
  if(!confirm('Cancel your pending profile update request?'))return;
  try{const d=await api({action:'profileUpdateCancel'});if(d.state)S=d.state;profileFormDirty=false;render();renderProfile();
-  show('Profile update request cancelled.');
- }catch(e){show(e.message,false)}
+  toastMsg('Profile update request cancelled.');
+ }catch(e){toastMsg(e.message,false)}
 }
 let maintImagesBusy=false;
 async function loadMaintImages(){
@@ -651,7 +651,7 @@ async function loadMaintImages(){
 // isliye bina refresh turant update hota hai.
 const PROFILE_ICON_SVG='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="6.8" r="3.5"/><path d="M4.4 19.4a7.6 6.1 0 0 1 15.2 0c0 1-.8 1.8-1.8 1.8H6.2c-1 0-1.8-.8-1.8-1.8z"/></svg>';
 function renderProfileNavBtn(){
- const btn=$('pageProfileBtn'),icon=$('pageProfileIcon');
+ const btn=byId('pageProfileBtn'),icon=byId('pageProfileIcon');
  if(!btn||!icon)return;
  const m=me()?S.me:null;
  const key=m?(m.id+'|'+(m.hasPic?'pic|'+(m.picUpdatedAt||''):'icon')):'logged-out';
@@ -673,26 +673,26 @@ function render(){
  setStat('insideCount',cnt.inside??S.visits.filter(v=>!v.outAt).length);
  setStat('inToday',cnt.entriesToday??tv.length);setStat('outToday',cnt.exitsToday??tv.filter(v=>v.outAt).length);
  const list=me()?S.members.filter(m=>m.id===S.me.id):[];
- $('memberList').innerHTML=list.length?list.map(m=>memberCard(m,true)).join(''):'<p class="muted">No member found. New here? Join from the Profile tab first.</p>';
+ byId('memberList').innerHTML=list.length?list.map(m=>memberCard(m,true)).join(''):'<p class="muted">No member found. New here? Join from the Profile tab first.</p>';
  list.forEach(m=>drawFancyQr('qr-'+m.id,location.origin+'/?member='+m.id,168));
  const inside=S.visits.filter(v=>!v.outAt);
- $('insideList').innerHTML=inside.length?inside.map(v=>{const m=S.members.find(x=>x.id===v.memberId);return `<div class="card"><b>${esc(m?m.name:'Member')}</b><br><span class="muted">In at ${fmt(v.inAt)}</span></div>`}).join(''):'<p class="muted">Nobody is inside right now.</p>';
- $('history').innerHTML=tv.length?[...tv].reverse().map(v=>{const m=S.members.find(x=>x.id===v.memberId);return `<div class="card"><b>${esc(m?m.name:'Member')}</b><br><span class="muted">In: ${fmt(v.inAt)} &nbsp;•&nbsp; Out: ${fmt(v.outAt)}${v.autoOut?' (auto)':''}</span></div>`}).join(''):'<p class="muted">No entries today yet.</p>';
- $('fBatch').innerHTML=batchOptions($('fBatch').value);
- const fm=S.members.filter(m=>batchMatch(m,$('fBatch').value)&&(!$('fShift').value||m.shift===$('fShift').value));
- $('membersHeading').textContent=`Members (${S.members.length})`;
- $('membersShowing').textContent=`Showing ${fm.length} of ${S.members.length} members`;
- $('allMembers').innerHTML=fm.length?fm.map(m=>memberCard(m,false)).join(''):(S.members.length?'<p class="muted">No members match this filter.</p>':'<p class="muted">No members yet.</p>');
- $('noticeList').innerHTML=S.notices.length?S.notices.map(n=>`<div class="card${n.pinned?' pinned-notice':''}">${n.pinned?'<span class="pin-badge">📌 Pinned</span>':''}<b>${esc(n.title)}</b><p>${esc(n.message)}</p>${n.hasImage?`<img class="notice-img" src="/api/state?noticeImg=${encodeURIComponent(n.id)}" alt="${esc(n.title)}" loading="lazy" onclick="openNoticeImage(this.src)">`:''}${n.pdf?pdfCardHtml(n):''}<span class="muted">Posted by ${esc(n.postedBy||n.by)} • ${fmt(n.createdAt)}${n.hasImage?' • Tap image to enlarge':''}</span></div>`).join(''):'<p class="muted">No notices yet.</p>';
+ byId('insideList').innerHTML=inside.length?inside.map(v=>{const m=S.members.find(x=>x.id===v.memberId);return `<div class="card"><b>${esc(m?m.name:'Member')}</b><br><span class="muted">In at ${fmt(v.inAt)}</span></div>`}).join(''):'<p class="muted">Nobody is inside right now.</p>';
+ byId('history').innerHTML=tv.length?[...tv].reverse().map(v=>{const m=S.members.find(x=>x.id===v.memberId);return `<div class="card"><b>${esc(m?m.name:'Member')}</b><br><span class="muted">In: ${fmt(v.inAt)} &nbsp;•&nbsp; Out: ${fmt(v.outAt)}${v.autoOut?' (auto)':''}</span></div>`}).join(''):'<p class="muted">No entries today yet.</p>';
+ byId('fBatch').innerHTML=batchOptions(byId('fBatch').value);
+ const fm=S.members.filter(m=>batchMatch(m,byId('fBatch').value)&&(!byId('fShift').value||m.shift===byId('fShift').value));
+ byId('membersHeading').textContent=`Members (${S.members.length})`;
+ byId('membersShowing').textContent=`Showing ${fm.length} of ${S.members.length} members`;
+ byId('allMembers').innerHTML=fm.length?fm.map(m=>memberCard(m,false)).join(''):(S.members.length?'<p class="muted">No members match this filter.</p>':'<p class="muted">No members yet.</p>');
+ byId('noticeList').innerHTML=S.notices.length?S.notices.map(n=>`<div class="card${n.pinned?' pinned-notice':''}">${n.pinned?'<span class="pin-badge">📌 Pinned</span>':''}<b>${esc(n.title)}</b><p>${esc(n.message)}</p>${n.hasImage?`<img class="notice-img" src="/api/state?noticeImg=${encodeURIComponent(n.id)}" alt="${esc(n.title)}" loading="lazy" onclick="openNoticeImage(this.src)">`:''}${n.pdf?pdfCardHtml(n):''}<span class="muted">Posted by ${esc(n.postedBy||n.by)} • ${fmt(n.createdAt)}${n.hasImage?' • Tap image to enlarge':''}</span></div>`).join(''):'<p class="muted">No notices yet.</p>';
  const waUrl=safeWhatsAppUrl(S.settings.whatsappLink);
- $('waBox').innerHTML=waUrl?`<a class="btn green" style="display:block;text-align:center;text-decoration:none" href="${esc(waUrl)}" target="_blank" rel="noopener noreferrer">Join WhatsApp Group</a>`:'<p class="muted">WhatsApp group link coming soon.</p>';
+ byId('waBox').innerHTML=waUrl?`<a class="btn green" style="display:block;text-align:center;text-decoration:none" href="${esc(waUrl)}" target="_blank" rel="noopener noreferrer">Join WhatsApp Group</a>`:'<p class="muted">WhatsApp group link coming soon.</p>';
  drawFancyAppQr();
  renderMyAttendance();updateMarkBtn();syncAutoExit();
  renderWorkout();renderDashboard();renderGallery();if(window.renderChatList)renderChatList();renderRecords();renderMaintenance();renderEquipment();updateAdminBadge();if(window.renderTrainer)renderTrainer();
  // Profile pehle render karo, phir photo load karo — ulta karne par
  // profile ki nayi <img> bina src ke reh jati thi aur photo live nahi
  // dikhti thi (Dilip, 2026-12-30: "Photo add krne par live show nhi ho rha h").
- if($('profile')&&$('profile').classList.contains('on')&&!profileFormDirty)renderProfile();
+ if(byId('profile')&&byId('profile').classList.contains('on')&&!profileFormDirty)renderProfile();
  if(window.loadProfilePics)loadProfilePics();
  loadMaintImages();
  checkReminder();
@@ -706,7 +706,7 @@ function competitionBreakdownText(x,hi){
 }
 let pointsRulesReturnFocus=null;
 function closePointsRules(){
- const ov=$('pointsRulesOverlay');if(!ov)return;
+ const ov=byId('pointsRulesOverlay');if(!ov)return;
  ov.classList.remove('open');document.body.classList.remove('greeting-open');
  setTimeout(()=>{if(ov.parentNode)ov.remove()},180);
  if(pointsRulesReturnFocus&&document.contains(pointsRulesReturnFocus))pointsRulesReturnFocus.focus();
@@ -752,7 +752,7 @@ function openPointsRules(){
  requestAnimationFrame(()=>{ov.classList.add('open');const btn=ov.querySelector('.greeting-btn');if(btn)btn.focus()});
 }
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'&&$('pointsRulesOverlay'))closePointsRules();
+ if(e.key==='Escape'&&byId('pointsRulesOverlay'))closePointsRules();
 });
 function renderLeaderboard(){
  const list=S.leaderboard||[];
@@ -768,7 +768,7 @@ function renderLeaderboard(){
     :(hi?'टॉप 3 के बराबर पॉइंट्स हैं; दिन या स्ट्रीक बढ़ाएँ।':'Same points as the top 3; more days or a longer streak will help.');
   ownHtml=`<div class="lb-own"><b>${hi?'आप':'You'}: ${own.rank?'#'+own.rank:(hi?'अभी रैंक नहीं':'No rank yet')} • ${own.points} ${hi?'पॉइंट्स':'points'}</b><span>${esc(gapText)}</span></div>`;
  }
- $('leaderboard').innerHTML=`<div class="card"><div class="lb-heading"><b>${hi?'नियमित सदस्य — इस महीने':'Regular Members — This Month'}</b><button type="button" class="points-info-btn" onclick="openPointsRules()" aria-label="${hi?'पॉइंट्स के नियम देखें':'View points rules'}" title="${hi?'पॉइंट्स के नियम':'Points rules'}">i</button></div>
+ byId('leaderboard').innerHTML=`<div class="card"><div class="lb-heading"><b>${hi?'नियमित सदस्य — इस महीने':'Regular Members — This Month'}</b><button type="button" class="points-info-btn" onclick="openPointsRules()" aria-label="${hi?'पॉइंट्स के नियम देखें':'View points rules'}" title="${hi?'पॉइंट्स के नियम':'Points rules'}">i</button></div>
  <br><span class="muted">${esc(month)} • ${hi?'मासिक चैंपियनशिप पॉइंट्स':'Monthly Championship Points'}</span>
  ${ownHtml}
  ${list.length?list.map(x=>`<div class="lb-row"><div class="lb-rank ${x.rank<=3?'r'+x.rank:''}">${x.rank}</div>
@@ -779,28 +779,28 @@ function renderLeaderboard(){
 }
 
 async function downloadLeaderboardCertificate(memberId){
- if(!me())return show('Members only. Please join and login first.',false);
+ if(!me())return toastMsg('Members only. Please join and login first.',false);
  const ym=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'}).slice(0,7);
  try{
   const d=await api({action:'myCertificate',ym,memberId});
   const c=d.certificate;
-  if(!c||!c.eligible)return show('Certificates are for ranks 1 to 10 in the Monthly Championship.',false);
+  if(!c||!c.eligible)return toastMsg('Certificates are for ranks 1 to 10 in the Monthly Championship.',false);
   const blob=await makeCertificateBlob({name:c.name,batch:c.batch,shift:c.shift,
    designation:c.designation,ym:c.ym,days:c.days,entries:c.entries,streak:c.streak,rank:c.rank,
    points:c.points,certificateType:c.certificateType});
   const safe=pdfClean(c.name).replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'')||'member';
   downloadBlob(blob,'gym-cell-certificate-'+safe+'-'+c.ym+'.pdf');
-  show(c.certificateType==='place'
+  toastMsg(c.certificateType==='place'
    ?'🏆 Certificate downloading for '+c.name+' — '+rankOrdinal(c.rank)+' Place, '+monthLabel(c.ym)+'.'
    :'🏆 Appreciation certificate downloading for '+c.name+', '+monthLabel(c.ym)+'.');
- }catch(e){show(e.message,false)}
+ }catch(e){toastMsg(e.message,false)}
 }
 
 // My Certificate: rank 1-3 place certificate, rank 4-10 appreciation
 // certificate. Server Championship Points se eligibility check karta hai.
 let myCertMonth='',myCertInfo=null,myCertBusy=false;
 function renderMyCertificate(){
- const box=$('myCertificate');if(!box)return;
+ const box=byId('myCertificate');if(!box)return;
  if(!me()){box.innerHTML='';return}
  if(!myCertMonth)myCertMonth=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'}).slice(0,7);
  const hi=greetingLang()==='hi';
@@ -836,13 +836,13 @@ function renderMyCertificate(){
 function myCertMonthChanged(v){if(v){myCertMonth=v;myCertInfo=null;renderMyCertificate()}}
 async function checkMyCertificate(){
  if(myCertBusy||!me())return;
- const el=$('myCertMonth');if(el&&el.value)myCertMonth=el.value;
+ const el=byId('myCertMonth');if(el&&el.value)myCertMonth=el.value;
  myCertBusy=true;
  try{const d=await api({action:'myCertificate',ym:myCertMonth});myCertInfo=d.certificate;renderMyCertificate();
-  if(myCertInfo.eligible)show(myCertInfo.certificateType==='place'
+  if(myCertInfo.eligible)toastMsg(myCertInfo.certificateType==='place'
    ?'🏆 You are '+rankOrdinal(myCertInfo.rank)+' — your certificate is ready to download.'
    :'🏆 Your Regular Member Appreciation certificate is ready to download.');
- }catch(e){show(e.message,false)}
+ }catch(e){toastMsg(e.message,false)}
  myCertBusy=false;
 }
 async function downloadMyCertificate(){
@@ -853,7 +853,7 @@ async function downloadMyCertificate(){
   points:c.points,certificateType:c.certificateType});
  const safe=pdfClean(c.name).replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'')||'member';
  downloadBlob(blob,'gym-cell-certificate-'+safe+'-'+c.ym+'.pdf');
- show(c.certificateType==='place'
+ toastMsg(c.certificateType==='place'
   ?'🏆 Your certificate is downloading — '+rankOrdinal(c.rank)+' Place, '+monthLabel(c.ym)+'.'
   :'🏆 Your appreciation certificate is downloading — '+monthLabel(c.ym)+'.');
 }
@@ -866,19 +866,19 @@ function renderRecords(){
  const stats=S.memberStats||{};
  const batches=[...new Set(S.members.map(m=>m.batch).filter(Boolean))].sort();
  const hasNoBatch=S.members.some(m=>!m.batch);
- $('rBatch').innerHTML=batchOptions($('rBatch').value);
+ byId('rBatch').innerHTML=batchOptions(byId('rBatch').value);
  const reportRow=(label,ms)=>{const days=ms.reduce((a,m)=>a+((stats[m.id]||{}).days||0),0);
   return `<tr><td><b>${esc(label)}</b></td><td>${ms.length}</td><td>${ms.filter(m=>m.shift==='Morning').length}</td><td>${ms.filter(m=>m.shift==='Evening').length}</td><td>${days}</td></tr>`};
- $('batchReport').innerHTML=(batches.length||hasNoBatch)?`<div class="card"><b>Batch-wise report</b><table class="batch-table">
+ byId('batchReport').innerHTML=(batches.length||hasNoBatch)?`<div class="card"><b>Batch-wise report</b><table class="batch-table">
  <colgroup><col style="width:22%"><col style="width:21%"><col style="width:20%"><col style="width:20%"><col style="width:17%"></colgroup>
  <tr><th>Batch</th><th>Members</th><th>Morning</th><th>Evening</th><th>Total visit days</th></tr>
  ${batches.map(b=>reportRow(b,S.members.filter(m=>m.batch===b))).join('')}
  ${hasNoBatch?reportRow('No batch',S.members.filter(m=>!m.batch)):''}
  </table></div>`:'<p class="muted">No members yet.</p>';
- const q=$('rSearch').value.trim().toLowerCase();
- const list=S.members.filter(m=>batchMatch(m,$('rBatch').value)&&(!q||m.name.toLowerCase().includes(q)))
+ const q=byId('rSearch').value.trim().toLowerCase();
+ const list=S.members.filter(m=>batchMatch(m,byId('rBatch').value)&&(!q||m.name.toLowerCase().includes(q)))
   .sort((a,b)=>(a.batch||'~').localeCompare(b.batch||'~')||a.name.localeCompare(b.name));
- $('memberRecords').innerHTML=list.length?list.map(m=>{const st=stats[m.id]||{days:0,totalVisits:0,lastVisit:null};
+ byId('memberRecords').innerHTML=list.length?list.map(m=>{const st=stats[m.id]||{days:0,totalVisits:0,lastVisit:null};
   return `<div class="card"><b>${esc(m.name)}</b><br>
   ${batchTag(m.batch)}<span class="tag">${esc(m.shift)} shift</span><span class="tag">${esc(m.designation)}</span>${streakTag(m.id)}
   <br><span class="muted">Joined: ${fmtDate(m.createdAt)} • Days visited: <b>${st.days}</b> • Total entries: ${st.totalVisits} • Last visit: ${st.lastVisit?fmt(st.lastVisit):'Never'}<br>Streak: <b>${st.streak||0} ${flameSvg('flame-sm')}</b>${badgeFor(st.streak||0)?' • '+badgeFor(st.streak):''} • Best streak: <b>${st.bestStreak||0} ${flameSvg('flame-sm')}</b></span></div>`}).join('')
@@ -887,10 +887,10 @@ function renderRecords(){
 function renderMaintenance(){
  fillComplaintForm();
  fillFeedbackForm();
- $('equipmentOptions').innerHTML=(S.equipment||[]).map(e=>`<option value="${esc(e.name)}">`).join('');
+ byId('equipmentOptions').innerHTML=(S.equipment||[]).map(e=>`<option value="${esc(e.name)}">`).join('');
  const list=S.maintenance||[];
  const pending=list.filter(m=>m.status!=='Done').length;
- $('maintenanceList').innerHTML=(list.length?`<p class="muted">${pending} pending • ${list.length-pending} done</p>`:'')
+ byId('maintenanceList').innerHTML=(list.length?`<p class="muted">${pending} pending • ${list.length-pending} done</p>`:'')
   +(list.length?list.map(m=>`<div class="card"><b>${esc(m.title)}</b>
    <span class="tag ${m.status==='Done'?'green':'amber'}">${esc(m.status)}</span>${m.type?`<span class="tag ${m.type==='demand'?'':'red'}">${m.type==='demand'?'Demand':'Complaint'}</span>`:''}
    ${m.description?`<p>${esc(m.description)}</p>`:''}
@@ -901,7 +901,7 @@ function renderMaintenance(){
 function renderEquipment(){
  const list=S.equipment||[];
  const cls=c=>c==='Good'?'green':(c==='Out of Order'?'red':'amber');
- $('equipmentList').innerHTML=list.length?list.map(e=>`<div class="card"><b>${esc(e.name)}</b>
+ byId('equipmentList').innerHTML=list.length?list.map(e=>`<div class="card"><b>${esc(e.name)}</b>
   <span class="tag ${cls(e.condition)}">${esc(e.condition)}</span><span class="tag">Qty ${esc(e.quantity)}</span>
   ${e.note?`<br><span class="muted">${esc(e.note)}</span>`:''}</div>`).join('')
   :'<p class="muted">No equipment added yet.</p>';
@@ -915,7 +915,7 @@ function photoTimeLeft(ph){
 }
 function renderGallery(){
  const list=S.photos||[];
- $('galleryFeed').innerHTML=list.length?`<div class="gallery-grid">${list.map(ph=>`
+ byId('galleryFeed').innerHTML=list.length?`<div class="gallery-grid">${list.map(ph=>`
  <div class="photo-card">
  ${safeImageSrc(photoImages[ph.id])?`<img src="${safeImgAttr(photoImages[ph.id])}" alt="Gym pic by ${esc(ph.name)}" loading="lazy" onclick="openNoticeImage(this.src)">`:`<div class="photo-ph" id="ph-${esc(ph.id)}">📸 Loading…</div>`}
  <div class="photo-meta"><b>${esc(ph.name)}</b>
@@ -925,8 +925,8 @@ function renderGallery(){
  <span class="photo-left">${photoTimeLeft(ph)}</span></div>
  </div></div>`).join('')}</div>`
  :'<p class="muted">No pics yet. Be the first to post your gym pic! 📸</p>';
- const gb=$('galleryBadge');if(gb){gb.textContent=list.length;gb.style.display=list.length?'':'none'}
- if($('gallery').classList.contains('on'))loadPhotoImages();
+ const gb=byId('galleryBadge');if(gb){gb.textContent=list.length;gb.style.display=list.length?'':'none'}
+ if(byId('gallery').classList.contains('on'))loadPhotoImages();
 }
 async function loadPhotoImages(){
  for(const ph of [...(S.photos||[]),...((adminUnlocked&&adminData&&adminData.photos)||[])]){
@@ -938,11 +938,11 @@ async function loadPhotoImages(){
    catch(e1){await new Promise(r=>setTimeout(r,800));d=await api({action:'photoGet',id:ph.id,...(adminUnlocked?{pin:pin(),adminToken}:{})})}
    if(!safeImageSrc(d.image))throw new Error('bad image');
    photoImages[ph.id]=d.image;
-   const el=$('ph-'+ph.id);
+   const el=byId('ph-'+ph.id);
    if(el){const img=document.createElement('img');setSafeImgSrc(img,d.image);img.alt='Gym pic by '+ph.name;
     img.loading='lazy';img.onclick=()=>openNoticeImage(d.image);el.replaceWith(img)}
    document.querySelectorAll('[data-photo-thumb="'+CSS.escape(ph.id)+'"]').forEach(t=>{setSafeImgSrc(t,d.image)});
-  }catch(e){const el=$('ph-'+ph.id);if(el)el.textContent='📸 Photo could not load — reopen Gallery to retry'}
+  }catch(e){const el=byId('ph-'+ph.id);if(el)el.textContent='📸 Photo could not load — reopen Gallery to retry'}
   delete photoLoading[ph.id];
  }
 }
@@ -958,34 +958,34 @@ async function togglePhotoLike(id){
  catch(e){ph.likes=prevLikes;ph.likedByMe=liked;
   likedPhotos=liked?[...likedPhotos,id]:likedPhotos.filter(x=>x!==id);
   try{localStorage.setItem('gymcell-photo-likes',JSON.stringify(likedPhotos))}catch(e2){}
-  renderGallery();show(e.message,false)}
+  renderGallery();toastMsg(e.message,false)}
 }
 async function galleryPhotoChosen(input){
  const file=input.files&&input.files[0];if(!file)return;
- $('gPhotoPreview').innerHTML='<p class="muted">Compressing photo…</p>';
+ byId('gPhotoPreview').innerHTML='<p class="muted">Compressing photo…</p>';
  try{
   pendingGalleryImage=await fileToNoticeImage(file,800,260000);
-  $('gPhotoPreview').innerHTML=`<img src="${safeImgAttr(pendingGalleryImage)}" alt="Selected photo preview">
+  byId('gPhotoPreview').innerHTML=`<img src="${safeImgAttr(pendingGalleryImage)}" alt="Selected photo preview">
   <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="clearGalleryPhoto()">Remove photo</button></div>
   <p class="muted">Photo is ready. When you post it, it will appear in the Gallery right away.</p>`;
- }catch(e){pendingGalleryImage='';input.value='';$('gPhotoPreview').innerHTML='';show(e.message,false)}
+ }catch(e){pendingGalleryImage='';input.value='';byId('gPhotoPreview').innerHTML='';toastMsg(e.message,false)}
 }
-function clearGalleryPhoto(){pendingGalleryImage='';['gCamera','gPick'].forEach(id=>{const i=$(id);if(i)i.value=''});const p=$('gPhotoPreview');if(p)p.innerHTML=''}
+function clearGalleryPhoto(){pendingGalleryImage='';['gCamera','gPick'].forEach(id=>{const i=byId(id);if(i)i.value=''});const p=byId('gPhotoPreview');if(p)p.innerHTML=''}
 async function sendPhoto(){
  if(busyPhoto)return;
- if(!me()){show('Members only. Please join and login to post a pic.',false);goJoinLogin();return}
- if(!pendingGalleryImage){show('Please take a photo or choose one from your gallery first.',false);return}
+ if(!me()){toastMsg('Members only. Please join and login to post a pic.',false);goJoinLogin();return}
+ if(!pendingGalleryImage){toastMsg('Please take a photo or choose one from your gallery first.',false);return}
  const postedImage=pendingGalleryImage;
  busyPhoto=true;
- try{const d=await api({action:'photoAdd',caption:$('gCaption').value,image:postedImage});
+ try{const d=await api({action:'photoAdd',caption:byId('gCaption').value,image:postedImage});
   S=d.state;
   // Nayi photo turant feed mein dikhe: apni bheji hui image hi cache
   // mein rakh do, server se dobara load hone ka intezaar na ho.
   const mine=(S.photos||[]).find(ph=>me()&&ph.memberId===S.me.id);
   if(mine&&safeImageSrc(postedImage))photoImages[mine.id]=postedImage;
-  render();$('gCaption').value='';clearGalleryPhoto();
-  show('✅ Photo posted — live in the Gallery! It will be removed from the Gallery after 24 hours.');
- }catch(e){show(e.message,false)}
+  render();byId('gCaption').value='';clearGalleryPhoto();
+  toastMsg('✅ Photo posted — live in the Gallery! It will be removed from the Gallery after 24 hours.');
+ }catch(e){toastMsg(e.message,false)}
  busyPhoto=false;
 }
 
@@ -993,7 +993,7 @@ async function sendPhoto(){
 function selectMember(id){selected=id;render();window.scrollTo({top:0,behavior:'smooth'})}
 function checkReminder(){
  const long=me()?S.visits.filter(v=>v.memberId===S.me.id&&!v.outAt&&Date.now()-new Date(v.inAt)>3*3600*1000):[];
- const b=$('reminder');
+ const b=byId('reminder');
  if(long.length){const names=long.map(v=>{const m=S.members.find(x=>x.id===v.memberId);return m?m.name:'Member'}).join(', ');
   b.style.display='block';b.textContent='⏰ Reminder: '+names+' — you checked IN more than 3 hours ago. Please mark OUT when you leave.';
   if(window.Notification&&Notification.permission==='granted'&&!b.dataset.notified){b.dataset.notified=1;new Notification('GYM CELL',{body:'You checked IN more than 3 hours ago. Please mark OUT when you leave.'})}
@@ -1025,11 +1025,11 @@ function shiftWindowStatus(){
 function fmtDuration(ms){const m=Math.max(0,Math.floor(ms/60000));const h=Math.floor(m/60);
  return h?h+' h '+(m%60)+' min':m+' min'}
 function updateMarkBtn(){
- const b=$('markBtn');if(!b)return;
+ const b=byId('markBtn');if(!b)return;
  const o=myOpenVisit();
  b.classList.toggle('exit',!!o);
  b.textContent=o?'🚪 EXIT / MARK OUT':'✅ MARK ATTENDANCE';
- const hint=$('markHint');
+ const hint=byId('markHint');
  const sw=shiftWindowStatus();
  if(hint)hint.textContent=!me()?'Members only — join and login first, then mark IN at the gym (within 50 m).'
   :o?('You are IN since '+fmt(o.inAt)+', '+S.me.name+'. Tap EXIT / MARK OUT when you leave — exit works from anywhere, no location needed.')
@@ -1037,7 +1037,7 @@ function updateMarkBtn(){
   :('Tap the button to mark IN, '+S.me.name+'. Location must be within 50 m of the gym.');
 }
 function renderMyAttendance(){
- const box=$('myAttendance');if(!box)return;
+ const box=byId('myAttendance');if(!box)return;
  if(!me()){box.innerHTML='';return}
  const o=myOpenVisit();
  if(o){
@@ -1086,39 +1086,39 @@ function cheerOutMessage(name,durationMs){
 }
 let markingAttendance=false;
 async function markAttendance(){
- if(!me()){show('Members only. Please join and login first to mark attendance.',false);goJoinLogin();return}
+ if(!me()){toastMsg('Members only. Please join and login first to mark attendance.',false);goJoinLogin();return}
  if(markingAttendance)return;
  selected=S.me.id;
  const o=myOpenVisit();
  if(o){ // EXIT — no location check, works from anywhere
   markingAttendance=true;
-  const btn=$('exitBtn');if(btn){btn.disabled=true;btn.textContent='Marking exit…'}
+  const btn=byId('exitBtn');if(btn){btn.disabled=true;btn.textContent='Marking exit…'}
   const inAt=o.inAt;
   try{const d=await api({action:'attendance',memberId:selected,out:true});
-   S=d.state;render();show(cheerOutMessage(d.member,Date.now()-new Date(inAt)));
-  }catch(e){show(e.message,false);render()}
+   S=d.state;render();toastMsg(cheerOutMessage(d.member,Date.now()-new Date(inAt)));
+  }catch(e){toastMsg(e.message,false);render()}
   markingAttendance=false;return;
  }
  const sw=shiftWindowStatus();
- if(sw.known&&!sw.allowed){show(sw.message,false);return}
- if(!navigator.geolocation)return show('Location is not available on this device. Marking IN needs your location.',false);
+ if(sw.known&&!sw.allowed){toastMsg(sw.message,false);return}
+ if(!navigator.geolocation)return toastMsg('Location is not available on this device. Marking IN needs your location.',false);
  markingAttendance=true;
- const btn=$('inBtn');if(btn){btn.disabled=true;btn.textContent='📍 Checking location…'}
- $('markBtn').textContent='📍 Checking location…';
+ const btn=byId('inBtn');if(btn){btn.disabled=true;btn.textContent='📍 Checking location…'}
+ byId('markBtn').textContent='📍 Checking location…';
  navigator.geolocation.getCurrentPosition(async pos=>{
    const prevStreak=streakOfMember(selected);
    try{const d=await api({action:'attendance',memberId:selected,lat:pos.coords.latitude,lng:pos.coords.longitude,accuracy:pos.coords.accuracy});
-     S=d.state;render();show(cheerInMessage(d.member,prevStreak));
+     S=d.state;render();toastMsg(cheerInMessage(d.member,prevStreak));
      // Dilip, 2026-12-31: attendance IN hote hi MY TRAINER samne, taki
      // member trainer ki help le sake. Success toast upar dikhta rahega.
      // EXIT/blocked/failed par trainer nahi khulta.
      if(window.openTrainer)openTrainer();
-   }catch(e){show(e.message,false);render()}
+   }catch(e){toastMsg(e.message,false);render()}
    markingAttendance=false;
- },()=>{markingAttendance=false;render();show('Location permission is needed to mark IN. Please allow location and try again — IN is marked only at the gym location.',false)},
+ },()=>{markingAttendance=false;render();toastMsg('Location permission is needed to mark IN. Please allow location and try again — IN is marked only at the gym location.',false)},
  {enableHighAccuracy:true,timeout:15000});
 }
-$('markBtn').onclick=()=>{markAttendance()};
+byId('markBtn').onclick=()=>{markAttendance()};
 // Auto exit watcher (only while the app is open and the member is IN)
 const AUTO_EXIT_M=80,AUTO_EXIT_MS=90000;
 let geoWatchId=null,geoTimer=null,outsideSince=0,autoExitBusy=false,geoPermState='';
@@ -1138,7 +1138,7 @@ async function doAutoExit(){
  if(autoExitBusy||!myOpenVisit())return;
  autoExitBusy=true;stopAutoExit();
  try{const d=await api({action:'attendance',memberId:S.me.id,out:true,auto:true});
-  S=d.state;render();show('👋 You left the gym area — exit marked automatically. Great workout, see you tomorrow 💪');
+  S=d.state;render();toastMsg('👋 You left the gym area — exit marked automatically. Great workout, see you tomorrow 💪');
  }catch(e){/* keep IN; the EXIT button still works from anywhere */}
  autoExitBusy=false;
 }
@@ -1146,7 +1146,7 @@ function onGeoPos(pos){
  if(!myOpenVisit()){stopAutoExit();return}
  const d=distClientM(pos.coords.latitude,pos.coords.longitude);
  const acc=pos.coords.accuracy||0;
- const note=$('autoExitNote');
+ const note=byId('autoExitNote');
  if(d>AUTO_EXIT_M&&acc<=60){
   if(!outsideSince)outsideSince=Date.now();
   if(note)note.textContent='📍 You seem to be outside the gym area ('+Math.round(d)+' m). Your exit will be marked automatically if you stay out.';

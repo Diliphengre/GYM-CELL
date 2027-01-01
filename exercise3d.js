@@ -30,7 +30,7 @@
     });
   }
   function root() { return document.getElementById('exercise3dBox'); }
-  function $(id) { return document.getElementById(id); }
+  function byId(id) { return document.getElementById(id); }
 
   function shell() {
     return '<div class="card ex3d-card" data-no-swipe>' +
@@ -87,9 +87,9 @@
   }
 
   function bind() {
-    var open = $('ex3dOpen');
+    var open = byId('ex3dOpen');
     if (open) open.onclick = openLibrary;
-    var search = $('ex3dSearch');
+    var search = byId('ex3dSearch');
     if (search) search.oninput = function () {
       state.query = search.value;
       state.limit = 40;
@@ -130,19 +130,19 @@
         });
       };
     });
-    var play = $('ex3dPlay');
+    var play = byId('ex3dPlay');
     if (play) play.onclick = togglePlay;
-    var seek = $('ex3dSeek');
+    var seek = byId('ex3dSeek');
     if (seek) seek.oninput = function () {
       if (!state.player || !state.player.frames) return;
       state.player.pause();
       state.player.seek(Math.round(Number(seek.value) / 100 * (state.player.frames - 1)));
       syncPlay();
     };
-    var correct = $('ex3dCorrect'), wrong = $('ex3dWrong');
+    var correct = byId('ex3dCorrect'), wrong = byId('ex3dWrong');
     if (correct) correct.onclick = function () { setForm(false); };
     if (wrong) wrong.onclick = function () { setForm(true); };
-    var more = $('ex3dMore');
+    var more = byId('ex3dMore');
     if (more) more.onclick = function () { state.limit += 40; renderList(); };
   }
 
@@ -184,18 +184,18 @@
   }
 
   function setLoading(on, text) {
-    var el = $('ex3dLoading');
+    var el = byId('ex3dLoading');
     if (!el) return;
     el.hidden = !on;
-    if (text && $('ex3dLoadingText')) $('ex3dLoadingText').textContent = text;
+    if (text && byId('ex3dLoadingText')) byId('ex3dLoadingText').textContent = text;
   }
   function setError(text) {
-    var el = $('ex3dError');
+    var el = byId('ex3dError');
     if (!el) return;
     if (!text) { el.hidden = true; el.innerHTML = ''; return; }
     el.hidden = false;
     el.innerHTML = esc(text) + '<br><button type="button" class="btn small" id="ex3dRetry">Try again</button>';
-    $('ex3dRetry').onclick = function () {
+    byId('ex3dRetry').onclick = function () {
       setError('');
       if (!state.loaded) { state.open = false; render(); openLibrary(); }
       else loadCurrent();
@@ -210,7 +210,7 @@
     setLoading(true, 'Loading 684 exercises…');
     Promise.all([loadCatalog(), loadPlayerCtor()]).then(function (result) {
       var Ctor = result[1];
-      var canvas = $('ex3dCanvas');
+      var canvas = byId('ex3dCanvas');
       if (!canvas) return;
       try {
         state.player = new Ctor(canvas, {
@@ -218,7 +218,7 @@
           accent: 0xff5a4e,
           background: null,
           onFrame: function (frame) {
-            var seek = $('ex3dSeek');
+            var seek = byId('ex3dSeek');
             if (seek && state.player && state.player.frames > 1 && document.activeElement !== seek) {
               seek.value = String(Math.round(frame / (state.player.frames - 1) * 100));
             }
@@ -270,14 +270,14 @@
         return Number(byName(b)) - Number(byName(a));
       });
     }
-    var count = $('ex3dCount');
+    var count = byId('ex3dCount');
     if (count) count.textContent = state.shown.length === 1 ? '1 exercise' : state.shown.length + ' exercises';
     renderList();
     if (!keepCurrent) renderCurrentMeta();
   }
 
   function renderList() {
-    var list = $('ex3dList');
+    var list = byId('ex3dList');
     if (!list) return;
     var items = state.shown.slice(0, state.limit);
     list.innerHTML = items.length ? items.map(function (e) {
@@ -299,11 +299,11 @@
         state.muscle = 0;
         renderList();
         loadCurrent();
-        var stage = $('ex3dStage');
+        var stage = byId('ex3dStage');
         if (stage) stage.scrollIntoView({ behavior: 'smooth', block: 'center' });
       };
     });
-    var more = $('ex3dMore');
+    var more = byId('ex3dMore');
     if (more) {
       more.hidden = state.shown.length <= state.limit;
       more.textContent = 'Show more exercises (' + Math.max(0, state.shown.length - state.limit) + ' left)';
@@ -313,9 +313,9 @@
   function renderCurrentMeta() {
     var e = state.current;
     if (!e) return;
-    if ($('ex3dNowName')) $('ex3dNowName').textContent = e.name;
-    if ($('ex3dNowMeta')) $('ex3dNowMeta').textContent = e.muscles.map(function (m) { return m.name; }).join(' • ');
-    var muscles = $('ex3dMuscles');
+    if (byId('ex3dNowName')) byId('ex3dNowName').textContent = e.name;
+    if (byId('ex3dNowMeta')) byId('ex3dNowMeta').textContent = e.muscles.map(function (m) { return m.name; }).join(' • ');
+    var muscles = byId('ex3dMuscles');
     if (muscles) {
       muscles.innerHTML = e.muscles.map(function (m, i) {
         return '<button type="button" class="ex3d-muscle' + (state.muscle === i + 1 ? ' on' : '') +
@@ -334,7 +334,7 @@
   }
 
   function renderMistakes() {
-    var box = $('ex3dMistakes');
+    var box = byId('ex3dMistakes');
     if (!box || !state.current) return;
     box.innerHTML = state.current.mistakes.map(function (m) {
       return '<button type="button" class="ex3d-mistake' + (state.mistake && state.mistake.id === m.id ? ' on' : '') +
@@ -370,12 +370,12 @@
     syncForm();
   }
   function syncForm() {
-    var c = $('ex3dCorrect'), w = $('ex3dWrong');
+    var c = byId('ex3dCorrect'), w = byId('ex3dWrong');
     if (c) { c.classList.toggle('on', !state.wrong); c.setAttribute('aria-pressed', String(!state.wrong)); }
     if (w) { w.classList.toggle('on', state.wrong); w.setAttribute('aria-pressed', String(state.wrong)); }
   }
   function syncPlay() {
-    var b = $('ex3dPlay');
+    var b = byId('ex3dPlay');
     if (!b) return;
     var playing = Boolean(state.player && state.player.playing);
     b.textContent = playing ? '❚❚' : '▶';
@@ -388,12 +388,12 @@
   }
 
   function makePlayer(base) {
-    var canvas = $('ex3dCanvas');
+    var canvas = byId('ex3dCanvas');
     if (state.player) { try { state.player.dispose(); } catch (e) {} }
     state.player = new state.playerCtor(canvas, {
       data: base, accent: 0xff5a4e, background: null,
       onFrame: function (frame) {
-        var seek = $('ex3dSeek');
+        var seek = byId('ex3dSeek');
         if (seek && state.player && state.player.frames > 1 && document.activeElement !== seek) {
           seek.value = String(Math.round(frame / (state.player.frames - 1) * 100));
         }
@@ -434,7 +434,7 @@
   }
 
   function watchVisibility() {
-    var stage = $('ex3dStage');
+    var stage = byId('ex3dStage');
     if (!stage || watchVisibility.done) return;
     watchVisibility.done = true;
     if ('IntersectionObserver' in window) {

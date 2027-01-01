@@ -2,16 +2,16 @@
 // app.js so each file stays small enough to deploy.
 async function sendJoin(){
  if(busyJoin)return;
- if(!joinWindowOpen())return show('Join window is closed. New join requests are not being accepted right now.',false);
- if(!$('jName').value.trim())return show('Please enter your full name.',false);
- if($('jBatch').value.trim()&&!/^\d{4}$/.test($('jBatch').value.trim()))return show('Batch must be a year like 2024, or leave it blank.',false);
- if(!$('jDesig').value.trim())return show('Please enter your designation (for example MBBS).',false);
- const pe=phoneError($('jPhone').value);if(pe)return show(pe,false);
- if(!/^\d{4}$/.test($('jPin').value.trim()))return show('Create a 4-digit PIN (numbers only). You will use it with your mobile number to login.',false);
+ if(!joinWindowOpen())return toastMsg('Join window is closed. New join requests are not being accepted right now.',false);
+ if(!byId('jName').value.trim())return toastMsg('Please enter your full name.',false);
+ if(byId('jBatch').value.trim()&&!/^\d{4}$/.test(byId('jBatch').value.trim()))return toastMsg('Batch must be a year like 2024, or leave it blank.',false);
+ if(!byId('jDesig').value.trim())return toastMsg('Please enter your designation (for example MBBS).',false);
+ const pe=phoneError(byId('jPhone').value);if(pe)return toastMsg(pe,false);
+ if(!/^\d{4}$/.test(byId('jPin').value.trim()))return toastMsg('Create a 4-digit PIN (numbers only). You will use it with your mobile number to login.',false);
  busyJoin=true;
- try{const d=await api({action:'join',name:$('jName').value,batch:$('jBatch').value,shift:$('jShift').value,designation:$('jDesig').value,phone:phoneDigits($('jPhone').value),memberPin:$('jPin').value.trim(),website:($('jWebsite')||{}).value||''});
-  S=d.state;render();$('jPin').value='';show('✅ Join request sent. The IC Gym Cell or the Principal will approve it. After approval, login with your mobile number and PIN.');
- }catch(e){show(e.message,false)}
+ try{const d=await api({action:'join',name:byId('jName').value,batch:byId('jBatch').value,shift:byId('jShift').value,designation:byId('jDesig').value,phone:phoneDigits(byId('jPhone').value),memberPin:byId('jPin').value.trim(),website:(byId('jWebsite')||{}).value||''});
+  S=d.state;render();byId('jPin').value='';toastMsg('✅ Join request sent. The IC Gym Cell or the Principal will approve it. After approval, login with your mobile number and PIN.');
+ }catch(e){toastMsg(e.message,false)}
  busyJoin=false;
 }
 // Secure Admin Panel: PIN lives only in memory (never shown, never saved),
@@ -20,9 +20,9 @@ async function sendJoin(){
 const pin=()=>adminPin;
 function renderPinDots(){
  const n=Math.max(6,pinEntry.length);
- $('pinDots').innerHTML=Array.from({length:n},(_,i)=>`<span class="pin-dot ${i<pinEntry.length?'full':''}"></span>`).join('');
+ byId('pinDots').innerHTML=Array.from({length:n},(_,i)=>`<span class="pin-dot ${i<pinEntry.length?'full':''}"></span>`).join('');
 }
-function pinMsg(t){$('pinMsg').textContent=t||''}
+function pinMsg(t){byId('pinMsg').textContent=t||''}
 function pinPadLocked(){return Date.now()<pinLockUntil}
 function refreshPinPad(){
  const locked=pinPadLocked();
@@ -52,13 +52,13 @@ async function submitPin(){
  try{
   adminData=await api({action:'adminPinAuth',pin:entered});
   adminPin='';adminToken=adminData.adminToken||'';pinEntry='';pinAttempts=0;adminUnlocked=true;
-  $('adminLock').style.display='none';$('adminPanelWrap').style.display='';
+  byId('adminLock').style.display='none';byId('adminPanelWrap').style.display='';
   renderPinDots();pinMsg('');armAdminIdle();askAdminWho();
   // Heavy Admin DOM builds after the unlock/who screen paints.
   requestAnimationFrame(()=>setTimeout(renderAdmin,0));
  }catch(e){
   pinEntry='';renderPinDots();
-  const dots=$('pinDots');dots.classList.remove('shake');void dots.offsetWidth;dots.classList.add('shake');buzzErr();
+  const dots=byId('pinDots');dots.classList.remove('shake');void dots.offsetWidth;dots.classList.add('shake');buzzErr();
   if(/Wrong admin PIN/i.test(e.message)){
    pinAttempts++;
    if(pinAttempts>=5){pinAttempts=0;pinLockUntil=Date.now()+30000;
@@ -71,29 +71,29 @@ async function submitPin(){
 }
 function lockAdmin(manual){
  const revokeToken=adminToken;adminPin='';adminToken='';if(revokeToken)api({action:'adminTokenRevoke',adminToken:revokeToken}).catch(()=>{});pinEntry='';adminData=null;adminUnlocked=false;adminName='';
- const whoO=$('whoOverlay');if(whoO)whoO.classList.remove('open');updateAdminWhoLine();
+ const whoO=byId('whoOverlay');if(whoO)whoO.classList.remove('open');updateAdminWhoLine();
  clearTimeout(adminIdleTimer);
- $('adminBox').innerHTML='';
- $('adminPanelWrap').style.display='none';$('adminLock').style.display='';
+ byId('adminBox').innerHTML='';
+ byId('adminPanelWrap').style.display='none';byId('adminLock').style.display='';
  bioAutoTried=false;
  updateAdminBadge();
  renderPinDots();refreshPinPad();refreshWebauthnButton(true);
- if(manual)show('🔒 Admin Panel locked.');
+ if(manual)toastMsg('🔒 Admin Panel locked.');
 }
-function askAdminWho(){const o=$('whoOverlay');if(o)o.classList.add('open')}
-function updateAdminWhoLine(){const el=$('adminWhoLine');if(el)el.textContent=adminName?('You are in as '+adminName+' • locks after 5 minutes of inactivity'):'It will lock automatically after 5 minutes of inactivity'}
-function chooseAdminWho(name){adminName=String(name||'').trim().slice(0,60);if(!adminName)return;if(adminToken)api({action:'adminBindIdentity',adminToken,adminName}).catch(e=>show(e.message,false));
- const o=$('whoOverlay');if(o)o.classList.remove('open');updateAdminWhoLine();buzzTick();
- show('👋 Welcome, '+adminName+'. Approvals will show “Approved by '+adminName+'”.')}
+function askAdminWho(){const o=byId('whoOverlay');if(o)o.classList.add('open')}
+function updateAdminWhoLine(){const el=byId('adminWhoLine');if(el)el.textContent=adminName?('You are in as '+adminName+' • locks after 5 minutes of inactivity'):'It will lock automatically after 5 minutes of inactivity'}
+function chooseAdminWho(name){adminName=String(name||'').trim().slice(0,60);if(!adminName)return;if(adminToken)api({action:'adminBindIdentity',adminToken,adminName}).catch(e=>toastMsg(e.message,false));
+ const o=byId('whoOverlay');if(o)o.classList.remove('open');updateAdminWhoLine();buzzTick();
+ toastMsg('👋 Welcome, '+adminName+'. Approvals will show “Approved by '+adminName+'”.')}
 function armAdminIdle(){
  clearTimeout(adminIdleTimer);
  if(!adminUnlocked)return;
  adminIdleTimer=setTimeout(()=>{if(adminUnlocked){lockAdmin(false);
-  show('🔒 Admin Panel locked automatically after 5 minutes of inactivity. Enter your PIN to open it again.',false)}},5*60*1000);
+  toastMsg('🔒 Admin Panel locked automatically after 5 minutes of inactivity. Enter your PIN to open it again.',false)}},5*60*1000);
 }
 ['pointerdown','keydown','input'].forEach(ev=>document.addEventListener(ev,()=>{if(adminUnlocked)armAdminIdle()},{passive:true}));
 document.addEventListener('keydown',e=>{
- if(adminUnlocked||!$('admin').classList.contains('on'))return;
+ if(adminUnlocked||!byId('admin').classList.contains('on'))return;
  const ae=document.activeElement;
  if(ae&&['INPUT','TEXTAREA','SELECT'].includes(ae.tagName))return;
  if(/^[0-9]$/.test(e.key))pinKey(e.key);
@@ -137,16 +137,16 @@ function waError(e,setup){
 }
 function copySiteLink(){
  const link=location.origin+'/';
- const done=()=>show('🔗 Website link copied. Paste it in '+(isAppleDevice()?'Safari':'Chrome')+' and open the Admin Panel there.');
- if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(link).then(done).catch(()=>show('Open this link in '+(isAppleDevice()?'Safari':'Chrome')+': '+link,false));
- else show('Open this link in '+(isAppleDevice()?'Safari':'Chrome')+': '+link,false);
+ const done=()=>toastMsg('🔗 Website link copied. Paste it in '+(isAppleDevice()?'Safari':'Chrome')+' and open the Admin Panel there.');
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(link).then(done).catch(()=>toastMsg('Open this link in '+(isAppleDevice()?'Safari':'Chrome')+': '+link,false));
+ else toastMsg('Open this link in '+(isAppleDevice()?'Safari':'Chrome')+': '+link,false);
 }
 function bioUnsupportedHtml(){
  return '<div class="bio-note">'+bioIcons()+'<p><b>'+bioNameFull()+' is not available in this app.</b><br>Open this website in '+(isAppleDevice()?'Safari':'Chrome')+' on your phone to use '+bioName()+'. Your PIN works here.</p>'
   +'<button class="btn small grey" onclick="copySiteLink()">Copy website link</button></div>';
 }
 async function refreshWebauthnButton(auto){
- const box=$('webauthnBox');if(!box)return;
+ const box=byId('webauthnBox');if(!box)return;
  if(!await platformAuthAvailable()){preparedAuth=null;box.innerHTML=bioPill('bioUnsupportedTap()');return}
  try{
   const d=await api({action:'adminAuthOptions'});
@@ -158,7 +158,7 @@ async function refreshWebauthnButton(auto){
    box.innerHTML=bioPill('adminFingerprint()','bioBtn');
    // Auto-start Face ID once when the PIN screen opens (only if this
    // refresh came from opening/locking, never after a cancel).
-   if(auto&&!bioAutoTried&&!adminUnlocked&&$('admin').classList.contains('on')){
+   if(auto&&!bioAutoTried&&!adminUnlocked&&byId('admin').classList.contains('on')){
     bioAutoTried=true;
     setTimeout(()=>{if(!adminUnlocked&&preparedAuth)adminFingerprint()},350);
    }
@@ -169,16 +169,16 @@ async function refreshWebauthnButton(auto){
  }catch(e){box.innerHTML=bioPill('refreshWebauthnButton(true)')}
 }
 function bioNotSetUp(){
- show('🔐 '+bioName()+' is not set up yet. First open the Admin Panel with your PIN, then tap "Enable '+bioNameFull()+'" inside the panel.',false);
+ toastMsg('🔐 '+bioName()+' is not set up yet. First open the Admin Panel with your PIN, then tap "Enable '+bioNameFull()+'" inside the panel.',false);
  pinMsg('Enter your PIN once, then enable '+bioName()+' inside the Admin Panel.');
 }
 function bioUnsupportedTap(){
  const msg=bioNameFull()+' is not available in this app/browser. Please open this website in '+(isAppleDevice()?'Safari':'Chrome')+' on your phone to use '+bioName()+'. Your PIN works here.';
- show('🔐 '+msg,false);pinMsg(msg);
+ toastMsg('🔐 '+msg,false);pinMsg(msg);
 }
 function bioSetBusy(busy,label){
  bioBusy=busy;
- const btn=$('bioBtn');
+ const btn=byId('bioBtn');
  if(btn){btn.disabled=busy;btn.classList.toggle('busy',busy)}
  if(busy)pinMsg('🔐 Checking '+bioName()+'… look at your phone.');
 }
@@ -186,7 +186,7 @@ function adminFingerprint(){
  // Called straight from the tap: credentials.get must run before any await
  // or iPhone Safari drops the tap permission and Face ID never opens.
  if(bioBusy)return;
- if(!webauthnSupported()){show(waError({name:'NotSupportedError'},false),false);return}
+ if(!webauthnSupported()){toastMsg(waError({name:'NotSupportedError'},false),false);return}
  if(!preparedAuth||Date.now()-preparedAuth.at>4*60*1000){
   pinMsg('Preparing '+bioName()+'… tap the button again in a second.');
   refreshWebauthnButton(false);return;
@@ -203,13 +203,13 @@ function adminFingerprint(){
    signature:bufToB64url(cred.response.signature)}}});
   adminData=out;adminToken=out.adminToken;adminPin='';pinEntry='';pinAttempts=0;adminUnlocked=true;
   bioSetBusy(false);
-  $('adminLock').style.display='none';$('adminPanelWrap').style.display='';
+  byId('adminLock').style.display='none';byId('adminPanelWrap').style.display='';
   renderPinDots();pinMsg('');renderAdmin();armAdminIdle();askAdminWho();
  }).catch(e=>{
   bioSetBusy(false);buzzErr();
   const msg=waError(e,false);
-  pinMsg('❌ '+msg);show('❌ '+msg,false);
-  const dots=$('pinDots');if(dots){dots.classList.remove('shake');void dots.offsetWidth;dots.classList.add('shake')}
+  pinMsg('❌ '+msg);toastMsg('❌ '+msg,false);
+  const dots=byId('pinDots');if(dots){dots.classList.remove('shake');void dots.offsetWidth;dots.classList.add('shake')}
   refreshWebauthnButton(false);
  });
 }
@@ -225,10 +225,10 @@ async function prepareReg(){
  }catch(e){preparedReg=null}
 }
 async function updateBioPanelCard(){
- const box=$('bioPanelBox');if(!box)return;
+ const box=byId('bioPanelBox');if(!box)return;
  if(!await platformAuthAvailable()){box.innerHTML=bioUnsupportedHtml();return}
  const n=(adminData&&adminData.adminCreds||[]).length;
- const st=$('bioStatus');
+ const st=byId('bioStatus');
  if(st)st.innerHTML=n
   ?'<span class="tag green">● Active</span> <span class="muted">'+n+' device'+(n>1?'s':'')+' set up — open the panel with '+bioName()+'.</span>'
   :'<span class="tag amber">● Not set up yet</span> <span class="muted">Enable it once on this phone, then no PIN typing.</span>';
@@ -238,16 +238,16 @@ function enableFingerprint(){
  // Straight from the tap, same Safari rule as login: no prompt, no fetch
  // before credentials.create — options were prepared when the panel opened.
  if(bioBusy)return;
- if(!webauthnSupported()){show(waError({name:'NotSupportedError'},true),false);return}
+ if(!webauthnSupported()){toastMsg(waError({name:'NotSupportedError'},true),false);return}
  if(!preparedReg||Date.now()-preparedReg.at>4*60*1000){
-  show('Preparing '+bioName()+' setup… tap Enable again in a second.',false);
+  toastMsg('Preparing '+bioName()+' setup… tap Enable again in a second.',false);
   prepareReg();return;
  }
- const labelEl=$('adminDeviceLabel');
+ const labelEl=byId('adminDeviceLabel');
  const label=(labelEl&&labelEl.value.trim())||bioDeviceLabel();
  const pk=preparedReg.pk;preparedReg=null;
  bioBusy=true;
- const btn=$('bioEnableBtn');
+ const btn=byId('bioEnableBtn');
  if(btn){btn.disabled=true;btn.classList.add('busy');
   const sub=btn.querySelector('.bio-btn-sub');if(sub)sub.textContent='Checking '+bioName()+'… approve it on your phone';}
  let credPromise;
@@ -262,7 +262,7 @@ function enableFingerprint(){
   refreshWebauthnButton(false);
  }).catch(e=>{
   bioBusy=false;buzzErr();
-  show('❌ '+waError(e,true),false);
+  toastMsg('❌ '+waError(e,true),false);
   if(btn){btn.disabled=false;btn.classList.remove('busy');
    const sub=btn.querySelector('.bio-btn-sub');if(sub)sub.textContent='Tap and approve '+bioName()+' on this phone';}
   prepareReg();
@@ -275,7 +275,7 @@ function updateAdminBadge(){
  // S is refreshed every 25s, so a new notification (or one seen on
  // another device) updates the badge without reopening the panel.
  const n=(adminData&&adminData.notifUnread)||0;
- const b=$('adminBadge');if(!b)return;
+ const b=byId('adminBadge');if(!b)return;
  b.textContent=n>99?'99+':n;b.style.display=n>0?'':'none';
 }
 // Seeing the Notifications section = seen: as soon as the Admin Panel
@@ -345,7 +345,7 @@ async function currentPushSub(){
  try{const reg=await navigator.serviceWorker.ready;return await reg.pushManager.getSubscription()}catch(e){return null}
 }
 async function updateNotifCard(){
- const box=$('notifStatus');if(!box)return;
+ const box=byId('notifStatus');if(!box)return;
  const devices=(adminData&&adminData.push&&adminData.push.devices)||0;
  if(!pushSupported()){
   box.innerHTML=isAppleDevice()&&!isStandaloneApp()
@@ -361,7 +361,7 @@ async function updateNotifCard(){
  if(sub&&Notification.permission==='granted'){
   box.innerHTML='<p style="margin:0">✅ <b>Alerts are ON for this device.</b> <span class="muted">('+devices+' device'+(devices===1?'':'s')+' enabled)</span></p>'
    +'<div style="margin-top:8px"><button class="btn small grey" onclick="disablePush()">Turn off on this device</button></div>';
-  const btn=$('notifEnableBtn');if(btn)btn.style.display='none';
+  const btn=byId('notifEnableBtn');if(btn)btn.style.display='none';
  }else{
   box.innerHTML='<p class="muted" style="margin:0">Alerts are off on this device. Tap <b>Enable notifications</b> and allow permission — new join requests and complaints will alert you even when the app is closed.'
    +(isAppleDevice()&&!isStandaloneApp()?' On iPhone, first add GYM CELL to the Home Screen (Safari Share → Add to Home Screen) and enable from the installed app.':'')
@@ -372,39 +372,39 @@ const urlB64ToUint8=b64=>{const pad='='.repeat((4-b64.length%4)%4);const raw=ato
 async function enablePush(){
  buzzTick();
  if(!pushSupported()){
-  show(isAppleDevice()?'📱 On iPhone, first use Safari Share → Add to Home Screen, then enable notifications from the Home Screen app.':'Notifications are not supported in this browser. Please use Chrome on your phone.',false);
+  toastMsg(isAppleDevice()?'📱 On iPhone, first use Safari Share → Add to Home Screen, then enable notifications from the Home Screen app.':'Notifications are not supported in this browser. Please use Chrome on your phone.',false);
   updateNotifCard();return;
  }
  const key=adminData&&adminData.push&&adminData.push.vapidPublicKey;
- if(!key)return show('Notifications are not ready on the server yet. Please try again later.',false);
+ if(!key)return toastMsg('Notifications are not ready on the server yet. Please try again later.',false);
  try{
   const perm=await Notification.requestPermission();
-  if(perm!=='granted'){show('Notification permission was not allowed. Please allow it to get alerts.',false);updateNotifCard();return}
+  if(perm!=='granted'){toastMsg('Notification permission was not allowed. Please allow it to get alerts.',false);updateNotifCard();return}
   const reg=await navigator.serviceWorker.ready;
   let sub=await reg.pushManager.getSubscription();
   if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlB64ToUint8(key)});
   const d=await api({action:'pushSubscribe',pin:pin(),adminToken,subscription:sub.toJSON(),label:bioDeviceLabel()});
   if(adminData&&adminData.push)adminData.push.devices=d.devices;
-  show('🔔 Notifications enabled on this device. New updates will alert you.');
+  toastMsg('🔔 Notifications enabled on this device. New updates will alert you.');
   updateNotifCard();
- }catch(e){show('Notifications could not be enabled: '+e.message,false);updateNotifCard()}
+ }catch(e){toastMsg('Notifications could not be enabled: '+e.message,false);updateNotifCard()}
 }
 async function disablePush(){
  try{
   const sub=await currentPushSub();
   if(sub){await api({action:'pushUnsubscribe',pin:pin(),adminToken,endpoint:sub.endpoint});await sub.unsubscribe()}
   if(adminData&&adminData.push)adminData.push.devices=Math.max(0,(adminData.push.devices||1)-1);
-  show('Notifications turned off on this device.');
-  const btn=$('notifEnableBtn');if(btn)btn.style.display='';
+  toastMsg('Notifications turned off on this device.');
+  const btn=byId('notifEnableBtn');if(btn)btn.style.display='';
   updateNotifCard();
- }catch(e){show(e.message,false)}
+ }catch(e){toastMsg(e.message,false)}
 }
 async function testPush(){
  buzzTick();
  try{
   const d=await api({action:'pushTest',pin:pin(),adminToken});
-  show('🔔 Test notification sent to '+d.devices+' device'+(d.devices===1?'':'s')+'.');
- }catch(e){show(e.message,false)}
+  toastMsg('🔔 Test notification sent to '+d.devices+' device'+(d.devices===1?'':'s')+'.');
+ }catch(e){toastMsg(e.message,false)}
 }
 async function markNotifRead(id){
  const n=((adminData&&adminData.notifications)||[]).find(x=>x.id===id);
@@ -413,19 +413,19 @@ async function markNotifRead(id){
   const d=await api({action:'notifMarkRead',pin:pin(),adminToken,id});
   adminData.notifications=d.notifications;adminData.notifUnread=d.notifUnread;
   renderAdmin();
- }catch(e){show(e.message,false)}
+ }catch(e){toastMsg(e.message,false)}
 }
 async function markAllNotifRead(){
  try{
   const d=await api({action:'notifMarkRead',pin:pin(),adminToken});
   adminData.notifications=d.notifications;adminData.notifUnread=d.notifUnread;
-  renderAdmin();show('✅ All notifications marked as read.');
- }catch(e){show(e.message,false)}
+  renderAdmin();toastMsg('✅ All notifications marked as read.');
+ }catch(e){toastMsg(e.message,false)}
 }
 function renderAdmin(){
  pendingNoticeImage='';pendingNoticePdf=null;
  const reqs=adminData.joinRequests;
- $('adminBox').innerHTML=`
+ byId('adminBox').innerHTML=`
  ${(adminData.adminLog||[]).length?`<div class="notif-card"><div class="notif-head"><span class="notif-big">🧾</span><div><h3 style="margin:0">Recent admin actions</h3>
  <p class="muted" style="margin:2px 0 0">Who approved or changed what, with the time.</p></div></div>
  ${(adminData.adminLog||[]).slice(0,15).map(l=>`<div class="admin-log-item"><span style="flex:1"><b>${esc(l.text)}</b><br><span class="muted">By ${esc(l.by||'Admin')} • ${fmt(l.at)}</span></span></div>`).join('')}</div>`:''}
@@ -598,18 +598,18 @@ function fillAdminWorkout(){
  const day=adminWorkoutDay||todayKeyIST();adminWorkoutDay=day;
  const plan=(adminData&&adminData.workout)||S.workout||{};
  const d=plan[day]||{title:'',exercises:[]};
- if($('woDay'))$('woDay').value=day;
- if($('woTitle'))$('woTitle').value=d.title||'';
- if($('woExercises'))$('woExercises').value=(d.exercises||[]).join('\n');
+ if(byId('woDay'))byId('woDay').value=day;
+ if(byId('woTitle'))byId('woTitle').value=d.title||'';
+ if(byId('woExercises'))byId('woExercises').value=(d.exercises||[]).join('\n');
 }
-function adminWorkoutDayChanged(){adminWorkoutDay=$('woDay').value;fillAdminWorkout()}
-function saveWorkout(){adminWorkoutDay=$('woDay').value;
- adminAct({action:'workoutSave',day:adminWorkoutDay,title:$('woTitle').value,exercises:$('woExercises').value},'✅ Workout plan saved.')}
-function resetWorkout(){adminWorkoutDay=$('woDay').value;
+function adminWorkoutDayChanged(){adminWorkoutDay=byId('woDay').value;fillAdminWorkout()}
+function saveWorkout(){adminWorkoutDay=byId('woDay').value;
+ adminAct({action:'workoutSave',day:adminWorkoutDay,title:byId('woTitle').value,exercises:byId('woExercises').value},'✅ Workout plan saved.')}
+function resetWorkout(){adminWorkoutDay=byId('woDay').value;
  if(confirm('Reset this day to the default workout plan?'))adminAct({action:'workoutReset',day:adminWorkoutDay},'Workout reset to default.')}
 let adminActBusy=false;
 async function adminAct(body,msg){if(adminActBusy)return;adminActBusy=true;try{return await adminActInner(body,msg)}finally{adminActBusy=false}}
-async function adminActInner(body,msg){if(!adminUnlocked||(!adminPin&&!adminToken)){show('🔒 Admin Panel is locked. Enter your PIN to open it.',false);return}if(!adminName){askAdminWho();show('👋 Please choose who is in the Admin Panel first.',false);return}try{const d=await api({...body,pin:pin(),adminToken,adminName});if(d.state)S=d.state;try{adminData=await api({action:'adminState',pin:pin(),adminToken})}catch(e){render();show(msg+' (Admin list could not refresh — please lock and reopen the Admin Panel.)');return}render();renderAdmin();show(msg)}catch(e){if(/Wrong admin PIN/i.test(e.message))lockAdmin(false);show(e.message,false)}}
+async function adminActInner(body,msg){if(!adminUnlocked||(!adminPin&&!adminToken)){toastMsg('🔒 Admin Panel is locked. Enter your PIN to open it.',false);return}if(!adminName){askAdminWho();toastMsg('👋 Please choose who is in the Admin Panel first.',false);return}try{const d=await api({...body,pin:pin(),adminToken,adminName});if(d.state)S=d.state;try{adminData=await api({action:'adminState',pin:pin(),adminToken})}catch(e){render();toastMsg(msg+' (Admin list could not refresh — please lock and reopen the Admin Panel.)');return}render();renderAdmin();toastMsg(msg)}catch(e){if(/Wrong admin PIN/i.test(e.message))lockAdmin(false);toastMsg(e.message,false)}}
 // Join Window ON/OFF (Dilip, 2026-12-30): alag saaf switch Admin
 // Panel mein. ON = naye member join request bhej sakte hain, OFF =
 // form ki jagah "Join window is closed". Badalne wale ka naam
@@ -633,22 +633,22 @@ function setJoinWindow(open){
 const decide=(id,a)=>adminAct({action:a,id},a==='approve'?('✅ Approved by '+adminName+' — member added.'):('❌ Rejected by '+adminName+'.'));
 const decideProfile=(id,decision)=>adminAct({action:'profileUpdateDecide',id,decision},decision==='approve'?('✅ Profile update approved by '+adminName+'.'):('❌ Profile update rejected by '+adminName+'.'));
 const decideComplaint=(id,a)=>adminAct({action:a,id},a==='complaintApprove'?('✅ Approved by '+adminName+'.'):('❌ Rejected by '+adminName+'.'));
-const addMember=()=>{if(!$('aName').value.trim())return show('Please enter the member name.',false);
- if($('aBatch').value.trim()&&!/^\d{4}$/.test($('aBatch').value.trim()))return show('Batch must be a year like 2024, or leave it blank.',false);
- if(!$('aDesig').value.trim())return show('Please enter the designation.',false);
- if($('aMemberPin').value.trim()&&!/^\d{4}$/.test($('aMemberPin').value.trim()))return show('Member PIN must be exactly 4 digits, or leave it blank.',false);
- const pe=phoneError($('aPhone').value);if(pe)return show(pe,false);adminAct({action:'addMember',name:$('aName').value,batch:$('aBatch').value,shift:$('aShift').value,designation:$('aDesig').value,phone:phoneDigits($('aPhone').value),memberPin:$('aMemberPin').value.trim()},'✅ Member added.')};
+const addMember=()=>{if(!byId('aName').value.trim())return toastMsg('Please enter the member name.',false);
+ if(byId('aBatch').value.trim()&&!/^\d{4}$/.test(byId('aBatch').value.trim()))return toastMsg('Batch must be a year like 2024, or leave it blank.',false);
+ if(!byId('aDesig').value.trim())return toastMsg('Please enter the designation.',false);
+ if(byId('aMemberPin').value.trim()&&!/^\d{4}$/.test(byId('aMemberPin').value.trim()))return toastMsg('Member PIN must be exactly 4 digits, or leave it blank.',false);
+ const pe=phoneError(byId('aPhone').value);if(pe)return toastMsg(pe,false);adminAct({action:'addMember',name:byId('aName').value,batch:byId('aBatch').value,shift:byId('aShift').value,designation:byId('aDesig').value,phone:phoneDigits(byId('aPhone').value),memberPin:byId('aMemberPin').value.trim()},'✅ Member added.')};
 const resetMemberPin=(id)=>{const name=((adminData.members||[]).find(m=>m.id===id)||{}).name||'this member';const v=prompt('Set a new 4-digit PIN for '+name+'. Tell the member this PIN — they will login with it. They will be logged out everywhere.');
  if(v===null)return;
- if(!/^\d{4}$/.test(v.trim()))return show('PIN must be exactly 4 digits.',false);
+ if(!/^\d{4}$/.test(v.trim()))return toastMsg('PIN must be exactly 4 digits.',false);
  adminAct({action:'memberPinReset',id,newPin:v.trim()},'✅ New PIN set for '+name+'. Please tell the member their new PIN.')}
 const delMember=id=>{if(confirm('Remove this member?'))adminAct({action:'deleteMember',id},'Member removed.')};
 const unblockChat=(id)=>{const name=((adminData.members||[]).find(m=>m.id===id)||{}).name||'this member';if(confirm('Unblock chat for '+name+'? Their warning count will be cleared.'))adminAct({action:'adminChatUnblock',id},'✅ Chat unblocked for '+name+'.')};
 const editMemberPhone=(id)=>{const mm=(adminData.members||[]).find(m=>m.id===id)||{};const name=mm.name||'this member';const v=prompt('Mobile number for '+name+' — type the 10-digit number after +91',phoneDigits(mm.phone));if(v===null)return;
- const pe=phoneError(v);if(pe)return show(pe,false);
+ const pe=phoneError(v);if(pe)return toastMsg(pe,false);
  adminAct({action:'editMemberPhone',id,phone:phoneDigits(v)},'✅ Mobile number updated.')};
-function openNoticeImage(src){const img=$('imgOverlayImg');if(!setSafeImgSrc(img,src))return;const ov=$('imgOverlay');ov.classList.add('open');if(ov.focus)ov.focus({preventScroll:true})}
-function closeNoticeImage(){$('imgOverlay').classList.remove('open');$('imgOverlayImg').removeAttribute('src')}
+function openNoticeImage(src){const img=byId('imgOverlayImg');if(!setSafeImgSrc(img,src))return;const ov=byId('imgOverlay');ov.classList.add('open');if(ov.focus)ov.focus({preventScroll:true})}
+function closeNoticeImage(){byId('imgOverlay').classList.remove('open');byId('imgOverlayImg').removeAttribute('src')}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeNoticeImage()});
 async function fileToNoticeImage(file,maxDim=1080,targetChars=520000){
  if(!file||!file.type||!file.type.startsWith('image/'))throw new Error('Please choose an image file.');
@@ -694,7 +694,7 @@ const dangerDelete=(key)=>{
  if(!confirm('⚠️ DANGER: Delete '+item[1].replace(/^\S+\s/,'')+'?\n\n'+item[2]+'\n\nThis cannot be undone.'))return;
  const v=prompt('Enter the Admin PIN again to confirm deleting only this:');
  if(v===null)return;
- if(!v.trim())return show('Admin PIN is required for the Danger Zone.',false);
+ if(!v.trim())return toastMsg('Admin PIN is required for the Danger Zone.',false);
  adminAct({action:'dangerDelete',category:key,confirmPin:v.trim()},'✅ Deleted: '+item[1].replace(/^\S+\s/,'')+'. Everything else is safe.');
 };
 // Danger Zone View (Dilip, 2026-12-30): delete se pehle dekho kya-kya
@@ -702,43 +702,43 @@ const dangerDelete=(key)=>{
 let dangerViewBusy=false;
 async function dangerView(key){
  const item=DANGER_ITEMS.find(x=>x[0]===key);if(!item||dangerViewBusy)return;
- if(!adminUnlocked||(!adminPin&&!adminToken)){show('🔒 Admin Panel is locked. Enter your PIN to open it.',false);return}
+ if(!adminUnlocked||(!adminPin&&!adminToken)){toastMsg('🔒 Admin Panel is locked. Enter your PIN to open it.',false);return}
  dangerViewBusy=true;
  try{
   const d=await api({action:'dangerView',category:key,pin:pin(),adminToken});
-  $('dangerViewTitle').textContent=item[1];
-  $('dangerViewSub').innerHTML='This is what will be deleted if you tap Delete for this. <b>Nothing is deleted from here.</b> Total: <b>'+esc(d.total)+'</b>'+(d.truncated?' • showing first '+esc(d.shown):'');
-  $('dangerViewList').innerHTML=(d.items||[]).length
+  byId('dangerViewTitle').textContent=item[1];
+  byId('dangerViewSub').innerHTML='This is what will be deleted if you tap Delete for this. <b>Nothing is deleted from here.</b> Total: <b>'+esc(d.total)+'</b>'+(d.truncated?' • showing first '+esc(d.shown):'');
+  byId('dangerViewList').innerHTML=(d.items||[]).length
    ? d.items.map((x,i)=>`<div class="danger-view-row"><span class="danger-view-no">${i+1}</span><span class="danger-view-meta"><b>${esc(x.title)}</b>${x.detail?`<br><span class="muted">${esc(x.detail)}</span>`:''}</span></div>`).join('')
    : '<p class="muted">Nothing here — this list is empty, so there is nothing to delete.</p>';
-  $('dangerViewOverlay').classList.add('open');
- }catch(e){show(e.message,false)}
+  byId('dangerViewOverlay').classList.add('open');
+ }catch(e){toastMsg(e.message,false)}
  dangerViewBusy=false;
 }
-function closeDangerView(){$('dangerViewOverlay').classList.remove('open')}
-const saveWa=()=>adminAct({action:'setWhatsapp',link:$('waLink').value},'✅ WhatsApp link saved.');
+function closeDangerView(){byId('dangerViewOverlay').classList.remove('open')}
+const saveWa=()=>adminAct({action:'setWhatsapp',link:byId('waLink').value},'✅ WhatsApp link saved.');
 function saveMaintenance(){
  const body={action:editMaintId?'maintenanceEdit':'maintenanceAdd',id:editMaintId,
-  title:$('mtTitle').value,description:$('mtDesc').value,status:$('mtStatus').value,
-  cost:$('mtCost').value,date:$('mtDate').value};
+  title:byId('mtTitle').value,description:byId('mtDesc').value,status:byId('mtStatus').value,
+  cost:byId('mtCost').value,date:byId('mtDate').value};
  const wasEdit=!!editMaintId;editMaintId=null;
  adminAct(body,wasEdit?'✅ Maintenance entry updated.':'✅ Maintenance entry added.');
 }
 function editMaintenance(id){const m=(adminData.maintenance||[]).find(x=>x.id===id);if(!m)return;
- editMaintId=id;$('mtTitle').value=m.title;$('mtDesc').value=m.description||'';
- $('mtStatus').value=m.status;$('mtCost').value=m.cost||0;$('mtDate').value=m.date||'';
- $('mtSave').textContent='Save Maintenance Entry';$('mtTitle').scrollIntoView({behavior:'smooth',block:'center'});}
+ editMaintId=id;byId('mtTitle').value=m.title;byId('mtDesc').value=m.description||'';
+ byId('mtStatus').value=m.status;byId('mtCost').value=m.cost||0;byId('mtDate').value=m.date||'';
+ byId('mtSave').textContent='Save Maintenance Entry';byId('mtTitle').scrollIntoView({behavior:'smooth',block:'center'});}
 const delMaintenance=id=>{if(confirm('Delete this maintenance entry?'))adminAct({action:'maintenanceDelete',id},'Maintenance entry deleted.')};
 function saveEquipment(){
  const body={action:editEquipId?'equipmentEdit':'equipmentAdd',id:editEquipId,
-  name:$('eqName').value,quantity:$('eqQty').value,condition:$('eqCond').value,note:$('eqNote').value};
+  name:byId('eqName').value,quantity:byId('eqQty').value,condition:byId('eqCond').value,note:byId('eqNote').value};
  const wasEdit=!!editEquipId;editEquipId=null;
  adminAct(body,wasEdit?'✅ Equipment updated.':'✅ Equipment added.');
 }
 function editEquipment(id){const e=(adminData.equipment||[]).find(x=>x.id===id);if(!e)return;
- editEquipId=id;$('eqName').value=e.name;$('eqQty').value=e.quantity;
- $('eqCond').value=e.condition;$('eqNote').value=e.note||'';
- $('eqSave').textContent='Save Equipment';$('eqName').scrollIntoView({behavior:'smooth',block:'center'});}
+ editEquipId=id;byId('eqName').value=e.name;byId('eqQty').value=e.quantity;
+ byId('eqCond').value=e.condition;byId('eqNote').value=e.note||'';
+ byId('eqSave').textContent='Save Equipment';byId('eqName').scrollIntoView({behavior:'smooth',block:'center'});}
 const delEquipment=id=>{if(confirm('Delete this equipment?'))adminAct({action:'equipmentDelete',id},'Equipment deleted.')};
 const BOTTOM_TABS=['profile','attendance','members','leaderboardTab','records','workout','maintenance','equipment','notices','more'];
 // Two-page layout (Dilip, 2026-12-30): pehla page Dashboard, second
@@ -753,7 +753,7 @@ function showPage(page){
  if(page==='menu'){const openNow=document.querySelector('section.on');
   if(!openNow||openNow.id==='profile')showSection(lastMenuTab||'attendance');}
  const open=document.querySelector('section.on');
- const d=$('pageDashBtn'),m=$('pageMenuBtn'),pr=$('pageProfileBtn');
+ const d=byId('pageDashBtn'),m=byId('pageMenuBtn'),pr=byId('pageProfileBtn');
  if(d)d.classList.toggle('on',page==='dashboard');
  if(m)m.classList.toggle('on',page==='menu'&&(!open||open.id!=='profile'));
  if(pr)pr.classList.toggle('on',page==='menu'&&!!open&&open.id==='profile');
@@ -765,15 +765,15 @@ function openDashSection(id){showSection(id);window.scrollTo({top:0,behavior:'sm
 function showSection(id){
  document.body.classList.remove('page-dashboard');
  document.body.classList.add('page-menu');
- const d=$('pageDashBtn'),m=$('pageMenuBtn'),pr=$('pageProfileBtn');
+ const d=byId('pageDashBtn'),m=byId('pageMenuBtn'),pr=byId('pageProfileBtn');
  if(d)d.classList.remove('on');
  if(m)m.classList.toggle('on',id!=='profile');
  if(pr)pr.classList.toggle('on',id==='profile');
  document.querySelectorAll('section').forEach(s=>s.classList.remove('on'));
- $(id).classList.add('on');
+ byId(id).classList.add('on');
  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x.dataset.t===id));
- $('topGallery').classList.toggle('on',id==='gallery');
- $('topChat').classList.toggle('on',id==='chat');
+ byId('topGallery').classList.toggle('on',id==='gallery');
+ byId('topChat').classList.toggle('on',id==='chat');
  if(BOTTOM_TABS.includes(id))lastMainTab=id;
  if(id!=='profile'&&BOTTOM_TABS.includes(id))lastMenuTab=id;
  if(id==='gallery'&&S)loadPhotoImages();
@@ -794,24 +794,24 @@ function navIndexNow(){
  return open&&open.id==='profile'?2:1;
 }
 function lensSegW(){
- const pill=$('pagePill');if(!pill)return 0;
+ const pill=byId('pagePill');if(!pill)return 0;
  return (pill.clientWidth-12)/3;
 }
 function setLensPos(centerIdx,scale){
- const lens=$('pageLens');if(!lens)return;
+ const lens=byId('pageLens');if(!lens)return;
  const w=lensSegW();
  const x=Math.max(0,Math.min(2,centerIdx))*w;
  const reduced=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
  lens.style.transform='translateX('+x+'px) scale('+(reduced?1:(scale||1))+')';
 }
 function syncPageLens(){
- const pill=$('pagePill');if(!pill||pill.classList.contains('dragging'))return;
+ const pill=byId('pagePill');if(!pill||pill.classList.contains('dragging'))return;
  setLensPos(navIndexNow(),1);
  pill.querySelectorAll('button[data-nav-index]').forEach(b=>b.classList.remove('lens-preview'));
 }
 window.syncPageLens=syncPageLens;
 (function initPageLensDrag(){
- const pill=$('pagePill');if(!pill)return;
+ const pill=byId('pagePill');if(!pill)return;
  let pid=null,startX=0,startIdx=0,dragging=false,suppressClick=false,curIdx=0;
  const idxFromClientX=x=>{
   const r=pill.getBoundingClientRect(),w=(r.width-12)/3;
@@ -931,27 +931,27 @@ function swipeExcluded(target){
 })();
 function openTopSection(id){
  showSection(id);
- $(id).scrollIntoView({behavior:'smooth',block:'start'});
+ byId(id).scrollIntoView({behavior:'smooth',block:'start'});
 }
 function openAdmin(){
  showSection('admin');
  if(!adminUnlocked){renderPinDots();refreshPinPad();refreshWebauthnButton(true);
   // Warm the API function while the PIN is being typed.
   api().then(fresh=>{if(fresh&&fresh.members&&!adminUnlocked){S=fresh;render()}}).catch(()=>{});}
- $('admin').scrollIntoView({behavior:'smooth',block:'start'});
+ byId('admin').scrollIntoView({behavior:'smooth',block:'start'});
 }
 function goBack(){showSection(lastMainTab||'profile');
- $(lastMainTab||'profile').scrollIntoView({behavior:'smooth',block:'start'})}
+ byId(lastMainTab||'profile').scrollIntoView({behavior:'smooth',block:'start'})}
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
  b.classList.remove('tap');void b.offsetWidth;b.classList.add('tap');setTimeout(()=>b.classList.remove('tap'),560);
  showSection(b.dataset.t);
  window.scrollTo({top:0,behavior:'smooth'});
- const nav=$('tabs');nav.scrollTo({left:b.offsetLeft-nav.clientWidth/2+b.clientWidth/2,behavior:'smooth'})});
+ const nav=byId('tabs');nav.scrollTo({left:b.offsetLeft-nav.clientWidth/2+b.clientWidth/2,behavior:'smooth'})});
 // PC/desktop Menu tabs (Dilip, 2027-01-01): mouse wheel se horizontal
 // scroll + drag karke scroll, taki Feedback tak aaram se pahunche.
 // Mobile swipe waisa hi hai; drag ke baad galti se tab click nahi hota.
 (function initTabsDesktopScroll(){
- const nav=$('tabs');if(!nav)return;
+ const nav=byId('tabs');if(!nav)return;
  nav.addEventListener('wheel',e=>{
   if(nav.scrollWidth<=nav.clientWidth+4)return;
   const d=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;
@@ -977,8 +977,8 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
   if(moved){e.preventDefault();e.stopPropagation()}
  },true);
 })();
-$('fBatch').onchange=render;$('fShift').onchange=render;
-$('rBatch').onchange=render;$('rSearch').oninput=render;
+byId('fBatch').onchange=render;byId('fShift').onchange=render;
+byId('rBatch').onchange=render;byId('rSearch').oninput=render;
 (async()=>{try{S=await api();
  if(S.me)selected=S.me.id;
  render();if(window.ensureChatKey)ensureChatKey();if(window.resyncMemberPush)resyncMemberPush();
@@ -986,8 +986,8 @@ $('rBatch').onchange=render;$('rSearch').oninput=render;
   const peerId=location.hash.slice(6);showSection('chat');
   if(S.members.some(m=>m.id===peerId))setTimeout(()=>openChatThread(peerId),80);
  }else if(location.hash){const t=location.hash.slice(1)==='join'?'profile':location.hash.slice(1);
-  if(document.querySelector('section#'+CSS.escape(t)))setTimeout(()=>{showSection(t);$(t).scrollIntoView({block:'start'})},60)}
-}catch(e){show('Could not load app data: '+e.message,false)}})();
+  if(document.querySelector('section#'+CSS.escape(t)))setTimeout(()=>{showSection(t);byId(t).scrollIntoView({block:'start'})},60)}
+}catch(e){toastMsg('Could not load app data: '+e.message,false)}})();
 // Live auto-refresh: every 25 seconds pull fresh data (stats, members,
 // notices, records, maintenance, equipment) without reloading the page,
 // so the installed app always shows the latest live update. Skipped while
@@ -1000,7 +1000,7 @@ async function autoRefresh(){
  const ae=document.activeElement;
  if(ae&&['INPUT','TEXTAREA','SELECT'].includes(ae.tagName))return;
  if(editMaintId||editEquipId)return;
- const ov=$('imgOverlay');if(ov&&ov.classList.contains('open'))return;
+ const ov=byId('imgOverlay');if(ov&&ov.classList.contains('open'))return;
  refreshing=true;
  try{const fresh=await api();if(fresh&&fresh.members){S=fresh;render();if(window.ensureChatKey)ensureChatKey()}}catch(e){}
  refreshing=false;
@@ -1049,15 +1049,15 @@ async function shareQr(){
  }catch(e){if(e&&e.name==='AbortError')return}
  try{
   await navigator.clipboard.writeText(url);
-  show('✅ App link copied. Paste it anywhere to share.');
- }catch(e){show('Copy this link to share: '+url)}
+  toastMsg('✅ App link copied. Paste it anywhere to share.');
+ }catch(e){toastMsg('Copy this link to share: '+url)}
 }
 function downloadPoster(){
  buzzTick();
  const a=document.createElement('a');
  a.href='poster.jpg';a.download='gym-cell-poster.jpg';
  document.body.appendChild(a);a.click();a.remove();
- show('✅ Poster downloading — full HD, A4 print ready.');
+ toastMsg('✅ Poster downloading — full HD, A4 print ready.');
 }
 
 // Buy Me a Coffee (Dilip): the top button is for payment-app
@@ -1075,7 +1075,7 @@ function openCoffeePayment(){
   const status = document.getElementById('coffeePaymentStatus');
   const qrBtn = document.querySelector('.coffee-show-qr-btn');
   if (status) status.hidden = false;
-  show(typeof gymLang !== 'undefined' && gymLang === 'hi'
+  toastMsg(typeof gymLang !== 'undefined' && gymLang === 'hi'
     ? 'भुगतान लिंक सक्रिय होना बाकी है। कृपया नीचे Show QR से भुगतान करें।'
     : 'Payment link activation is pending. Please use Show QR below to pay.');
   if (qrBtn) qrBtn.focus({preventScroll:true});
@@ -1120,15 +1120,15 @@ async function saveCoffeeQr(){
     a.href = url; a.download = 'gym-cell-payment-qr.webp';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
-    show('✅ QR saved. Open your payment app and scan it from the gallery.');
+    toastMsg('✅ QR saved. Open your payment app and scan it from the gallery.');
   } catch (e) {
     window.open('payment-qr.webp?v=4', '_blank');
-    show('Long-press the QR to save it, then scan it from your payment app gallery.');
+    toastMsg('Long-press the QR to save it, then scan it from your payment app gallery.');
   }
 }
 async function copyCoffeeUpi(){
   try {
     await navigator.clipboard.writeText(COFFEE_UPI_ID);
-    show('✅ UPI ID copied: paytm.s27wx4z@pty');
-  } catch (e) { show('Copy this UPI ID: paytm.s27wx4z@pty'); }
+    toastMsg('✅ UPI ID copied: paytm.s27wx4z@pty');
+  } catch (e) { toastMsg('Copy this UPI ID: paytm.s27wx4z@pty'); }
 }

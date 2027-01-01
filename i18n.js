@@ -429,9 +429,9 @@ Object.assign(HI, {
   '✅ App link copied. Paste it anywhere to share.': '✅ ऐप लिंक कॉपी हो गया। कहीं भी चिपकाकर साझा करें।',
   '✅ Poster downloading — full HD, A4 print ready.': '✅ पोस्टर डाउनलोड हो रहा है — पूरा HD, A4 प्रिंट के लिए तैयार।',
 });
-if (typeof show === 'function') {
-  const _show = show;
-  show = function (t, ok = true) { _show(gymLang === 'hi' ? hiTranslate(String(t)) : t, ok); };
+if (typeof toastMsg === 'function') {
+  const _toastMsg = toastMsg;
+  toastMsg = function (t, ok = true) { _toastMsg(gymLang === 'hi' ? hiTranslate(String(t)) : t, ok); };
 }
 Object.assign(HI, {
   'Wednesday • Today\'s workout': 'बुधवार • आज का वर्कआउट',

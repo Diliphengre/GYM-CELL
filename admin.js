@@ -44,7 +44,7 @@ const adminSecOpen=new Set(['joinWindow','join','profileReq','complaints','atten
 function adminSectionToggled(key,open){if(open)adminSecOpen.add(key);else adminSecOpen.delete(key);
 }
 function organiseAdminPanel(){
- const box=$('adminBox');if(!box)return;
+ const box=byId('adminBox');if(!box)return;
  const bottom=box.querySelector('#adminBottomRow');
  const bottomNodes=[];
  if(bottom){let n=bottom;while(n){const nx=n.nextSibling;bottomNodes.push(n);n=nx}}
@@ -129,68 +129,68 @@ async function sendTestEmail(){
  buzzTick();
  try{
   await api({action:'adminEmailTest',pin:pin(),adminToken,adminName});
-  show('📧 Test email sent to heydiliphengre@gmail.com.');
- }catch(e){show(e.message,false)}
+  toastMsg('📧 Test email sent to heydiliphengre@gmail.com.');
+ }catch(e){toastMsg(e.message,false)}
 }
 async function requestPinChangeCode(){
  buzzTick();
- const oldPin=($('pinOld')||{}).value||'';
- if(!oldPin)return show('Please enter the old Admin PIN first.',false);
+ const oldPin=(byId('pinOld')||{}).value||'';
+ if(!oldPin)return toastMsg('Please enter the old Admin PIN first.',false);
  try{
   await api({action:'adminPinChangeRequest',pin:pin(),adminToken,adminName,oldPin});
-  show('📧 Code sent to heydiliphengre@gmail.com. It is valid for 10 minutes.');
- }catch(e){show(e.message,false)}
+  toastMsg('📧 Code sent to heydiliphengre@gmail.com. It is valid for 10 minutes.');
+ }catch(e){toastMsg(e.message,false)}
 }
 async function confirmPinChange(){
  buzzTick();
- const code=(($('pinCode')||{}).value||'').trim();
- const newPin=(($('pinNew')||{}).value||'').trim();
- const confirmNewPin=(($('pinNew2')||{}).value||'').trim();
- if(!/^\d{6}$/.test(code))return show('Please enter the 6-digit email code.',false);
- if(!/^\d{6}$/.test(newPin))return show('New Admin PIN must be exactly 6 digits.',false);
- if(newPin!==confirmNewPin)return show('New PIN and confirm PIN do not match.',false);
+ const code=((byId('pinCode')||{}).value||'').trim();
+ const newPin=((byId('pinNew')||{}).value||'').trim();
+ const confirmNewPin=((byId('pinNew2')||{}).value||'').trim();
+ if(!/^\d{6}$/.test(code))return toastMsg('Please enter the 6-digit email code.',false);
+ if(!/^\d{6}$/.test(newPin))return toastMsg('New Admin PIN must be exactly 6 digits.',false);
+ if(newPin!==confirmNewPin)return toastMsg('New PIN and confirm PIN do not match.',false);
  if(!confirm('Change the Admin PIN now? The old PIN will stop working. Face ID will keep working.'))return;
  try{
   await api({action:'adminPinChangeConfirm',pin:pin(),adminToken,adminName,code,newPin,confirmNewPin});
-  show('✅ Admin PIN changed. Please login again with the new PIN.');
+  toastMsg('✅ Admin PIN changed. Please login again with the new PIN.');
   lockAdmin(false);
- }catch(e){show(e.message,false)}
+ }catch(e){toastMsg(e.message,false)}
 }
 
 // Forgot Admin PIN (Dilip, 2026-12-30): code sir ke mail par, phir naya PIN.
 function toggleForgotPin(){
  buzzTick();
- const box=$('forgotPinBox');if(!box)return;
+ const box=byId('forgotPinBox');if(!box)return;
  const open=box.style.display==='none';
  box.style.display=open?'':'none';
  if(open)box.scrollIntoView({behavior:'smooth',block:'center'});
 }
 async function requestForgotPinCode(){
  buzzTick();
- const btn=$('forgotSendBtn');if(btn)btn.disabled=true;
+ const btn=byId('forgotSendBtn');if(btn)btn.disabled=true;
  try{
   await api({action:'adminPinForgotRequest'});
-  show('📧 Code sent to heydiliphengre@gmail.com. It is valid for 10 minutes.');
-  const c=$('forgotCode');if(c)c.focus();
- }catch(e){show(e.message,false)}
+  toastMsg('📧 Code sent to heydiliphengre@gmail.com. It is valid for 10 minutes.');
+  const c=byId('forgotCode');if(c)c.focus();
+ }catch(e){toastMsg(e.message,false)}
  if(btn)btn.disabled=false;
 }
 async function confirmForgotPin(){
  buzzTick();
- const code=(($('forgotCode')||{}).value||'').trim();
- const newPin=(($('forgotNewPin')||{}).value||'').trim();
- const confirmNewPin=(($('forgotNewPin2')||{}).value||'').trim();
- if(!/^\d{6}$/.test(code))return show('Please enter the 6-digit email code.',false);
- if(!/^\d{6}$/.test(newPin))return show('New Admin PIN must be exactly 6 digits.',false);
- if(newPin!==confirmNewPin)return show('New PIN and confirm PIN do not match.',false);
+ const code=((byId('forgotCode')||{}).value||'').trim();
+ const newPin=((byId('forgotNewPin')||{}).value||'').trim();
+ const confirmNewPin=((byId('forgotNewPin2')||{}).value||'').trim();
+ if(!/^\d{6}$/.test(code))return toastMsg('Please enter the 6-digit email code.',false);
+ if(!/^\d{6}$/.test(newPin))return toastMsg('New Admin PIN must be exactly 6 digits.',false);
+ if(newPin!==confirmNewPin)return toastMsg('New PIN and confirm PIN do not match.',false);
  if(!confirm('Set this as the new Admin PIN? The old PIN will stop working. Face ID will keep working.'))return;
  try{
   await api({action:'adminPinForgotConfirm',code,newPin,confirmNewPin});
-  show('✅ New Admin PIN set. Please login with the new PIN.');
-  ['forgotCode','forgotNewPin','forgotNewPin2'].forEach(id=>{const el=$(id);if(el)el.value=''});
-  const box=$('forgotPinBox');if(box)box.style.display='none';
+  toastMsg('✅ New Admin PIN set. Please login with the new PIN.');
+  ['forgotCode','forgotNewPin','forgotNewPin2'].forEach(id=>{const el=byId(id);if(el)el.value=''});
+  const box=byId('forgotPinBox');if(box)box.style.display='none';
   pinEntry='';renderPinDots();
- }catch(e){show(e.message,false)}
+ }catch(e){toastMsg(e.message,false)}
 }
 
 // Attendance Records in Admin Panel (Dilip, 2026-12-30): pehle panel
@@ -199,10 +199,10 @@ let adminAttDate='',adminAttSearch='';
 const dayISTClient=t=>new Date(t).toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
 const timeIST=t=>t?new Date(t).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}):'—';
 function fillAdminAttendance(){
- const dl=$('dlMonth');if(dl&&!dl.value)dl.value=dayISTClient(Date.now()).slice(0,7);
- const cm=$('certMonth');if(cm&&!cm.value)cm.value=dayISTClient(Date.now()).slice(0,7);
+ const dl=byId('dlMonth');if(dl&&!dl.value)dl.value=dayISTClient(Date.now()).slice(0,7);
+ const cm=byId('certMonth');if(cm&&!cm.value)cm.value=dayISTClient(Date.now()).slice(0,7);
  if(typeof renderCertTop==='function')renderCertTop();
- const box=$('adminAttendanceBox');if(!box||!adminData)return;
+ const box=byId('adminAttendanceBox');if(!box||!adminData)return;
  if(!adminAttDate)adminAttDate=dayISTClient(Date.now());
  const visits=adminData.visits||[];
  const members={};(adminData.members||[]).forEach(m=>members[m.id]=m);
@@ -241,17 +241,17 @@ async function readNoticePdf(file){
 async function noticePdfChosen(input){
  const file=input.files&&input.files[0];if(!file)return;
  try{pendingNoticePdf=await readNoticePdf(file);
-  $('nPdfPreview').innerHTML=`<div class="pdf-card"><span class="pdf-ic">📄</span><span class="pdf-meta"><b>${esc(pendingNoticePdf.name)}</b><small>PDF • ${pdfSizeText(pendingNoticePdf.size)} • Ready to post</small></span></div>
+  byId('nPdfPreview').innerHTML=`<div class="pdf-card"><span class="pdf-ic">📄</span><span class="pdf-meta"><b>${esc(pendingNoticePdf.name)}</b><small>PDF • ${pdfSizeText(pendingNoticePdf.size)} • Ready to post</small></span></div>
   <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="clearNoticePdf()">Remove PDF</button></div>`;
- }catch(e){pendingNoticePdf=null;input.value='';$('nPdfPreview').innerHTML='';show(e.message,false)}
+ }catch(e){pendingNoticePdf=null;input.value='';byId('nPdfPreview').innerHTML='';toastMsg(e.message,false)}
 }
-function clearNoticePdf(){pendingNoticePdf=null;const i=$('nPdf');if(i)i.value='';const p=$('nPdfPreview');if(p)p.innerHTML=''}
+function clearNoticePdf(){pendingNoticePdf=null;const i=byId('nPdf');if(i)i.value='';const p=byId('nPdfPreview');if(p)p.innerHTML=''}
 async function changeNoticePdf(id,input){
  const file=input.files&&input.files[0];if(!file)return;
  const n=S.notices.find(x=>x.id===id);if(!n)return;
- try{show('Uploading PDF…');const pdf=await readNoticePdf(file);
+ try{toastMsg('Uploading PDF…');const pdf=await readNoticePdf(file);
   await adminAct({action:'noticeEdit',id,title:n.title,message:n.message,by:n.by,pdf:{name:pdf.name,data:pdf.data}},'✅ Notice PDF updated.');
- }catch(e){show(e.message,false)}
+ }catch(e){toastMsg(e.message,false)}
  input.value='';
 }
 function removeNoticePdf(id){const n=S.notices.find(x=>x.id===id);if(!n)return;
@@ -266,39 +266,39 @@ function toggleProfileForm(){buzzTick();profileFormOpen=!profileFormOpen;renderP
 async function noticeImageChosen(input){
  const file=input.files&&input.files[0];
  if(!file)return;
- $('nImagePreview').innerHTML='<p class="muted">Compressing image…</p>';
+ byId('nImagePreview').innerHTML='<p class="muted">Compressing image…</p>';
  try{
   pendingNoticeImage=await fileToNoticeImage(file);
-  $('nImagePreview').innerHTML=`<img src="${safeImgAttr(pendingNoticeImage)}" alt="Selected notice image preview">
+  byId('nImagePreview').innerHTML=`<img src="${safeImgAttr(pendingNoticeImage)}" alt="Selected notice image preview">
   <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="clearNoticeImage()">Remove image</button></div>
   <p class="muted">Image ready. It will be posted with this notice.</p>`;
- }catch(e){pendingNoticeImage='';input.value='';$('nImagePreview').innerHTML='';show(e.message,false)}
+ }catch(e){pendingNoticeImage='';input.value='';byId('nImagePreview').innerHTML='';toastMsg(e.message,false)}
 }
-function clearNoticeImage(){pendingNoticeImage='';const input=$('nImage');if(input)input.value='';const p=$('nImagePreview');if(p)p.innerHTML=''}
+function clearNoticeImage(){pendingNoticeImage='';const input=byId('nImage');if(input)input.value='';const p=byId('nImagePreview');if(p)p.innerHTML=''}
 let postingNotice=false;
 async function addNotice(){
  if(postingNotice)return;
- const title=$('nTitle').value.trim(),message=$('nMsg').value.trim();
- if(!title||!message){show('Title and message are required.',false);return}
- postingNotice=true;show('Posting notice… please wait.');
+ const title=byId('nTitle').value.trim(),message=byId('nMsg').value.trim();
+ if(!title||!message){toastMsg('Title and message are required.',false);return}
+ postingNotice=true;toastMsg('Posting notice… please wait.');
  try{
   const clientId=globalThis.clientId('n-');
-  await adminAct({action:'noticeAdd',clientId,title,message,by:$('nBy').value,pinned:!!($('nPinned')&&$('nPinned').checked),image:pendingNoticeImage,...(pendingNoticePdf?{pdf:{name:pendingNoticePdf.name,data:pendingNoticePdf.data}}:{})},'✅ Notice posted.');pendingNoticePdf=null;
+  await adminAct({action:'noticeAdd',clientId,title,message,by:byId('nBy').value,pinned:!!(byId('nPinned')&&byId('nPinned').checked),image:pendingNoticeImage,...(pendingNoticePdf?{pdf:{name:pendingNoticePdf.name,data:pendingNoticePdf.data}}:{})},'✅ Notice posted.');pendingNoticePdf=null;
  }finally{postingNotice=false}
 }
 async function changeNoticeImage(id,input){
  const file=input.files&&input.files[0];if(!file)return;
  const n=S.notices.find(x=>x.id===id);if(!n)return;
- try{show('Compressing and uploading image…');const image=await fileToNoticeImage(file);
+ try{toastMsg('Compressing and uploading image…');const image=await fileToNoticeImage(file);
   await adminAct({action:'noticeEdit',id,title:n.title,message:n.message,by:n.by,image},'✅ Notice image updated.');
- }catch(e){show(e.message,false)}
+ }catch(e){toastMsg(e.message,false)}
  input.value='';
 }
 function removeNoticeImage(id){const n=S.notices.find(x=>x.id===id);if(!n)return;
  if(confirm('Remove the image from this notice?'))adminAct({action:'noticeEdit',id,title:n.title,message:n.message,by:n.by,image:''},'Notice image removed.')}
 const pinNotice=(id,pinned)=>adminAct({action:'noticePin',id,pinned},pinned?'📌 Notice pinned on top.':'Notice unpinned.');
 const delNotice=id=>{if(confirm('Delete this notice?'))adminAct({action:'noticeDelete',id},'Notice deleted.')};
-function editNotice(id){const n=S.notices.find(x=>x.id===id);if(!n)return show('Notice not found.',false);const title=prompt('Notice title',n.title);if(title===null)return;if(!title.trim())return show('Notice title cannot be empty.',false);const message=prompt('Notice message',n.message);if(message===null)return;if(!message.trim())return show('Notice message cannot be empty.',false);adminAct({action:'noticeEdit',id,title:title.trim(),message:message.trim(),by:n.by},'✅ Notice updated.')}
+function editNotice(id){const n=S.notices.find(x=>x.id===id);if(!n)return toastMsg('Notice not found.',false);const title=prompt('Notice title',n.title);if(title===null)return;if(!title.trim())return toastMsg('Notice title cannot be empty.',false);const message=prompt('Notice message',n.message);if(message===null)return;if(!message.trim())return toastMsg('Notice message cannot be empty.',false);adminAct({action:'noticeEdit',id,title:title.trim(),message:message.trim(),by:n.by},'✅ Notice updated.')}
 
 // Profile pic: 1:1 crop (drag + pinch/slider zoom, round preview),
 // saved 512x512 (Dilip, 2026-12-30)
@@ -327,15 +327,15 @@ async function loadProfilePics(){
 let cropState=null;
 function profilePicChosen(input){
  const file=input.files&&input.files[0];input.value='';if(!file)return;
- if(!file.type.startsWith('image/'))return show('Please choose an image file.',false);
+ if(!file.type.startsWith('image/'))return toastMsg('Please choose an image file.',false);
  const url=URL.createObjectURL(file);
  const img=new Image();
  img.onload=()=>{openCrop(img,url)};
- img.onerror=()=>{URL.revokeObjectURL(url);show('This image could not be read.',false)};
- if(!setSafeImgSrc(img,url)){URL.revokeObjectURL(url);return show('This image could not be read.',false)}
+ img.onerror=()=>{URL.revokeObjectURL(url);toastMsg('This image could not be read.',false)};
+ if(!setSafeImgSrc(img,url)){URL.revokeObjectURL(url);return toastMsg('This image could not be read.',false)}
 }
 function openCrop(img,url){
- let ov=$('cropOverlay');
+ let ov=byId('cropOverlay');
  if(!ov){ov=document.createElement('div');ov.id='cropOverlay';ov.className='crop-overlay';document.body.appendChild(ov)}
  ov.innerHTML=`<div class="crop-sheet">
   <h3 style="margin:0 0 4px">Crop profile photo</h3>
@@ -350,7 +350,7 @@ function openCrop(img,url){
  const base=Math.max(512/img.naturalWidth,512/img.naturalHeight);
  cropState={img,url,base,zoom:1,x:0,y:0,pointers:new Map(),pinchDist:0};
  drawCrop();
- const stage=$('cropStage');
+ const stage=byId('cropStage');
  stage.onpointerdown=e=>{stage.setPointerCapture(e.pointerId);cropState.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(cropState.pointers.size===2){const p=[...cropState.pointers.values()];cropState.pinchDist=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)}};
  stage.onpointermove=e=>{
@@ -365,21 +365,21 @@ function openCrop(img,url){
    const d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
    if(cropState.pinchDist>0){
     cropState.zoom=Math.min(3,Math.max(1,cropState.zoom*d/cropState.pinchDist));
-    $('cropZoom').value=Math.round(cropState.zoom*100);clampCrop();drawCrop();
+    byId('cropZoom').value=Math.round(cropState.zoom*100);clampCrop();drawCrop();
    }
    cropState.pinchDist=d;
   }
  };
  const end=e=>{cropState.pointers.delete(e.pointerId)};
  stage.onpointerup=end;stage.onpointercancel=end;
- $('cropZoom').oninput=e=>{cropState.zoom=Number(e.target.value)/100;clampCrop();drawCrop()};
+ byId('cropZoom').oninput=e=>{cropState.zoom=Number(e.target.value)/100;clampCrop();drawCrop()};
 }
 function clampCrop(){
  const c=cropState,w=c.img.naturalWidth*c.base*c.zoom,h=c.img.naturalHeight*c.base*c.zoom;
  c.x=Math.min(0,Math.max(512-w,c.x));c.y=Math.min(0,Math.max(512-h,c.y));
 }
 function drawCrop(){
- const c=cropState,ctx=$('cropCanvas').getContext('2d');
+ const c=cropState,ctx=byId('cropCanvas').getContext('2d');
  const w=c.img.naturalWidth*c.base*c.zoom,h=c.img.naturalHeight*c.base*c.zoom;
  if(c.x===0&&c.y===0){c.x=(512-w)/2;c.y=(512-h)/2}
  clampCrop();
@@ -387,14 +387,14 @@ function drawCrop(){
  ctx.drawImage(c.img,c.x,c.y,w,h);
 }
 function closeCrop(){
- const ov=$('cropOverlay');if(ov)ov.classList.remove('open');
+ const ov=byId('cropOverlay');if(ov)ov.classList.remove('open');
  if(cropState&&cropState.url)URL.revokeObjectURL(cropState.url);
  cropState=null;
 }
 async function saveCrop(){
  if(!cropState)return;
- const image=$('cropCanvas').toDataURL('image/jpeg',0.85);
- closeCrop();show('Saving profile photo…');
+ const image=byId('cropCanvas').toDataURL('image/jpeg',0.85);
+ closeCrop();toastMsg('Saving profile photo…');
  try{
   const d=await api({action:'profilePicSet',image});
   if(d.state)S=d.state;
@@ -403,8 +403,8 @@ async function saveCrop(){
   // nahi) — save hote hi profile/members/chat mein nayi photo live.
   if(S.me)picUrlCache[S.me.id+'|'+(S.me.picUpdatedAt||'')]=image;
   render();renderProfile();loadProfilePics();
-  show('✅ Photo updated');
- }catch(e){show(e.message,false)}
+  toastMsg('✅ Photo updated');
+ }catch(e){toastMsg(e.message,false)}
 }
 async function removeProfilePic(){
  if(!confirm('Remove your profile photo?'))return;
@@ -412,8 +412,8 @@ async function removeProfilePic(){
   const d=await api({action:'profilePicRemove'});
   if(d.state)S=d.state;
   Object.keys(picUrlCache).forEach(k=>delete picUrlCache[k]);
-  render();renderProfile();show('Profile photo removed.');
- }catch(e){show(e.message,false)}
+  render();renderProfile();toastMsg('Profile photo removed.');
+ }catch(e){toastMsg(e.message,false)}
 }
 
 // ---------- Download Record + Complaint/Demand application PDF ----------
@@ -486,7 +486,7 @@ function downloadBlob(blob,name){
 const monthLabel=ym=>{const[y,m]=ym.split('-').map(Number);
  return new Date(Date.UTC(y,m-1,1)).toLocaleDateString('en-IN',{month:'long',year:'numeric',timeZone:'UTC'})};
 function monthlyData(monthId){
- const el=$(monthId||'dlMonth');
+ const el=byId(monthId||'dlMonth');
  const ym=(el&&el.value)||dayISTClient(Date.now()).slice(0,7);
  const members={};(adminData.members||[]).forEach(m=>members[m.id]=m);
  const visits=(adminData.visits||[]).filter(v=>dayISTClient(v.inAt).startsWith(ym))
@@ -500,7 +500,7 @@ function monthlyData(monthId){
  return {ym,members,visits,summary};
 }
 function downloadMonthlyExcel(){
- if(!adminData)return show('Admin Panel data is not loaded yet.',false);
+ if(!adminData)return toastMsg('Admin Panel data is not loaded yet.',false);
  const {ym,members,visits,summary}=monthlyData();
  const q=v=>{let t=String(v??'');if(/^[=+\-@\t\r]/.test(t))t="'"+t;
   return '"'+t.replace(/"/g,'""')+'"'};
@@ -514,10 +514,10 @@ function downloadMonthlyExcel(){
    timeIST(v.inAt),v.outAt?timeIST(v.outAt)+(v.autoOut?' (auto)':''):'Still inside'])});
  const csv='\uFEFF'+rows.map(r=>r.map(q).join(',')).join('\r\n');
  downloadBlob(new Blob([csv],{type:'text/csv;charset=utf-8'}),'gym-cell-attendance-'+ym+'.csv');
- show('✅ Monthly attendance Excel (CSV) downloading — '+monthLabel(ym)+'.');
+ toastMsg('✅ Monthly attendance Excel (CSV) downloading — '+monthLabel(ym)+'.');
 }
 function downloadMonthlyPdf(){
- if(!adminData)return show('Admin Panel data is not loaded yet.',false);
+ if(!adminData)return toastMsg('Admin Panel data is not loaded yet.',false);
  const {ym,members,visits,summary}=monthlyData();
  const pages=[];let ops=[],y=0;
  const header=()=>{
@@ -556,7 +556,7 @@ function downloadMonthlyPdf(){
  ops.push(pdfText('Generated from GYM CELL Admin Panel - '+new Date().toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata'}),40,36,9));
  pages.push({ops});
  downloadBlob(buildPdfBlob(pages),'gym-cell-attendance-'+ym+'.pdf');
- show('✅ Monthly attendance PDF downloading — '+monthLabel(ym)+'.');
+ toastMsg('✅ Monthly attendance PDF downloading — '+monthLabel(ym)+'.');
 }
 async function jpegForPdf(dataUrl){
  try{
@@ -602,7 +602,7 @@ function letterheadLogos(){
 }
 async function downloadApplicationPdf(id){
  const c=(adminData&&adminData.complaints||[]).find(x=>x.id===id);
- if(!c)return show('Complaint / demand not found.',false);
+ if(!c)return toastMsg('Complaint / demand not found.',false);
  const typeLabel=c.type==='demand'?'Demand':'Complaint';
  const dateStr=new Date(c.createdAt).toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'long',year:'numeric'});
  const [gymLogo,collegeLogo]=await letterheadLogos();
@@ -667,7 +667,7 @@ async function downloadApplicationPdf(id){
  pages.push({ops,images});
  const safe=pdfClean(c.name).replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'')||'member';
  downloadBlob(buildPdfBlob(pages),'gym-cell-'+typeLabel.toLowerCase()+'-application-'+safe+'.pdf');
- show('✅ '+typeLabel+' application PDF downloading.');
+ toastMsg('✅ '+typeLabel+' application PDF downloading.');
 }
 
 
@@ -709,7 +709,7 @@ function certTopMembers(){
  return {ym,top:ranked.filter(p=>p.eligible),ranked};
 }
 function renderCertTop(){
- const box=$('certTopList');if(!box||!adminData)return;
+ const box=byId('certTopList');if(!box||!adminData)return;
  const {ym,top}=certTopMembers();
  if(!top.length){box.innerHTML='<p class="muted">No attendance in '+esc(monthLabel(ym))+' yet — the top members will appear here.</p>';return}
  const medals={1:'🥇',2:'🥈',3:'🥉'};
@@ -788,55 +788,55 @@ async function makeCertificateBlob(cert){
  return buildPdfBlob([{ops,images,w:W,h:H}]);
 }
 async function downloadCertificate(index){
- if(!adminData)return show('Admin Panel data is not loaded yet.',false);
+ if(!adminData)return toastMsg('Admin Panel data is not loaded yet.',false);
  const {ym,top}=certTopMembers();
  const p=top[index];
- if(!p)return show('No member found for this certificate.',false);
+ if(!p)return toastMsg('No member found for this certificate.',false);
  const blob=await makeCertificateBlob({name:p.m.name,batch:p.m.batch,shift:p.m.shift,
   designation:p.m.designation,ym,days:p.days.size,entries:p.entries,streak:p.streak,rank:p.rank,
   points:p.points,certificateType:p.certificateType});
  const safe=pdfClean(p.m.name).replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'')||'member';
  downloadBlob(blob,'gym-cell-certificate-'+safe+'-'+ym+'.pdf');
- show('🏆 Certificate downloading for '+p.m.name+' — '+monthLabel(ym)+'.');
+ toastMsg('🏆 Certificate downloading for '+p.m.name+' — '+monthLabel(ym)+'.');
 }
 
 // Complaint & Demand form helpers (split from app.js for deploy size)
 async function complaintPhotoChosen(input){
  const file=input.files&&input.files[0];
  if(!file)return;
- $('cPhotoPreview').innerHTML='<p class="muted">Compressing photo…</p>';
+ byId('cPhotoPreview').innerHTML='<p class="muted">Compressing photo…</p>';
  try{
   pendingComplaintImage=await fileToNoticeImage(file);
-  $('cPhotoPreview').innerHTML=`<img src="${safeImgAttr(pendingComplaintImage)}" alt="Selected complaint photo preview">
+  byId('cPhotoPreview').innerHTML=`<img src="${safeImgAttr(pendingComplaintImage)}" alt="Selected complaint photo preview">
   <div class="row" style="margin-top:8px"><button class="btn small grey" onclick="clearComplaintPhoto()">Remove photo</button></div>
   <p class="muted">Photo ready. It will be sent with your complaint.</p>`;
- }catch(e){pendingComplaintImage='';input.value='';$('cPhotoPreview').innerHTML='';show(e.message,false)}
+ }catch(e){pendingComplaintImage='';input.value='';byId('cPhotoPreview').innerHTML='';toastMsg(e.message,false)}
 }
-function clearComplaintPhoto(){pendingComplaintImage='';const input=$('cPhoto');if(input)input.value='';const p=$('cPhotoPreview');if(p)p.innerHTML=''}
+function clearComplaintPhoto(){pendingComplaintImage='';const input=byId('cPhoto');if(input)input.value='';const p=byId('cPhotoPreview');if(p)p.innerHTML=''}
 let busyComplaint=false;
 async function sendComplaint(){
  if(busyComplaint)return;
- const type=$('cType')?$('cType').value:'complaint';
- if(!me()&&!$('cName').value.trim())return show('Please enter your name.',false);
- if(!$('cMachine').value.trim())return show(type==='demand'?'Please write what you are demanding.':'Please write the machine / equipment name.',false);
- if(!$('cDetail').value.trim())return show(type==='demand'?'Please describe your demand.':'Please describe the problem.',false);
- const pe=phoneError($('cPhone').value,true);if(pe)return show(pe,false);
+ const type=byId('cType')?byId('cType').value:'complaint';
+ if(!me()&&!byId('cName').value.trim())return toastMsg('Please enter your name.',false);
+ if(!byId('cMachine').value.trim())return toastMsg(type==='demand'?'Please write what you are demanding.':'Please write the machine / equipment name.',false);
+ if(!byId('cDetail').value.trim())return toastMsg(type==='demand'?'Please describe your demand.':'Please describe the problem.',false);
+ const pe=phoneError(byId('cPhone').value,true);if(pe)return toastMsg(pe,false);
  busyComplaint=true;
- try{const d=await api({action:'complaintAdd',type,name:$('cName').value,batch:$('cBatch')?$('cBatch').value:'',
-   shift:$('cShift')?$('cShift').value:'',machine:$('cMachine').value,
-   detail:$('cDetail').value,phone:phoneDigits($('cPhone').value),image:pendingComplaintImage,website:($('cWebsite')||{}).value||''});
+ try{const d=await api({action:'complaintAdd',type,name:byId('cName').value,batch:byId('cBatch')?byId('cBatch').value:'',
+   shift:byId('cShift')?byId('cShift').value:'',machine:byId('cMachine').value,
+   detail:byId('cDetail').value,phone:phoneDigits(byId('cPhone').value),image:pendingComplaintImage,website:(byId('cWebsite')||{}).value||''});
   S=d.state;render();
-  $('cMachine').value='';$('cDetail').value='';clearComplaintPhoto();
-  if(!me()){$('cName').value='';if($('cBatch'))$('cBatch').value='';if($('cShift'))$('cShift').value='';$('cPhone').value=''}
-  show(type==='demand'?'✅ Demand sent. It will appear in the list below after the admin approves it.':'✅ Complaint sent. It will appear in the Maintenance list after the admin approves it.');
- }catch(e){show(e.message,false)}
+  byId('cMachine').value='';byId('cDetail').value='';clearComplaintPhoto();
+  if(!me()){byId('cName').value='';if(byId('cBatch'))byId('cBatch').value='';if(byId('cShift'))byId('cShift').value='';byId('cPhone').value=''}
+  toastMsg(type==='demand'?'✅ Demand sent. It will appear in the list below after the admin approves it.':'✅ Complaint sent. It will appear in the Maintenance list after the admin approves it.');
+ }catch(e){toastMsg(e.message,false)}
  busyComplaint=false;
 }
 // Logged-in member ke naam/batch/shift/mobile Complaint & Demand form
 // mein apne aap bhar jate hain (khali field hi bharta hai, typing nahi mit-ti).
 function fillComplaintForm(){
  if(!me())return;
- const set=(id,v)=>{const el=$(id);if(el&&v&&!el.value)el.value=v};
+ const set=(id,v)=>{const el=byId(id);if(el&&v&&!el.value)el.value=v};
  set('cName',S.me.name);set('cBatch',S.me.batch);set('cShift',S.me.shift);set('cPhone',phoneDigits(S.me.phone));
 }
 
@@ -849,20 +849,20 @@ function setFeedbackStars(n){
   const on=Number(b.dataset.star)<=n;
   b.textContent=on?'★':'☆';b.classList.toggle('on',on);
  });
- const tx=$('fbStarText');
+ const tx=byId('fbStarText');
  if(tx)tx.textContent=['','1 star','2 stars','3 stars','4 stars','5 stars'][n]||'Tap the stars';
 }
 function fillFeedbackForm(){
  fillMyFeedback();
  fillBugForm();
  if(!me())return;
- const el=$('fbName');
+ const el=byId('fbName');
  if(el&&S.me.name&&!el.value)el.value=S.me.name;
 }
 // Member apna feedback + Admin reply yahin dekhta hai. Naya reply
 // Feedback tab par badge ke saath saaf dikhta hai.
 function fillMyFeedback(){
- const box=$('myFeedbackBox');if(!box)return;
+ const box=byId('myFeedbackBox');if(!box)return;
  const list=(S&&S.myFeedbacks)||[];
  const unread=list.filter(f=>f.reply&&!f.replySeen).length;
  document.querySelectorAll('nav button[data-t="more"] .fb-reply-badge').forEach(e=>e.remove());
@@ -897,32 +897,32 @@ async function markFeedbackRead(id,checked){
   if(f)f.seen=!!checked;
   if(adminData)adminData.feedbackUnread=d.feedbackUnread;
   renderAdmin();
-  show(checked?'✅ Feedback marked as read.':'Feedback marked as unread.');
- }catch(e){show(e.message,false);renderAdmin()}
+  toastMsg(checked?'✅ Feedback marked as read.':'Feedback marked as unread.');
+ }catch(e){toastMsg(e.message,false);renderAdmin()}
 }
 async function replyFeedback(id){
- const el=$('fbReply-'+id);const reply=el?el.value.trim():'';
- if(!reply)return show('Please write a reply first.',false);
+ const el=byId('fbReply-'+id);const reply=el?el.value.trim():'';
+ if(!reply)return toastMsg('Please write a reply first.',false);
  try{
   const d=await api({action:'feedbackReply',pin:pin(),adminToken,adminName,id,reply});
   adminData=await api({action:'adminState',pin:pin(),adminToken});
   renderAdmin();
-  show(d.pushed?'✅ Reply sent — notification gaya member ke phone par.':'✅ Reply sent — member ko app mein dikhega.');
- }catch(e){show(e.message,false)}
+  toastMsg(d.pushed?'✅ Reply sent — notification gaya member ke phone par.':'✅ Reply sent — member ko app mein dikhega.');
+ }catch(e){toastMsg(e.message,false)}
 }
 async function sendFeedback(){
  if(busyFeedback)return;
- if(!me()&&!$('fbName').value.trim())return show('Please enter your name.',false);
- if(!feedbackStars)return show('Please choose a star rating.',false);
- if(!$('fbMsg').value.trim())return show('Please write your feedback.',false);
+ if(!me()&&!byId('fbName').value.trim())return toastMsg('Please enter your name.',false);
+ if(!feedbackStars)return toastMsg('Please choose a star rating.',false);
+ if(!byId('fbMsg').value.trim())return toastMsg('Please write your feedback.',false);
  busyFeedback=true;
  try{
-  const d=await api({action:'feedbackAdd',name:$('fbName').value,rating:feedbackStars,message:$('fbMsg').value,website:($('fbWebsite')||{}).value||''});
+  const d=await api({action:'feedbackAdd',name:byId('fbName').value,rating:feedbackStars,message:byId('fbMsg').value,website:(byId('fbWebsite')||{}).value||''});
   S=d.state;render();
-  $('fbMsg').value='';setFeedbackStars(0);
-  if(!me())$('fbName').value='';
-  show('⭐ Thank you! Your feedback has been sent to the IC Gym Cell.');
- }catch(e){show(e.message,false)}
+  byId('fbMsg').value='';setFeedbackStars(0);
+  if(!me())byId('fbName').value='';
+  toastMsg('⭐ Thank you! Your feedback has been sent to the IC Gym Cell.');
+ }catch(e){toastMsg(e.message,false)}
  busyFeedback=false;
 }
 const delFeedback=id=>{
@@ -941,13 +941,13 @@ function bugDeviceLabel(){
  return os+' • '+br+(standalone?' • Installed app':'');
 }
 function fillBugForm(){
- const wrap=$('bugNameWrap'),name=$('bugName');
+ const wrap=byId('bugNameWrap'),name=byId('bugName');
  if(wrap)wrap.style.display=me()?'none':'';
  if(name&&me()&&S.me.name&&!name.value)name.value=S.me.name;
  fillMyBugReports();
 }
 function fillMyBugReports(){
- const box=$('myBugBox');if(!box)return;
+ const box=byId('myBugBox');if(!box)return;
  const list=(S&&S.myBugReports)||[];
  const fbUnread=((S&&S.myFeedbacks)||[]).filter(f=>f.reply&&!f.replySeen).length;
  const bugUnread=list.filter(r=>r.memberSeen===false).length;
@@ -979,44 +979,44 @@ async function markBugRepliesSeen(){
 }
 async function bugScreenshotChosen(input){
  const file=input.files&&input.files[0];if(!file)return;
- const btn=$('bugShotBtn');if(btn)btn.textContent='Compressing screenshot…';
+ const btn=byId('bugShotBtn');if(btn)btn.textContent='Compressing screenshot…';
  try{
   pendingBugScreenshot=await fileToNoticeImage(file,1080,520000);
-  $('bugShotPreview').innerHTML='<img src="'+safeImgAttr(pendingBugScreenshot)+'" alt="Bug screenshot preview">'
+  byId('bugShotPreview').innerHTML='<img src="'+safeImgAttr(pendingBugScreenshot)+'" alt="Bug screenshot preview">'
    +'<div class="row" style="margin-top:8px"><button type="button" class="btn small grey" onclick="document.getElementById(\'bugShotInput\').click()">Change screenshot</button>'
    +'<button type="button" class="btn small" onclick="clearBugScreenshot()">Remove screenshot</button></div>';
   if(btn)btn.textContent='📷 Screenshot added';
- }catch(e){pendingBugScreenshot='';show(e.message,false);if(btn)btn.textContent='📷 Add screenshot';}
+ }catch(e){pendingBugScreenshot='';toastMsg(e.message,false);if(btn)btn.textContent='📷 Add screenshot';}
  input.value='';
 }
 function clearBugScreenshot(){
  pendingBugScreenshot='';
- const input=$('bugShotInput');if(input)input.value='';
- const p=$('bugShotPreview');if(p)p.innerHTML='';
- const btn=$('bugShotBtn');if(btn)btn.textContent='📷 Add screenshot';
+ const input=byId('bugShotInput');if(input)input.value='';
+ const p=byId('bugShotPreview');if(p)p.innerHTML='';
+ const btn=byId('bugShotBtn');if(btn)btn.textContent='📷 Add screenshot';
 }
 async function sendBugReport(){
  if(busyBug)return;
- const desc=$('bugDesc').value.trim();
- if(!desc)return show('Please describe what went wrong.',false);
+ const desc=byId('bugDesc').value.trim();
+ if(!desc)return toastMsg('Please describe what went wrong.',false);
  busyBug=true;
- const btn=$('bugSendBtn');if(btn){btn.disabled=true;btn.textContent='Sending…';}
+ const btn=byId('bugSendBtn');if(btn){btn.disabled=true;btn.textContent='Sending…';}
  if(!bugClientId)bugClientId=bugNewClientId();
  try{
   const appScript=document.querySelector('script[src^="app.js"]');
   const d=await api({action:'bugAdd',clientId:bugClientId,
-   name:me()?S.me.name:$('bugName').value,
-   description:desc,screenshot:pendingBugScreenshot||undefined,website:($('bugWebsite')||{}).value||'',
+   name:me()?S.me.name:byId('bugName').value,
+   description:desc,screenshot:pendingBugScreenshot||undefined,website:(byId('bugWebsite')||{}).value||'',
    context:{page:window.__bugLastPage||'more',
     appVersion:appScript?('app '+appScript.getAttribute('src')):'',
     device:bugDeviceLabel(),screen:window.innerWidth+'x'+window.innerHeight,
     language:(typeof gymLang!=='undefined'?gymLang:'en')}});
   if(d.state)S=d.state;
-  $('bugDesc').value='';if(!me())$('bugName').value='';
+  byId('bugDesc').value='';if(!me())byId('bugName').value='';
   clearBugScreenshot();bugClientId='';
   render();fillBugForm();
-  show('🐞 Thank you! Your bug report has been sent to the Admin Panel.');
- }catch(e){show(e.message,false)}
+  toastMsg('🐞 Thank you! Your bug report has been sent to the Admin Panel.');
+ }catch(e){toastMsg(e.message,false)}
  busyBug=false;
  if(btn){btn.disabled=false;btn.textContent='Send Bug Report';}
 }
@@ -1026,18 +1026,18 @@ async function setBugStatus(id,status){
   const d=await api({action:'bugStatus',pin:pin(),adminToken,adminName,id,status});
   adminData=await api({action:'adminState',pin:pin(),adminToken});
   renderAdmin();
-  show(status==='resolved'?'✅ Bug report marked resolved.':status==='read'?'✅ Bug report marked as read.':'Bug report marked as new.');
- }catch(e){show(e.message,false);renderAdmin()}
+  toastMsg(status==='resolved'?'✅ Bug report marked resolved.':status==='read'?'✅ Bug report marked as read.':'Bug report marked as new.');
+ }catch(e){toastMsg(e.message,false);renderAdmin()}
 }
 async function replyBug(id){
- const el=$('bugReply-'+id);const reply=el?el.value.trim():'';
- if(!reply)return show('Please write a reply first.',false);
+ const el=byId('bugReply-'+id);const reply=el?el.value.trim():'';
+ if(!reply)return toastMsg('Please write a reply first.',false);
  try{
   const d=await api({action:'bugReply',pin:pin(),adminToken,adminName,id,reply});
   adminData=await api({action:'adminState',pin:pin(),adminToken});
   renderAdmin();
-  show(d.pushed?'✅ Reply sent — notification gaya member ke phone par.':'✅ Reply sent — member ko app mein dikhega.');
- }catch(e){show(e.message,false)}
+  toastMsg(d.pushed?'✅ Reply sent — notification gaya member ke phone par.':'✅ Reply sent — member ko app mein dikhega.');
+ }catch(e){toastMsg(e.message,false)}
 }
 const delBug=id=>{
  const r=((adminData&&adminData.bugReports)||[]).find(x=>x.id===id);
