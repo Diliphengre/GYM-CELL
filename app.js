@@ -963,7 +963,7 @@ function renderGallery(){
  ${ph.caption?`<div class="photo-cap">${esc(ph.caption)}</div>`:''}
  <span class="muted">${fmt(ph.createdAt)}</span>
  <div class="photo-row"><button class="like-btn ${(ph.likedByMe||likedPhotos.includes(ph.id))?'liked':''}" onclick="togglePhotoLike('${esc(ph.id)}')">❤️ ${esc(ph.likes||0)}</button>
- <span class="photo-left">${photoTimeLeft(ph)}</span></div>
+ <span class="photo-left">${photoTimeLeft(ph)}</span>${me()&&ph.memberId===S.me.id?`<button class="photo-del-btn" onclick="deleteMyPhoto('${esc(ph.id)}')" aria-label="Delete my photo">🗑️ Delete</button>`:''}</div>
  </div></div>`).join('')}</div>`
  :'<p class="muted">No pics yet. Be the first to post your gym pic! 📸</p>';
  const gb=byId('galleryBadge');if(gb){gb.textContent=list.length;gb.style.display=list.length?'':'none'}
@@ -988,6 +988,13 @@ async function loadPhotoImages(){
   delete photoLoading[ph.id];
  }});
  await Promise.all(workers);
+}
+async function deleteMyPhoto(id){
+ const ph=(S.photos||[]).find(x=>x.id===id);if(!ph)return;
+ if(!confirm('Delete your gallery photo? This cannot be undone.'))return;
+ const prev=S.photos;S.photos=S.photos.filter(x=>x.id!==id);delete photoImages[id];renderGallery();buzzTick();
+ try{const d=await api({action:'photoDelete',id});if(d.state)S=d.state;renderGallery();toastMsg('✅ Photo deleted.')}
+ catch(e){S.photos=prev;renderGallery();toastMsg(e.message,false)}
 }
 async function togglePhotoLike(id){
  const ph=(S.photos||[]).find(x=>x.id===id);if(!ph)return;

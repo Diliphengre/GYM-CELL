@@ -435,7 +435,7 @@ export default async function handler(req, res) {
     // requests are not forgeable cross-site and stay compatible.
     const CSRF_ACTIONS = new Set(['logout', 'attendance', 'complaintAdd', 'feedbackAdd', 'bugAdd',
       'feedbackReplySeen', 'bugReplySeen', 'chatPreKey', 'chatKeyClaim', 'chatKeySet',
-      'memberPushSubscribe', 'memberPushUnsubscribe', 'chatAbuseReport', 'chatBlock', 'chatUnblock',
+      'memberPushSubscribe', 'memberPushUnsubscribe', 'chatAbuseReport', 'chatBlock', 'chatUnblock', 'photoDelete',
       'chatRequestDecide', 'chatSend', 'chatThread', 'profileUpdateRequest', 'profileUpdateCancel',
       'profilePicSet', 'profilePicRemove', 'photoAdd', 'photoLike', 'trainerSetAdd', 'trainerSetDelete',
       'trainerBodySave', 'trainerWater', 'trainerLevel', 'trainerTaskStart', 'trainerTaskDone']);
@@ -1587,13 +1587,18 @@ export default async function handler(req, res) {
         break;
       }
       case 'photoDelete': {
-        if (needAdmin()) return;
+        // Admin koi bhi photo hata sakta hai; member sirf APNI uploaded
+        // photo (Dilip, 2027-01-01). Server-side enforce hota hai.
         const gonePhoto = (s.photos || []).find(x => x.id === b.id) ||
           (s.pendingPhotos || []).find(x => x.id === b.id);
+        if (!gonePhoto) return res.status(404).json({ error: 'Photo not found.' });
+        const isAdmin = admin();
+        if (!isAdmin && !(me && gonePhoto.memberId === me.id))
+          return res.status(403).json({ error: 'You can delete only your own gallery photo.' });
         s.photos = (s.photos || []).filter(x => x.id !== b.id);
         s.pendingPhotos = (s.pendingPhotos || []).filter(x => x.id !== b.id);
-        if (gonePhoto && gonePhoto.imagePath) await deleteBlobs([gonePhoto.imagePath]);
-        if (gonePhoto) logAdmin('Gallery photo removed: ' + gonePhoto.name);
+        if (gonePhoto.imagePath) await deleteBlobs([gonePhoto.imagePath]);
+        if (isAdmin) logAdmin('Gallery photo removed: ' + gonePhoto.name);
         break;
       }
       case 'photoGet': {

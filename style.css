@@ -1078,3 +1078,15 @@ body::before{animation-duration:42s}
 @media (prefers-reduced-motion:reduce){
  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+/* Mark-as-read checkbox (Dilip, 2027-01-01): proper balanced size,
+   bada tap target, turant tick response. */
+.mark-read-label{display:flex;align-items:center;gap:11px;min-height:48px;padding:6px 2px;font-weight:800;margin-top:8px;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.mark-read-check{appearance:none;-webkit-appearance:none;flex:0 0 auto;width:28px;height:28px;min-width:28px;min-height:28px;aspect-ratio:1;margin:0;padding:0;border-radius:8px;border:2px solid rgba(255,217,122,.75);background:rgba(255,255,255,.08);display:grid;place-items:center;cursor:pointer;transition:background .1s ease,transform .08s ease}
+.mark-read-check::after{content:'';width:14px;height:8px;border-left:3.5px solid #fff;border-bottom:3.5px solid #fff;transform:rotate(-45deg) translate(1px,-1px) scale(0);transition:transform .1s ease}
+.mark-read-check:checked{background:#1a9e4b;border-color:#2ee66f}
+.mark-read-check:checked::after{transform:rotate(-45deg) translate(1px,-1px) scale(1)}
+.mark-read-check:active{transform:scale(.9)}
+.mark-read-check:focus-visible{outline:3px solid rgba(255,215,130,.9);outline-offset:2px}
+.photo-del-btn{margin-left:auto;min-height:40px;padding:7px 12px;border-radius:999px;border:1px solid rgba(255,120,120,.55);background:rgba(160,20,35,.35);color:#ffd7d7;font-weight:800;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.photo-del-btn:active{transform:scale(.95)}

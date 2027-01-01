@@ -891,14 +891,17 @@ async function markFeedbackRepliesSeen(){
 }
 // Admin: har feedback par Mark as read checkmark + Reply
 async function markFeedbackRead(id,checked){
+ const f=((adminData&&adminData.feedbacks)||[]).find(x=>x.id===id);
+ const prev=f?!!f.seen:null,prevUnread=adminData?adminData.feedbackUnread:null;
+ if(f)f.seen=!!checked;
+ if(adminData&&prev!==null&&prev!==!!checked)adminData.feedbackUnread=Math.max(0,(adminData.feedbackUnread||0)+(checked?-1:1));
+ renderAdmin();buzzTick();
  try{
   const d=await api({action:'feedbackMarkSeen',pin:pin(),adminToken,ids:[id],seen:!!checked});
-  const f=((adminData&&adminData.feedbacks)||[]).find(x=>x.id===id);
-  if(f)f.seen=!!checked;
-  if(adminData)adminData.feedbackUnread=d.feedbackUnread;
+  if(adminData&&typeof d.feedbackUnread==='number')adminData.feedbackUnread=d.feedbackUnread;
   renderAdmin();
   toastMsg(checked?'✅ Feedback marked as read.':'Feedback marked as unread.');
- }catch(e){toastMsg(e.message,false);renderAdmin()}
+ }catch(e){if(f)f.seen=prev;if(adminData)adminData.feedbackUnread=prevUnread;toastMsg(e.message,false);renderAdmin()}
 }
 async function replyFeedback(id){
  const el=byId('fbReply-'+id);const reply=el?el.value.trim():'';
@@ -1022,12 +1025,16 @@ async function sendBugReport(){
 }
 // Admin bug report actions
 async function setBugStatus(id,status){
+ const r=((adminData&&adminData.bugReports)||[]).find(x=>x.id===id);
+ const prev=r?(r.status||'new'):null,prevUnread=adminData?adminData.bugUnread:null;
+ if(r)r.status=status;
+ if(adminData&&prev!==null)adminData.bugUnread=Math.max(0,(adminData.bugReports||[]).filter(x=>(x.status||'new')==='new').length);
+ renderAdmin();buzzTick();
  try{
-  const d=await api({action:'bugStatus',pin:pin(),adminToken,adminName,id,status});
-  adminData=await api({action:'adminState',pin:pin(),adminToken});
-  renderAdmin();
+  await api({action:'bugStatus',pin:pin(),adminToken,adminName,id,status});
   toastMsg(status==='resolved'?'✅ Bug report marked resolved.':status==='read'?'✅ Bug report marked as read.':'Bug report marked as new.');
- }catch(e){toastMsg(e.message,false);renderAdmin()}
+  api({action:'adminState',pin:pin(),adminToken}).then(fresh=>{adminData=fresh;if(adminUnlocked)renderAdmin()}).catch(()=>{});
+ }catch(e){if(r)r.status=prev;if(adminData)adminData.bugUnread=prevUnread;toastMsg(e.message,false);renderAdmin()}
 }
 async function replyBug(id){
  const el=byId('bugReply-'+id);const reply=el?el.value.trim():'';

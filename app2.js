@@ -454,7 +454,7 @@ function renderAdmin(){
  <span class="muted">${f.batch?'Batch '+esc(f.batch)+' • ':''}${f.shift?esc(f.shift)+' shift • ':''}${fmt(f.createdAt)}</span>
  <p>${esc(f.message)}</p>
  ${f.reply?`<div class="fb-reply"><b>Your reply</b><p>${esc(f.reply)}</p><span class="muted">${esc(f.replyBy||'')} • ${fmt(f.replyAt)}</span></div>`:''}
- <label style="display:flex;align-items:center;gap:9px;font-weight:800;margin-top:10px"><input type="checkbox" ${f.seen?'checked':''} onchange="markFeedbackRead('${f.id}',this.checked)"> Mark as read</label>
+ <label class="mark-read-label"><input class="mark-read-check" type="checkbox" ${f.seen?'checked':''} onchange="markFeedbackRead('${f.id}',this.checked)"> Mark as read</label>
  ${f.memberId?`<label>Reply to ${esc(f.name)}</label><textarea id="fbReply-${f.id}" rows="2" maxlength="1000" placeholder="Write your reply…"></textarea>
  <div style="margin-top:8px"><button class="btn small green" onclick="replyFeedback('${f.id}')">↩ Reply</button></div>`
  :'<p class="muted" style="margin-top:8px">Sent without login — a reply cannot be sent to this person.</p>'}
@@ -469,7 +469,7 @@ function renderAdmin(){
  ${r.hasScreenshot?`<img class="notice-thumb bug-thumb" data-bug-img="${esc(r.id)}" alt="Bug screenshot by ${esc(r.name||'Guest')}" loading="lazy" onclick="if(this.src)openNoticeImage(this.src)">`:''}
  ${r.reply?`<div class="fb-reply"><b>Your reply</b><p>${esc(r.reply)}</p><span class="muted">${esc(r.replyBy||'')} • ${fmt(r.replyAt)}</span></div>`:''}
  ${r.status==='resolved'?`<div class="by-line">✅ Resolved by ${esc(r.resolvedBy||'Admin')} • ${fmt(r.resolvedAt)}</div>`:''}
- <label style="display:flex;align-items:center;gap:9px;font-weight:800;margin-top:10px"><input type="checkbox" ${(r.status||'new')!=='new'?'checked':''} onchange="setBugStatus('${r.id}',this.checked?'read':'new')"> Mark as read</label>
+ <label class="mark-read-label"><input class="mark-read-check" type="checkbox" ${(r.status||'new')!=='new'?'checked':''} onchange="setBugStatus('${r.id}',this.checked?'read':'new')"> Mark as read</label>
  <div class="row" style="margin-top:8px">${r.status==='resolved'
    ?`<button class="btn small grey" onclick="setBugStatus('${r.id}','read')">Reopen</button>`
    :`<button class="btn small green" onclick="setBugStatus('${r.id}','resolved')">✅ Mark resolved</button>`}</div>
