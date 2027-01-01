@@ -24,8 +24,9 @@ function renderChatList(){
  const box=byId('chatList');if(!box||!S)return;
  const q=(byId('chatSearch').value||'').trim().toLowerCase();
  const reqFrom=new Set(((S.chat&&S.chat.requests)||[]).map(r=>r.from));
- const reqHtml=reqFrom.size?`<div class="card chat-requests"><b>Message Requests (${reqFrom.size})</b>
-  ${[...reqFrom].map(id=>{const m=S.members.find(x=>x.id===id);if(!m)return '';
+ const reqIds=[...reqFrom].filter(id=>{const m=S.members.find(x=>x.id===id);return m&&(!q||m.name.toLowerCase().includes(q))});
+ const reqHtml=reqIds.length?`<div class="card chat-requests"><b>Message Requests (${reqIds.length})</b>
+  ${reqIds.map(id=>{const m=S.members.find(x=>x.id===id);if(!m)return '';
    const info=chatPeerInfo(id);
    return `<button class="chat-row" onclick="openChatThread('${esc(id)}')">${avatarHtml(m,'chat-ava')}
    <span class="chat-row-main"><b>${esc(m.name)}</b><span>${info.lastKind==='photo'?'Photo':esc(chatPreviewText(id,info)||info.lastText||'Encrypted message')}</span></span>

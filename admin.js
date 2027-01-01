@@ -283,7 +283,7 @@ async function addNotice(){
  postingNotice=true;toastMsg('Posting notice… please wait.');
  try{
   const clientId=globalThis.clientId('n-');
-  await adminAct({action:'noticeAdd',clientId,title,message,by:byId('nBy').value,pinned:!!(byId('nPinned')&&byId('nPinned').checked),image:pendingNoticeImage,...(pendingNoticePdf?{pdf:{name:pendingNoticePdf.name,data:pendingNoticePdf.data}}:{})},'✅ Notice posted.');pendingNoticePdf=null;
+  const ok=await adminAct({action:'noticeAdd',clientId,title,message,by:byId('nBy').value,pinned:!!(byId('nPinned')&&byId('nPinned').checked),image:pendingNoticeImage,...(pendingNoticePdf?{pdf:{name:pendingNoticePdf.name,data:pendingNoticePdf.data}}:{})},'✅ Notice posted.');if(ok){pendingNoticePdf=null;pendingNoticeImage=''}
  }finally{postingNotice=false}
 }
 async function changeNoticeImage(id,input){

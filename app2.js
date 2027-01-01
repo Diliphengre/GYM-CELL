@@ -71,7 +71,14 @@ async function submitPin(){
 }
 function lockAdmin(manual){
  const revokeToken=adminToken;adminPin='';adminToken='';if(revokeToken)api({action:'adminTokenRevoke',adminToken:revokeToken}).catch(()=>{});pinEntry='';adminData=null;adminUnlocked=false;adminName='';
- const whoO=byId('whoOverlay');if(whoO)whoO.classList.remove('open');updateAdminWhoLine();
+ const whoO=byId('whoOverlay');if(whoO)whoO.classList.remove('open');
+ ['dangerViewOverlay','imgOverlay'].forEach(id=>{const o=byId(id);if(o)o.classList.remove('open')});
+ const dv=byId('dangerViewBody');if(dv)dv.innerHTML='';
+ if(window.adminBottomOpen!==undefined)adminBottomOpen=null;
+ adminAttSearch='';adminAttDate='';joinWindowConfirmed=null;
+ const fb=byId('forgotPinBox');if(fb)fb.style.display='none';
+ ['forgotCode','forgotNewPin','forgotNewPin2'].forEach(id=>{const el=byId(id);if(el)el.value=''});
+ updateAdminWhoLine();
  clearTimeout(adminIdleTimer);
  byId('adminBox').innerHTML='';
  byId('adminPanelWrap').style.display='none';byId('adminLock').style.display='';
@@ -300,24 +307,8 @@ async function markNotifsSeen(){
  }catch(e){/* badge stays; next panel open retries */}
  notifSeenBusy=false;
 }
-// Feedback badge (Dilip, 2026-12-30): Feedback section khol kar dekh
-// lene par badge hat jata hai (seen server par save, dusre phone par
-// bhi badge nahi dikhta), taaki naya feedback aane par badge saaf
-// "N new" dikhe. Sirf jo feedback screen par dikhe wahi seen hote hain.
-let feedbackSeenBusy=false;
-async function markFeedbackSeen(){
- if(feedbackSeenBusy||!adminUnlocked||!adminData)return;
- const ids=(adminData.feedbacks||[]).filter(f=>!f.seen).map(f=>f.id);
- if(!ids.length)return;
- feedbackSeenBusy=true;
- try{
-  const d=await api({action:'feedbackMarkSeen',pin:pin(),adminToken,ids});
-  (adminData.feedbacks||[]).forEach(f=>{if(ids.includes(f.id))f.seen=true});
-  adminData.feedbackUnread=d.feedbackUnread;
-  if(!(d.feedbackUnread>0))document.querySelectorAll('.fb-badge').forEach(e=>e.remove());
- }catch(e){/* badge stays; next open retries */}
- feedbackSeenBusy=false;
-}
+// Feedback badge: sirf per-item tick/reply se seen hota hai (Dilip rule);
+// section kholne se saara feedback seen nahi hota.
 const NOTIF_ICONS={join:'🙋',complaint:'🛠️',photo:'📸',chat:'🚫',profile:'👤',test:'🔔',admin:'✅',feedback:'⭐',bug:'🐞'};
 function notifCardHtml(){
  const list=(adminData&&adminData.notifications)||[];
@@ -423,7 +414,8 @@ async function markAllNotifRead(){
  }catch(e){toastMsg(e.message,false)}
 }
 function renderAdmin(){
- pendingNoticeImage='';pendingNoticePdf=null;
+ const savedInputs={};document.querySelectorAll('#adminBox input[id],#adminBox textarea[id],#adminBox select[id]').forEach(el=>{if(el.type!=='file'&&!['woDay','woTitle','woExercises'].includes(el.id))savedInputs[el.id]={value:el.value,checked:el.checked}});
+ const restoreInputs=()=>{Object.entries(savedInputs).forEach(([id,v])=>{const el=byId(id);if(el){el.value=v.value;if(el.type==='checkbox')el.checked=v.checked}})};
  const reqs=adminData.joinRequests;
  byId('adminBox').innerHTML=`
  ${(adminData.adminLog||[]).length?`<div class="notif-card"><div class="notif-head"><span class="notif-big">🧾</span><div><h3 style="margin:0">Recent admin actions</h3>
@@ -586,6 +578,7 @@ function renderAdmin(){
  organiseAdminPanel();
  fillAdminAttendance();
  fillAdminWorkout();
+ restoreInputs();
  loadPhotoImages();
  loadMaintImages();
  updateBioPanelCard();
@@ -608,8 +601,8 @@ function saveWorkout(){adminWorkoutDay=byId('woDay').value;
 function resetWorkout(){adminWorkoutDay=byId('woDay').value;
  if(confirm('Reset this day to the default workout plan?'))adminAct({action:'workoutReset',day:adminWorkoutDay},'Workout reset to default.')}
 let adminActBusy=false;
-async function adminAct(body,msg){if(adminActBusy)return;adminActBusy=true;try{return await adminActInner(body,msg)}finally{adminActBusy=false}}
-async function adminActInner(body,msg){if(!adminUnlocked||(!adminPin&&!adminToken)){toastMsg('🔒 Admin Panel is locked. Enter your PIN to open it.',false);return}if(!adminName){askAdminWho();toastMsg('👋 Please choose who is in the Admin Panel first.',false);return}try{const d=await api({...body,pin:pin(),adminToken,adminName});if(d.state)S=d.state;render();if(adminData)renderAdmin();toastMsg(msg);api({action:'adminState',pin:pin(),adminToken}).then(fresh=>{adminData=fresh;if(adminUnlocked)renderAdmin()}).catch(()=>{})}catch(e){if(/Wrong admin PIN/i.test(e.message))lockAdmin(false);toastMsg(e.message,false)}}
+async function adminAct(body,msg){if(adminActBusy){toastMsg('⏳ Ek kaam chal raha hai, ek second rukiye.',false);return false}adminActBusy=true;try{return await adminActInner(body,msg)}finally{adminActBusy=false}}
+async function adminActInner(body,msg){if(!adminUnlocked||(!adminPin&&!adminToken)){toastMsg('🔒 Admin Panel is locked. Enter your PIN to open it.',false);return false}if(!adminName){askAdminWho();toastMsg('👋 Please choose who is in the Admin Panel first.',false);return false}try{const d=await api({...body,pin:pin(),adminToken,adminName});if(d.state)S=d.state;render();if(adminData)renderAdmin();toastMsg(msg);api({action:'adminState',pin:pin(),adminToken}).then(fresh=>{adminData=fresh;if(adminUnlocked)renderAdmin()}).catch(()=>{});return true}catch(e){if(/Wrong admin PIN/i.test(e.message))lockAdmin(false);toastMsg(e.message,false)}}
 // Join Window ON/OFF (Dilip, 2026-12-30): alag saaf switch Admin
 // Panel mein. ON = naye member join request bhej sakte hain, OFF =
 // form ki jagah "Join window is closed". Badalne wale ka naam
@@ -642,8 +635,8 @@ function paintJoinWindow(open){
 }
 async function setJoinWindow(open){
  open=!!open;
- if(!adminUnlocked||(!adminPin&&!adminToken)){toastMsg('🔒 Admin Panel is locked. Enter your PIN to open it.',false);return}
- if(!adminName){askAdminWho();toastMsg('👋 Please choose who is in the Admin Panel first.',false);return}
+ if(!adminUnlocked||(!adminPin&&!adminToken)){toastMsg('🔒 Admin Panel is locked. Enter your PIN to open it.',false);return false}
+ if(!adminName){askAdminWho();toastMsg('👋 Please choose who is in the Admin Panel first.',false);return false}
  if(joinWindowConfirmed===null)joinWindowConfirmed=((adminData&&adminData.settings)||S.settings||{}).joinOpen===true;
  // Turant response: switch pehle badalta hai, server save background mein.
  paintJoinWindow(open);buzzTick();
@@ -712,12 +705,12 @@ const pdfSizeText=sz=>sz>=1048576?(sz/1048576).toFixed(1)+' MB':Math.max(1,Math.
 const pdfCardHtml=n=>`<a class="pdf-card" href="/api/state?pdf=${encodeURIComponent(n.id)}" target="_blank" rel="noopener"><span class="pdf-ic">📄</span><span class="pdf-meta"><b>${esc(n.pdf.name||'Notice PDF')}</b><small>PDF • ${pdfSizeText(n.pdf.size||0)} • Tap to open / download</small></span><span class="pdf-dl">⬇️</span></a>`;
 const DANGER_ITEMS=[
  ['attendance','🗓️ Attendance records','All In/Out attendance history and streaks will be deleted. Members, notices and everything else will stay.'],
- ['members','👥 Members','All members, their profile photos and logins will be deleted. Attendance history, notices and everything else will stay.'],
+ ['members','👥 Members','All members, profile photos, logins, attendance history, gallery photos, chats, trainer records and sessions will be deleted. Notices, equipment and settings will stay.'],
  ['joinRequests','📨 Join requests','All pending and old join requests will be deleted. Members will stay.'],
  ['notices','📢 Notices','All notices with their images and PDFs will be deleted. Everything else will stay.'],
  ['gallery','📸 Gallery photos','All live gallery photos will be deleted. Everything else will stay.'],
  ['chat','💬 Chat messages','All 1-to-1 chat messages will be deleted. Members will stay.'],
- ['complaints','🛠️ Complaints & demands','All member complaints and demands will be deleted. Maintenance entries will stay.'],
+ ['complaints','🛠️ Complaints & demands','All member complaints and demands will be deleted, including their linked maintenance entries. Other maintenance entries and equipment will stay.'],
  ['feedback','⭐ Feedback','All feedback messages will be deleted. Everything else will stay.'],
  ['bugReports','🐞 Bug Reports','All bug reports and their screenshots will be deleted. Everything else will stay.'],
  ['maintenance','🔧 Maintenance entries','All maintenance entries will be deleted. Complaints and equipment will stay.'],
@@ -741,7 +734,7 @@ const dangerDelete=(key)=>{
 let dangerViewBusy=false;
 async function dangerView(key){
  const item=DANGER_ITEMS.find(x=>x[0]===key);if(!item||dangerViewBusy)return;
- if(!adminUnlocked||(!adminPin&&!adminToken)){toastMsg('🔒 Admin Panel is locked. Enter your PIN to open it.',false);return}
+ if(!adminUnlocked||(!adminPin&&!adminToken)){toastMsg('🔒 Admin Panel is locked. Enter your PIN to open it.',false);return false}
  dangerViewBusy=true;
  try{
   const d=await api({action:'dangerView',category:key,pin:pin(),adminToken});
@@ -785,9 +778,11 @@ const BOTTOM_TABS=['profile','attendance','members','leaderboardTab','records','
 // Tab naam/order/icon wahi hain jo pehle the. Koi bhi section khulne
 // par Menu page aa jata hai; Dashboard pill se pehla page wapas.
 let lastMenuTab='attendance';
+const MENU_SECTIONS=['attendance','members','leaderboardTab','records','workout','maintenance','equipment','notices','more'];
 function showPage(page){
  document.body.classList.toggle('page-dashboard',page==='dashboard');
  document.body.classList.toggle('page-menu',page==='menu');
+ document.body.classList.remove('page-profile','page-section');
  if(page==='dashboard')window.__bugLastPage='dashboard';
  if(page==='menu'){const openNow=document.querySelector('section.on');
   if(!openNow||openNow.id==='profile')showSection(lastMenuTab||'attendance');}
@@ -803,11 +798,11 @@ function openProfilePage(){showSection('profile');window.scrollTo({top:0})}
 function openDashSection(id){showSection(id);window.scrollTo({top:0})}
 function showSection(id){
  const target=byId(id);if(!target)return false;
- document.body.classList.remove('page-dashboard');
- document.body.classList.add('page-menu');
+ document.body.classList.remove('page-dashboard','page-menu','page-profile','page-section');
+ document.body.classList.add(MENU_SECTIONS.includes(id)?'page-menu':id==='profile'?'page-profile':'page-section');
  const d=byId('pageDashBtn'),m=byId('pageMenuBtn'),pr=byId('pageProfileBtn');
  if(d)d.classList.remove('on');
- if(m)m.classList.toggle('on',id!=='profile');
+ if(m)m.classList.toggle('on',MENU_SECTIONS.includes(id));
  if(pr)pr.classList.toggle('on',id==='profile');
  document.querySelectorAll('section').forEach(s=>s.classList.remove('on'));
  target.classList.add('on');
@@ -1089,7 +1084,7 @@ if(location.hash){
 // Download (the full HD A4 print poster itself).
 async function shareQr(){
  buzzTick();
- const url='https://gym-cell-gmc-barmer.vercel.app';
+ const url='https://gmcgymcell.vercel.app';
  const text='GYM CELL — Government Medical College, Barmer. Scan the QR or open the app: '+url;
  try{
   const r=await fetchWithTimeout('poster.jpg',{},20000);

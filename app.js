@@ -325,7 +325,7 @@ function drawFancyQr(id,text,css=168){
 // Error correction stays at level H so it still scans with the logo.
 function drawFancyAppQr(){
  const el=byId('appQr');if(!el||el.dataset.done)return;
- const text='https://gym-cell-gmc-barmer.vercel.app';
+ const text='https://gmcgymcell.vercel.app';
  if(!window.QRCode){ensureQrLib().then(ok=>{if(ok)drawFancyAppQr()});return}
  let qr;
  try{

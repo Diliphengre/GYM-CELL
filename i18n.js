@@ -374,7 +374,7 @@ function setGymLang(lang) {
   const btn = document.getElementById('langBtn');
   if (btn) btn.querySelector('.lang-code').textContent = gymLang === 'hi' ? 'हिं' : 'EN';
   closeLangMenu();
-  if (gymLang === 'hi') translateTree(document.body);
+  if (gymLang === 'hi') { if (window.render) render(); translateTree(document.body); }
   else if (window.render) render(); // English wapas asal shabdon mein
   if (gymLang === 'en') {
     // Static HTML wale shabd render se nahi badalte — page dobara load
@@ -417,7 +417,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.documentElement.lang = gymLang;
   const btn = document.getElementById('langBtn');
   if (btn) btn.querySelector('.lang-code').textContent = gymLang === 'hi' ? 'हिं' : 'EN';
-  if (gymLang === 'hi') translateTree(document.body);
+  if (gymLang === 'hi') { if (window.render) render(); translateTree(document.body); }
   langObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
 });
 

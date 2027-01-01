@@ -37,7 +37,7 @@ function trainerPickDay(day) {
   if (!TRAINER_DAYS.some(([k]) => k === day)) return;
   trainerSelectedDay = day === todayKeyIST() ? null : day;
   trainerOpenEx = null;
-  renderTrainer();
+  renderTrainer(true);
 }
 function trainerIsToday() { return !trainerSelectedDay || trainerSelectedDay === todayKeyIST(); }
 function trainerVideoSpeed(rate) {
@@ -125,7 +125,7 @@ function openTrainer() {
   trainerOpenEx = null;
   showSection('trainer');
   byId('trainer').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-  renderTrainer();
+  renderTrainer(true);
 }
 function trainerLastSet(name) {
   const sets = trainerData().sets.filter(x => x.ex === name);
@@ -189,14 +189,14 @@ async function trainerPickLevel(level) {
       if (d.trainer) S.trainer = d.trainer;
     } catch (e) { toastMsg(e.message, false); }
   }
-  renderTrainer();
+  renderTrainer(true);
 }
 async function trainerStartWorkout() {
   if (!trainerIsToday()) return;
   try {
     const d = await api({ action: 'trainerTaskStart', level: trainerLevel() });
     if (d.trainer) S.trainer = d.trainer;
-    renderTrainer();
+    renderTrainer(true);
     toastMsg('Workout started. All the best!');
   } catch (e) { toastMsg(e.message, false); }
 }
@@ -207,7 +207,7 @@ async function trainerTaskDone(name, done) {
     const d = await api({ action: 'trainerTaskDone', level: plan.level, ex: name, done, total: plan.tasks.length });
     if (d.trainer) S.trainer = d.trainer;
     buzzTick();
-    renderTrainer();
+    renderTrainer(true);
     const td = trainerData().taskDay;
     if (done && td && td.finishedAt) toastMsg('Workout complete. Well done!');
     else if (done) toastMsg('Task done. Keep going!');
@@ -452,12 +452,12 @@ function trainerToggleAnim() {
   if (btn) btn.textContent = trainerAnim.playing ? 'Pause' : 'Play';
 }
 
-function renderTrainer() {
+function renderTrainer(force) {
   const box = byId('trainerBox');
   if (!box || !S) return;
   // Typing ke beech 25s refresh form na udaye.
   const ae = document.activeElement;
-  if (ae && box.contains(ae) && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ae.tagName)) return;
+  if (!force && ae && box.contains(ae) && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ae.tagName)) return;
   const today = todayKeyIST();
   const selected = trainerSelectedDay || today;
   const isToday = selected === today;
@@ -569,7 +569,7 @@ function renderTrainer() {
 }
 function trainerToggleGuide(name) {
   trainerOpenEx = trainerOpenEx === name ? null : name;
-  renderTrainer();
+  renderTrainer(true);
 }
 async function trainerSaveSet(name) {
   if (!trainerIsToday()) return;
@@ -579,7 +579,7 @@ async function trainerSaveSet(name) {
   try {
     const d = await api({ action: 'trainerSetAdd', ex: name, weight, reps });
     if (d.trainer) S.trainer = d.trainer;
-    renderTrainer();
+    renderTrainer(true);
     toastMsg('Set saved. Rest well, then next set.');
   } catch (e) { toastMsg(e.message, false); }
 }
@@ -587,7 +587,7 @@ async function trainerDeleteSet(id) {
   try {
     const d = await api({ action: 'trainerSetDelete', id });
     if (d.trainer) S.trainer = d.trainer;
-    renderTrainer();
+    renderTrainer(true);
   } catch (e) { toastMsg(e.message, false); }
 }
 let waterSaveTimer = null, waterSaving = false, waterQueuedGlasses = null, waterConfirmedGlasses = null;
@@ -635,7 +635,7 @@ async function saveTrainerWater() {
       saveTrainerWater.retried = false;
       waterQueuedGlasses = null;
       if (S.trainer && S.trainer.water) S.trainer.water.glasses = waterConfirmedGlasses || 0;
-      renderTrainer();
+      renderTrainer(true);
       toastMsg('Water count could not be saved. Please check your internet and tap again.', false);
     }
   } finally {

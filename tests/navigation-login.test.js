@@ -38,3 +38,8 @@ test('app/app2 versions stay in sync with service worker', () => {
     assert.equal(inIndex[1], inSw[1], file);
   }
 });
+test('menu tabs only on menu page', () => {
+  const css = readFileSync(new URL('../style3.css', import.meta.url), 'utf8');
+  assert.match(css, /body:not\(\.page-menu\) #tabs\{display:none!important\}/);
+  assert.match(app2, /MENU_SECTIONS\.includes\(id\)\?'page-menu':id==='profile'\?'page-profile':'page-section'/);
+});
