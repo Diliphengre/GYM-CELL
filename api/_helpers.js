@@ -51,8 +51,9 @@ const normalizeEtag = v => {
   if (x.length >= 2 && x.startsWith('"') && x.endsWith('"')) x = x.slice(1, -1);
   return x || null;
 };
-function setStateMeta(state, etag, base, exists) {
-  const meta = { __etag: normalizeEtag(etag), __base: base, __exists: !!exists };
+function setStateMeta(state, etag, base, exists, baseVersion) {
+  const meta = { __etag: normalizeEtag(etag), __base: base, __exists: !!exists,
+    __baseVersion: Number(baseVersion ?? (base && typeof base === 'object' ? base._version : 0)) || 0 };
   for (const [k, v] of Object.entries(meta))
     Object.defineProperty(state, k, { value: v, writable: true, configurable: true, enumerable: false });
 }
@@ -163,7 +164,8 @@ async function maybeDailyBackup(state) {
   if (lastBackupDay === day) return;
   try {
     const bk = 'gym-cell/backup-' + day + '.json';
-    const existing = await get(bk, { access: 'private', useCache: false }).catch(() => null);
+    const existingPage = await list({ prefix: bk, limit: 1 }).catch(() => null);
+    const existing = existingPage && (existingPage.blobs || []).some(b => b.pathname === bk);
     if (!existing) {
       await put(bk, JSON.stringify(sanitizeBackup(state)),
         { access: 'private', allowOverwrite: false, contentType: 'application/json', ttlDays: 14 });
@@ -200,11 +202,11 @@ async function loadRaw() {
   // Join Window (Dilip, 2026-12-30): shuruaat mein OFF — purane data
   // mein joinOpen na ho to band hi rahega, Admin ON kare tab khulega.
   state.settings = { whatsappLink: '', joinOpen: false, joinChangedBy: '', joinChangedAt: '', ...(parsed.settings || {}) };
-  return { state, etag: (r.blob && r.blob.etag) || null, exists: true };
+  return { state, etag: (r.blob && r.blob.etag) || null, exists: true, text };
 }
 async function load() {
-  const { state, etag, exists } = await loadRaw();
-  setStateMeta(state, etag, cloneJson(state), exists);
+  const { state, etag, exists, text } = await loadRaw();
+  setStateMeta(state, etag, text || JSON.stringify(state), exists, state._version);
   const pruned = prunePhotos(state);
   if (pruned.changed) await save(state);
   if (pruned.paths.length) await deleteBlobs(pruned.paths);
@@ -254,7 +256,7 @@ const isConflictError = e => !!e && (e.name === 'BlobPreconditionFailedError' ||
 async function save(state) {
   await maybeDailyBackup(state);
   for (let attempt = 0; attempt < 10; attempt++) {
-    const baseVersion = Number(state.__base && state.__base._version) || 0;
+    const baseVersion = Number(state.__baseVersion) || 0;
     state._version = baseVersion + 1;
     const body = JSON.stringify(state);
     const opts = { access: 'private', allowOverwrite: true, contentType: 'application/json', cacheControlMaxAge: 0 };
@@ -263,12 +265,12 @@ async function save(state) {
     else {
       // No ETag available (old SDK): re-read and merge if it changed.
       const fresh = await loadRaw();
-      if (!eqJson(fresh.state, state.__base)) {
+      if (JSON.stringify(fresh.state) !== state.__base) {
         if (attempt === 9) break;
-        const merged = mergeState3(state.__base || empty(), cloneJson(state), fresh.state);
+        const merged = mergeState3(state.__base ? JSON.parse(state.__base) : empty(), cloneJson(state), fresh.state);
         for (const k of Object.keys(state)) delete state[k];
         Object.assign(state, merged);
-        setStateMeta(state, fresh.etag, cloneJson(fresh.state), fresh.exists);
+        setStateMeta(state, fresh.etag, fresh.text || JSON.stringify(fresh.state), fresh.exists, fresh.state._version);
         continue;
       }
     }
@@ -279,7 +281,7 @@ async function save(state) {
         if (isConflictError(e) || !state.__exists) throw e;
         result = await put(PATH, body, opts); // one transient retry
       }
-      setStateMeta(state, (result && result.etag) || state.__etag, cloneJson(state), true);
+      setStateMeta(state, (result && result.etag) || state.__etag, body, true, state._version);
       return state;
     } catch (e) {
       const alreadyExists = !state.__exists && /already exists|overwrite/i.test(String(e && e.message || ''));
@@ -287,10 +289,10 @@ async function save(state) {
       if (attempt === 9) break;
       await new Promise(r => setTimeout(r, 40 + Math.floor(Math.random() * 160)));
       const fresh = await loadRaw();
-      const merged = mergeState3(state.__base || empty(), cloneJson(state), fresh.state);
+      const merged = mergeState3(state.__base ? JSON.parse(state.__base) : empty(), cloneJson(state), fresh.state);
       for (const k of Object.keys(state)) delete state[k];
       Object.assign(state, merged);
-      setStateMeta(state, fresh.etag, cloneJson(fresh.state), fresh.exists);
+      setStateMeta(state, fresh.etag, fresh.text || JSON.stringify(fresh.state), fresh.exists, fresh.state._version);
     }
   }
   const err = new Error('Data changed at the same time. Please try again.');
