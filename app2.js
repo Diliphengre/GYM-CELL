@@ -827,12 +827,13 @@ window.syncPageLens=syncPageLens;
  pill.addEventListener('pointerdown',e=>{
   if(!e.isPrimary||(e.pointerType==='mouse'&&e.button!==0))return;
   pid=e.pointerId;startX=e.clientX;startIdx=navIndexNow();curIdx=startIdx;dragging=false;
-  try{pill.setPointerCapture(pid)}catch(err){}
+  // PC fix: pointer capture turant lene se mouse click button tak
+  // nahi pahunchta tha. Capture sirf drag shuru hone par lo.
  });
  pill.addEventListener('pointermove',e=>{
   if(e.pointerId!==pid)return;
   const dx=e.clientX-startX;
-  if(!dragging&&Math.abs(dx)>7){dragging=true;pill.classList.add('dragging')}
+  if(!dragging&&Math.abs(dx)>7){dragging=true;pill.classList.add('dragging');try{pill.setPointerCapture(pid)}catch(err){}}
   if(!dragging)return;
   e.preventDefault();
   curIdx=idxFromClientX(e.clientX);
@@ -948,6 +949,36 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
  showSection(b.dataset.t);
  window.scrollTo({top:0,behavior:'smooth'});
  const nav=$('tabs');nav.scrollTo({left:b.offsetLeft-nav.clientWidth/2+b.clientWidth/2,behavior:'smooth'})});
+// PC/desktop Menu tabs (Dilip, 2027-01-01): mouse wheel se horizontal
+// scroll + drag karke scroll, taki Feedback tak aaram se pahunche.
+// Mobile swipe waisa hi hai; drag ke baad galti se tab click nahi hota.
+(function initTabsDesktopScroll(){
+ const nav=$('tabs');if(!nav)return;
+ nav.addEventListener('wheel',e=>{
+  if(nav.scrollWidth<=nav.clientWidth+4)return;
+  const d=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;
+  if(!d)return;
+  e.preventDefault();nav.scrollLeft+=d;
+ },{passive:false});
+ let down=false,startX=0,startLeft=0,moved=false;
+ nav.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='mouse'||e.button!==0)return;
+  down=true;moved=false;startX=e.clientX;startLeft=nav.scrollLeft;
+ });
+ nav.addEventListener('pointermove',e=>{
+  if(!down)return;
+  const dx=e.clientX-startX;
+  if(Math.abs(dx)>6){moved=true;nav.classList.add('drag-scroll')}
+  if(moved){e.preventDefault();nav.scrollLeft=startLeft-dx}
+ });
+ const end=()=>{down=false;nav.classList.remove('drag-scroll');
+  if(moved)setTimeout(()=>{moved=false},80)};
+ nav.addEventListener('pointerup',end);
+ nav.addEventListener('pointercancel',end);
+ nav.addEventListener('click',e=>{
+  if(moved){e.preventDefault();e.stopPropagation()}
+ },true);
+})();
 $('fBatch').onchange=render;$('fShift').onchange=render;
 $('rBatch').onchange=render;$('rSearch').oninput=render;
 (async()=>{try{S=await api();

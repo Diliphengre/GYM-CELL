@@ -47,3 +47,14 @@ body.swipe-end-prev main{animation:pageSwipeEndPrev .30s ease}
  .page-lens,.page-pill button{transition:none!important}
  .page-pill button.lens-preview{transform:none}
 }
+
+/* PC/desktop (Dilip, 2027-01-01): badi screen par saare 9 Menu tabs
+   ek saath fit — Feedback tak scroll ki zaroorat hi nahi. Chhoti
+   PC window par mouse wheel / drag scroll kaam karta hai. */
+#tabs{cursor:grab}
+#tabs.drag-scroll{cursor:grabbing}
+#tabs.drag-scroll button{pointer-events:none}
+@media (min-width:900px){
+ body.page-menu #tabs{max-width:1120px}
+ #tabs button{flex:1 1 0;min-width:0;padding:8px 4px}
+}
