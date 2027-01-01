@@ -1036,7 +1036,7 @@ function downloadPoster(){
 // app-specific deep link carries pa/pn/cu/tn prefilled, amount is
 // entered in the chosen app. QR scan uses the same generic UPI link
 // encoded in the theme photo-dot QR image.
-const COFFEE_UPI_LINK = 'upi://pay?pa=bhooramistrii@axl&pn=Dilip%20Hengre&cu=INR&tn=GYM%20CELL%20Project%20Support';
+const COFFEE_UPI_LINK = 'upi://pay?pa=paytm.s27wx4z@pty&pn=Paytm&tn=Verified%20Paytm%20Merchant';
 function toggleCoffeeFallback(){
   const box = document.getElementById('coffeeFallback');
   const btn = document.querySelector('.coffee-fallback-btn');
@@ -1069,7 +1069,7 @@ document.addEventListener('keydown', function(e){
 });
 async function copyCoffeeUpi(){
   try {
-    await navigator.clipboard.writeText('bhooramistrii@axl');
-    show('✅ UPI ID copied: bhooramistrii@axl');
-  } catch (e) { show('Copy this UPI ID: bhooramistrii@axl'); }
+    await navigator.clipboard.writeText('paytm.s27wx4z@pty');
+    show('✅ UPI ID copied: paytm.s27wx4z@pty');
+  } catch (e) { show('Copy this UPI ID: paytm.s27wx4z@pty'); }
 }

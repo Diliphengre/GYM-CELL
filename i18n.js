@@ -550,6 +550,6 @@ Object.assign(HI, {
   'Hide QR': 'QR छिपाएँ',
   'Tap QR to pay': 'भुगतान के लिए QR पर टैप करें',
   'Copy UPI ID': 'UPI ID कॉपी करें',
-  '✅ UPI ID copied: bhooramistrii@axl': '✅ UPI ID कॉपी हो गई: bhooramistrii@axl',
-  'Copy this UPI ID: bhooramistrii@axl': 'यह UPI ID कॉपी करें: bhooramistrii@axl'
+  '✅ UPI ID copied: paytm.s27wx4z@pty': '✅ UPI ID कॉपी हो गई: paytm.s27wx4z@pty',
+  'Copy this UPI ID: paytm.s27wx4z@pty': 'यह UPI ID कॉपी करें: paytm.s27wx4z@pty'
 });
