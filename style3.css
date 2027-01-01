@@ -83,7 +83,7 @@
 button,a{touch-action:manipulation}
 button:active,a.coffee-btn:active{transition:none}
 section,.contact-always,.dash-card{-webkit-backdrop-filter:blur(14px) saturate(150%);backdrop-filter:blur(14px) saturate(150%)}
-nav,.page-pill{-webkit-backdrop-filter:blur(16px) saturate(160%);backdrop-filter:blur(16px) saturate(160%)}
+#tabs,.page-pill{-webkit-backdrop-filter:blur(16px) saturate(160%);backdrop-filter:blur(16px) saturate(160%)}
 .pin-key:active{transform:scale(.94);background:rgba(255,217,122,.28)}
 .tr-water .btn:active{transform:scale(.92)}
 

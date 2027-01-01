@@ -22,9 +22,9 @@ main{max-width:760px;margin:0 auto;padding:16px 14px 90px;animation:fadeUp .55s 
 @keyframes pulseBtn{0%,100%{box-shadow:0 8px 26px rgba(20,200,100,.45),0 0 0 0 rgba(30,215,96,.5)}50%{box-shadow:0 8px 34px rgba(20,200,100,.65),0 0 0 10px rgba(30,215,96,0)}}
 #markBtn:active{transform:scale(.985)}
 .hint{text-align:center;color:var(--muted);font-size:13px;margin:10px 4px 0;text-shadow:0 1px 6px #000}
-nav{display:flex;gap:8px;overflow:auto;padding:16px 2px 6px;scrollbar-width:none}nav::-webkit-scrollbar{display:none}
-nav button{flex:1;white-space:nowrap;padding:11px 15px;border-radius:999px;border:1px solid var(--line);background:rgba(24,18,23,.88);color:var(--ink);font-weight:800;cursor:pointer;backdrop-filter:blur(8px)}
-nav button.on{background:linear-gradient(135deg,#c21427,#7a1020);color:#fff;border-color:#ff5a66;box-shadow:0 6px 20px rgba(225,29,46,.5)}
+#tabs{display:flex;gap:8px;overflow:auto;padding:16px 2px 6px;scrollbar-width:none}#tabs::-webkit-scrollbar{display:none}
+#tabs button{flex:1;white-space:nowrap;padding:11px 15px;border-radius:999px;border:1px solid var(--line);background:rgba(24,18,23,.88);color:var(--ink);font-weight:800;cursor:pointer;backdrop-filter:blur(8px)}
+#tabs button.on{background:linear-gradient(135deg,#c21427,#7a1020);color:#fff;border-color:#ff5a66;box-shadow:0 6px 20px rgba(225,29,46,.5)}
 section{display:none;background:var(--glass);border:1px solid var(--line);border-radius:18px;padding:19px;margin-top:12px;box-shadow:0 16px 40px rgba(0,0,0,.55);backdrop-filter:blur(12px)}
 section.on{display:block;animation:fadeUp .4s ease both}
 .contact-always{display:block;background:var(--glass);border:1px solid var(--line);border-radius:18px;padding:19px;margin-top:12px;box-shadow:0 16px 40px rgba(0,0,0,.55);backdrop-filter:blur(12px)}
@@ -97,9 +97,9 @@ section,.contact-always{border-radius:28px}
 .stat b{color:#ff6b76}
 .card{background:linear-gradient(150deg,rgba(255,255,255,.11),rgba(255,255,255,.035) 45%,rgba(255,255,255,.06));border:1px solid rgba(255,255,255,.20);border-radius:20px;box-shadow:inset 0 1px 0 rgba(255,255,255,.30),0 10px 26px rgba(0,0,0,.32)}
 /* Sticky glass tab bar, Apple-style floating pill */
-nav{position:sticky;top:10px;z-index:60;padding:8px;margin:16px 0 4px;border-radius:999px;background:rgba(24,16,24,.78);border:1px solid rgba(255,255,255,.24);box-shadow:inset 0 1px 0 rgba(255,255,255,.36),0 14px 34px rgba(0,0,0,.45)}
-nav button{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.28)}
-nav button.on{background:linear-gradient(150deg,rgba(255,110,120,.85),rgba(193,20,39,.82) 55%,rgba(122,16,32,.85));border-color:rgba(255,255,255,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 8px 22px rgba(225,29,46,.45)}
+#tabs{position:sticky;top:10px;z-index:60;padding:8px;margin:16px 0 4px;border-radius:999px;background:rgba(24,16,24,.78);border:1px solid rgba(255,255,255,.24);box-shadow:inset 0 1px 0 rgba(255,255,255,.36),0 14px 34px rgba(0,0,0,.45)}
+#tabs button{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.28)}
+#tabs button.on{background:linear-gradient(150deg,rgba(255,110,120,.85),rgba(193,20,39,.82) 55%,rgba(122,16,32,.85));border-color:rgba(255,255,255,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 8px 22px rgba(225,29,46,.45)}
 /* Glass inputs + pill buttons */
 input,select,textarea{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.24);border-radius:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 2px 8px rgba(0,0,0,.25)}
 input:focus,select:focus,textarea:focus{outline:2px solid rgba(255,255,255,.65);border-color:rgba(255,255,255,.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 0 0 4px rgba(225,29,46,.28)}
@@ -121,8 +121,8 @@ a.principal-card img{border:2px solid rgba(255,255,255,.5);box-shadow:0 0 0 4px 
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
 section,.contact-always{background:linear-gradient(150deg,rgba(255,255,255,.15),rgba(255,255,255,.05) 42%,rgba(255,255,255,.08)),rgba(30,20,30,.52);-webkit-backdrop-filter:blur(22px) saturate(170%);backdrop-filter:blur(22px) saturate(170%)}
 .stat{background:linear-gradient(150deg,rgba(255,255,255,.17),rgba(255,255,255,.05) 45%,rgba(255,255,255,.09)),rgba(52,16,26,.48);-webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%)}
-nav{background:rgba(28,18,28,.50);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%)}
-nav button{-webkit-backdrop-filter:blur(10px) saturate(160%);backdrop-filter:blur(10px) saturate(160%)}
+#tabs{background:rgba(28,18,28,.50);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%)}
+#tabs button{-webkit-backdrop-filter:blur(10px) saturate(160%);backdrop-filter:blur(10px) saturate(160%)}
 header .tagline{-webkit-backdrop-filter:blur(14px) saturate(170%);backdrop-filter:blur(14px) saturate(170%)}
 #markBtn{-webkit-backdrop-filter:blur(14px) saturate(170%);backdrop-filter:blur(14px) saturate(170%)}
 .btn{-webkit-backdrop-filter:blur(12px) saturate(160%);backdrop-filter:blur(12px) saturate(160%)}
@@ -134,12 +134,12 @@ header .tagline{-webkit-backdrop-filter:blur(14px) saturate(170%);backdrop-filte
    Page gets extra bottom padding so Contact cards + footer stay clear. */
 main{padding-bottom:26px}
 footer{padding-bottom:calc(132px + env(safe-area-inset-bottom,0px))}
-nav{position:fixed;left:12px;right:12px;top:auto;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:80;max-width:736px;margin:0 auto;padding:8px;gap:6px;border-radius:999px;background:rgba(24,16,24,.82);border:1px solid rgba(255,255,255,.26);box-shadow:inset 0 1px 0 rgba(255,255,255,.40),inset 0 -1px 0 rgba(255,255,255,.07),0 20px 46px rgba(0,0,0,.55);overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
-nav button{flex:0 0 auto;min-width:66px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 12px;border-radius:999px;font-size:10.5px;font-weight:800;letter-spacing:.2px;color:var(--muted)}
-nav button .ic{font-size:19px;line-height:1.15}
-nav button.on{color:#fff}
+#tabs{position:fixed;left:12px;right:12px;top:auto;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:80;max-width:736px;margin:0 auto;padding:8px;gap:6px;border-radius:999px;background:rgba(24,16,24,.82);border:1px solid rgba(255,255,255,.26);box-shadow:inset 0 1px 0 rgba(255,255,255,.40),inset 0 -1px 0 rgba(255,255,255,.07),0 20px 46px rgba(0,0,0,.55);overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
+#tabs button{flex:0 0 auto;min-width:66px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 12px;border-radius:999px;font-size:10.5px;font-weight:800;letter-spacing:.2px;color:var(--muted)}
+#tabs button .ic{font-size:19px;line-height:1.15}
+#tabs button.on{color:#fff}
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
-nav{background:rgba(28,18,28,.52);-webkit-backdrop-filter:blur(26px) saturate(185%);backdrop-filter:blur(26px) saturate(185%)}
+#tabs{background:rgba(28,18,28,.52);-webkit-backdrop-filter:blur(26px) saturate(185%);backdrop-filter:blur(26px) saturate(185%)}
 }
 /* ===== Life effects: animated background + icons — 2026-12-29 =====
    Transform/opacity only, so scroll stays smooth and battery use is low.
@@ -175,17 +175,17 @@ header .tagline{animation:tagGlow 4.5s ease-in-out infinite}
 @keyframes statPop{0%{transform:scale(1)}40%{transform:scale(1.28)}100%{transform:scale(1)}}
 /* Shimmer sweep hataya (Dilip, 2026-12-30): card par safed line dikhti thi */
 /* Bottom menu icons: gentle idle float, active icon bounces, tap springs */
-nav button .ic{display:inline-block;transform-origin:50% 85%;animation:iconFloat 3.6s ease-in-out infinite;will-change:transform}
-nav button:nth-child(2) .ic{animation-delay:.35s}nav button:nth-child(3) .ic{animation-delay:.7s}
-nav button:nth-child(4) .ic{animation-delay:1.05s}nav button:nth-child(5) .ic{animation-delay:1.4s}
-nav button:nth-child(6) .ic{animation-delay:1.75s}nav button:nth-child(7) .ic{animation-delay:2.1s}
-nav button:nth-child(8) .ic{animation-delay:2.45s}nav button:nth-child(9) .ic{animation-delay:2.8s}
-nav button.on .ic{animation:iconBounce 2.3s ease-in-out infinite}
+#tabs button .ic{display:inline-block;transform-origin:50% 85%;animation:iconFloat 3.6s ease-in-out infinite;will-change:transform}
+#tabs button:nth-child(2) .ic{animation-delay:.35s}#tabs button:nth-child(3) .ic{animation-delay:.7s}
+#tabs button:nth-child(4) .ic{animation-delay:1.05s}#tabs button:nth-child(5) .ic{animation-delay:1.4s}
+#tabs button:nth-child(6) .ic{animation-delay:1.75s}#tabs button:nth-child(7) .ic{animation-delay:2.1s}
+#tabs button:nth-child(8) .ic{animation-delay:2.45s}#tabs button:nth-child(9) .ic{animation-delay:2.8s}
+#tabs button.on .ic{animation:iconBounce 2.3s ease-in-out infinite}
 @keyframes iconBounce{0%,100%{transform:translateY(0) scale(1.12)}30%{transform:translateY(-4px) scale(1.18)}55%{transform:translateY(0) scale(1.08)}72%{transform:translateY(-2px) scale(1.14)}}
-nav button.tap .ic{animation:iconSpring .52s cubic-bezier(.2,1.8,.35,1) both}
+#tabs button.tap .ic{animation:iconSpring .52s cubic-bezier(.2,1.8,.35,1) both}
 @keyframes iconSpring{0%{transform:scale(.72) translateY(2px)}45%{transform:scale(1.32) translateY(-5px)}72%{transform:scale(.94) translateY(0)}100%{transform:scale(1.12) translateY(0)}}
-nav button{transition:transform .28s cubic-bezier(.2,1.6,.4,1),background .25s ease,color .25s ease}
-nav button:active{transform:scale(.93)}
+#tabs button{transition:transform .28s cubic-bezier(.2,1.6,.4,1),background .25s ease,color .25s ease}
+#tabs button:active{transform:scale(.93)}
 /* Section change: smooth fade-slide; buttons spring a little on tap */
 section.on{animation:sectionIn .46s cubic-bezier(.22,1,.36,1) both}
 @keyframes sectionIn{from{opacity:0;transform:translateY(16px) scale(.992)}to{opacity:1;transform:none}}
@@ -446,11 +446,11 @@ box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 8px 20px rgba(225,29,46,.4)}
 .photo-pick-row .btn{flex:1;margin-top:0;padding:15px 8px;font-size:15px}
 
 /* Modern SVG menu icons (Instagram/iOS style) — 2026-12-29 night */
-nav button .ic{display:inline-flex;align-items:center;justify-content:center}
-nav button .ic svg{width:23px;height:23px;display:block}
-nav button{color:#cfc4c0}
-nav button.on{color:#fff}
-nav button.on .ic svg{stroke:#ffd97a;fill:rgba(255,217,122,.38);
+#tabs button .ic{display:inline-flex;align-items:center;justify-content:center}
+#tabs button .ic svg{width:23px;height:23px;display:block}
+#tabs button{color:#cfc4c0}
+#tabs button.on{color:#fff}
+#tabs button.on .ic svg{stroke:#ffd97a;fill:rgba(255,217,122,.38);
 filter:drop-shadow(0 0 7px rgba(255,190,80,.85))}
 .top-action .ta-ic{display:inline-flex;align-items:center}
 .top-action .ta-ic svg{width:21px;height:21px;display:block}
