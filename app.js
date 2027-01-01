@@ -118,7 +118,7 @@ function handleSessionRevoked(anonState,showMessage=true){
 }
 async function api(body){
  const retryable=!body||['noticeAdd','noticeEdit','noticeDelete','myCertificate','trainerTaskDone','trainerTaskStart','trainerLevel','trainerBodySave'].includes(body.action);
- for(let attempt=0;attempt<2;attempt++){
+ for(let attempt=0;attempt<4;attempt++){
   try{
    const big=body&&(body.image||body.screenshot||body.pdf);
    const r=await fetchWithTimeout('/api/state',{method:body?'POST':'GET',cache:'no-store',
@@ -134,6 +134,7 @@ async function api(body){
    if(!r.ok){
     // Kabhi-kabhi wala server error: padhne wale kaam ek baar khud dobara
     // try ho jayein (certificate download isi se rukta tha).
+    if(r.status===409&&d.code==='STATE_CONFLICT'&&attempt<3){await new Promise(res=>setTimeout(res,350*(attempt+1)));continue}
     if(retryable&&attempt===0&&r.status>=500){await new Promise(res=>setTimeout(res,900));continue}
     throw new Error(d.error||'Something went wrong. Please try again.');
    }

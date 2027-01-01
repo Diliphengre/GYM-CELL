@@ -44,8 +44,15 @@ const empty = () => ({ _version: 0, adminPinHash: '', adminPinSalt: '', pinChang
 // merged, never a blind overwrite when a change is seen).
 const cloneJson = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 const eqJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const normalizeEtag = v => {
+  if (!v) return null;
+  let x = String(v).trim();
+  if (/^W\//i.test(x)) x = x.slice(2).trim();
+  if (x.length >= 2 && x.startsWith('"') && x.endsWith('"')) x = x.slice(1, -1);
+  return x || null;
+};
 function setStateMeta(state, etag, base, exists) {
-  const meta = { __etag: etag || null, __base: base, __exists: !!exists };
+  const meta = { __etag: normalizeEtag(etag), __base: base, __exists: !!exists };
   for (const [k, v] of Object.entries(meta))
     Object.defineProperty(state, k, { value: v, writable: true, configurable: true, enumerable: false });
 }
@@ -246,7 +253,7 @@ const isConflictError = e => !!e && (e.name === 'BlobPreconditionFailedError' ||
   /precondition|if-?match|etag/i.test(String(e.message || '')));
 async function save(state) {
   await maybeDailyBackup(state);
-  for (let attempt = 0; attempt < 4; attempt++) {
+  for (let attempt = 0; attempt < 10; attempt++) {
     const baseVersion = Number(state.__base && state.__base._version) || 0;
     state._version = baseVersion + 1;
     const body = JSON.stringify(state);
@@ -257,7 +264,7 @@ async function save(state) {
       // No ETag available (old SDK): re-read and merge if it changed.
       const fresh = await loadRaw();
       if (!eqJson(fresh.state, state.__base)) {
-        if (attempt === 3) break;
+        if (attempt === 9) break;
         const merged = mergeState3(state.__base || empty(), cloneJson(state), fresh.state);
         for (const k of Object.keys(state)) delete state[k];
         Object.assign(state, merged);
@@ -272,12 +279,13 @@ async function save(state) {
         if (isConflictError(e) || !state.__exists) throw e;
         result = await put(PATH, body, opts); // one transient retry
       }
-      setStateMeta(state, (result && result.etag) || state.__etag, JSON.parse(body), true);
+      setStateMeta(state, (result && result.etag) || state.__etag, cloneJson(state), true);
       return state;
     } catch (e) {
       const alreadyExists = !state.__exists && /already exists|overwrite/i.test(String(e && e.message || ''));
       if (!isConflictError(e) && !alreadyExists) throw e;
-      if (attempt === 3) break;
+      if (attempt === 9) break;
+      await new Promise(r => setTimeout(r, 40 + Math.floor(Math.random() * 160)));
       const fresh = await loadRaw();
       const merged = mergeState3(state.__base || empty(), cloneJson(state), fresh.state);
       for (const k of Object.keys(state)) delete state[k];
