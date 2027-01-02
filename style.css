@@ -650,9 +650,11 @@ html,body,button,a,input,select,textarea,label{touch-action:manipulation}
 .admin-sec .as-chev{flex:none;color:rgba(255,215,130,.9);font-size:14px;transition:transform .2s ease}
 .admin-sec[open ] .as-chev{transform:rotate(180deg)}
 .admin-sec-body{padding:2px 16px 16px}
+.admin-sec[open] .admin-sec-body{animation:adminSecIn .26s ease}
+@keyframes adminSecIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 .admin-sec-body>h3:first-child{margin-top:4px}
 .admin-sec-body .notif-card{margin:0;padding:0;background:none;border:0;box-shadow:none}
-@media (prefers-reduced-motion:reduce){.admin-sec .as-chev{transition:none}}
+@media (prefers-reduced-motion:reduce){.admin-sec .as-chev{transition:none}.admin-sec[open] .admin-sec-body{animation:none}}
 .admin-sec.danger-sec{margin-top:22px;border-color:rgba(225,29,46,.75);background:linear-gradient(155deg,rgba(225,29,46,.20),rgba(122,16,32,.28) 55%,rgba(40,4,10,.5)),rgba(24,8,12,.5);box-shadow:inset 0 1px 0 rgba(255,150,160,.4),0 10px 28px rgba(225,29,46,.22)}
 .admin-sec.danger-sec>summary{color:#ffb3ba}
 .admin-sec.danger-sec .as-chev{color:#ff8f9a}

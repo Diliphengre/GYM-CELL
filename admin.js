@@ -2,6 +2,7 @@
 let adminBottomOpen=null;
 function toggleAdminBottom(which){
  buzzTick();
+ if(typeof collapseAdminSections==='function')collapseAdminSections();
  adminBottomOpen=adminBottomOpen===which?null:which;
  renderAdmin();
  const el=document.getElementById('adminBottomRow');
@@ -40,8 +41,61 @@ function adminBottomHtml(){
 // order as premium collapsible cards — pending work first and open,
 // then Members, Notices, Maintenance, Equipment, Workout, Gallery,
 // Recent admin actions, and the Notification | Face ID row last.
-const adminSecOpen=new Set(['joinWindow','join','profileReq','complaints','attendance','bugs']);
-function adminSectionToggled(key,open){if(open)adminSecOpen.add(key);else adminSecOpen.delete(key);
+const adminSecOpen=new Set();
+function collapseAdminSections(){
+ adminSecOpen.clear();
+ document.querySelectorAll('#adminBox details.admin-sec[open]').forEach(d=>{d.open=false});
+}
+function closeAdminBottom(){
+ if(!adminBottomOpen)return;
+ adminBottomOpen=null;
+ const row=document.getElementById('adminBottomRow');
+ if(row){
+  row.querySelectorAll('.admin-mini').forEach(b=>{b.classList.remove('open');b.setAttribute('aria-expanded','false');const c=b.querySelector('.am-chev');if(c)c.textContent='▾'});
+  let n=row.nextSibling;
+  while(n&&!(n.nodeType===1&&n.classList&&n.classList.contains('admin-sec'))){const nx=n.nextSibling;if(n.nodeType===1&&(n.classList.contains('notif-card')||n.classList.contains('bio-card')))n.remove();n=nx}
+ }
+}
+function animateAdminSection(det,open,done){
+ const body=det.querySelector('.admin-sec-body');
+ const reduced=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(!body||reduced||!body.animate){det.open=open;if(done)done();return}
+ if(det.dataset.animating)return;
+ det.dataset.animating='1';
+ body.style.boxSizing='border-box';
+ if(open){
+  det.open=true;
+  const h=body.offsetHeight;
+  body.style.overflow='hidden';
+  const a=body.animate([{height:'0px',opacity:0,paddingTop:'0px',paddingBottom:'0px'},{height:h+'px',opacity:1}],{duration:300,easing:'cubic-bezier(.22,.61,.36,1)'});
+  a.onfinish=a.oncancel=()=>{body.style.overflow='';body.style.boxSizing='';delete det.dataset.animating;if(done)done()};
+ }else{
+  const h=body.offsetHeight;
+  body.style.overflow='hidden';
+  const a=body.animate([{height:h+'px',opacity:1},{height:'0px',opacity:0,paddingTop:'0px',paddingBottom:'0px'}],{duration:260,easing:'cubic-bezier(.22,.61,.36,1)'});
+  a.onfinish=a.oncancel=()=>{det.open=false;body.style.overflow='';body.style.boxSizing='';delete det.dataset.animating;if(done)done()};
+ }
+}
+function adminSummaryClick(event,summary){
+ event.preventDefault();
+ const det=summary.parentElement;if(!det||det.dataset.animating)return;
+ buzzTick();
+ const key=det.dataset.key;
+ const anchorTop=summary.getBoundingClientRect().top;
+ const anchorUntil=Date.now()+340;
+ const anchor=()=>{if(Date.now()>anchorUntil)return;const d=summary.getBoundingClientRect().top-anchorTop;if(Math.abs(d)>0.5)window.scrollBy(0,d);requestAnimationFrame(anchor)};
+ requestAnimationFrame(anchor);
+ if(det.open){adminSecOpen.delete(key);animateAdminSection(det,false);return}
+ closeAdminBottom();
+ document.querySelectorAll('#adminBox details.admin-sec[open]').forEach(d=>{
+  if(d!==det){adminSecOpen.delete(d.dataset.key);animateAdminSection(d,false)}
+ });
+ adminSecOpen.clear();adminSecOpen.add(key);
+ animateAdminSection(det,true);
+}
+function adminSectionToggled(key,open){
+ if(open){adminSecOpen.clear();adminSecOpen.add(key)}
+ else adminSecOpen.delete(key);
 }
 function organiseAdminPanel(){
  const box=byId('adminBox');if(!box)return;
@@ -102,9 +156,11 @@ function organiseAdminPanel(){
   const joinOpenBadge=key==='joinWindow'?(((adminData&&adminData.settings)||S.settings||{}).joinOpen===true):null;
   const det=document.createElement('details');
   det.className='admin-sec'+(pending?' has-pending':'')+(key==='danger'?' danger-sec':'');
+  det.dataset.key=key;
   det.open=adminSecOpen.has(key);
   det.setAttribute('ontoggle',"adminSectionToggled('"+key+"',this.open)");
   const sum=document.createElement('summary');
+  sum.setAttribute('onclick','adminSummaryClick(event,this)');
   sum.innerHTML='<span class="as-title">'+esc(g.title)+'</span>'
    +(pending?'<span class="as-badge">'+pending+' pending</span>':fbCount?'<span class="as-badge fb-badge" style="background:#b8860b">'+fbCount+' new</span>':insideNow?'<span class="as-badge" style="background:#1a9e4b">'+insideNow+' inside now</span>':joinOpenBadge!==null?'<span class="as-badge" style="background:'+(joinOpenBadge?'#1a9e4b':'#8a8a8a')+'">'+(joinOpenBadge?'ON':'OFF')+'</span>':'')
    +'<span class="as-chev">▾</span>';

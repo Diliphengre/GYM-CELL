@@ -75,6 +75,7 @@ function lockAdmin(manual){
  ['dangerViewOverlay','imgOverlay'].forEach(id=>{const o=byId(id);if(o)o.classList.remove('open')});
  const dv=byId('dangerViewBody');if(dv)dv.innerHTML='';
  if(window.adminBottomOpen!==undefined)adminBottomOpen=null;
+ if(typeof collapseAdminSections==='function')collapseAdminSections();
  adminAttSearch='';adminAttDate='';joinWindowConfirmed=null;
  const fb=byId('forgotPinBox');if(fb)fb.style.display='none';
  ['forgotCode','forgotNewPin','forgotNewPin2'].forEach(id=>{const el=byId(id);if(el)el.value=''});
@@ -798,6 +799,11 @@ function openProfilePage(){showSection('profile');window.scrollTo({top:0})}
 function openDashSection(id){showSection(id);window.scrollTo({top:0})}
 function showSection(id){
  const target=byId(id);if(!target)return false;
+ const wasAdmin=!!document.querySelector('section#admin.on');
+ if((wasAdmin&&id!=='admin')||id==='admin'){
+  if(typeof collapseAdminSections==='function')collapseAdminSections();
+  if(typeof closeAdminBottom==='function')closeAdminBottom();
+ }
  document.body.classList.remove('page-dashboard','page-menu','page-profile','page-section');
  document.body.classList.add(MENU_SECTIONS.includes(id)?'page-menu':id==='profile'?'page-profile':'page-section');
  const d=byId('pageDashBtn'),m=byId('pageMenuBtn'),pr=byId('pageProfileBtn');
@@ -980,6 +986,7 @@ function openTopSection(id){
 function openAdmin(){
  // PIN screen turant samne: section + scroll pehle, baaki kaam baad mein.
  if(!showSection('admin'))return;
+ if(adminUnlocked&&adminData){try{renderAdmin()}catch(e){console.error('admin collapse render',e)}}
  const adminEl=byId('admin');
  adminEl.scrollIntoView({block:'start',behavior:'auto'});
  if(!adminUnlocked){

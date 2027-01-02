@@ -43,3 +43,12 @@ test('menu tabs only on menu page', () => {
   assert.match(css, /body:not\(\.page-menu\) #tabs\{display:none!important\}/);
   assert.match(app2, /MENU_SECTIONS\.includes\(id\)\?'page-menu':id==='profile'\?'page-profile':'page-section'/);
 });
+test('Admin Panel accordion: one section open, return collapses all', () => {
+  const admin = readFileSync(new URL('../admin.js', import.meta.url), 'utf8');
+  assert.match(admin, /const adminSecOpen=new Set\(\);/);
+  assert.match(admin, /function collapseAdminSections\(\)/);
+  assert.match(admin, /adminSummaryClick\(event,this\)/);
+  assert.match(admin, /querySelectorAll\('#adminBox details\.admin-sec\[open\]'\)/);
+  assert.match(app2, /wasAdmin&&id!=='admin'\)\|\|id==='admin'/);
+  assert.match(app2, /collapseAdminSections\(\)/);
+});
