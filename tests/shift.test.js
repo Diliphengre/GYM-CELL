@@ -43,3 +43,14 @@ test('unknown/legacy shift fails closed for IN with a clear message', () => {
   assert.equal(s.allowed, false);
   assert.match(s.message, /shift is not set correctly/);
 });
+
+test('admin exemption: any time, any shift, even unknown shift', () => {
+  // 02:00 IST (20:30 UTC prev day) — outside both windows
+  assert.equal(attendanceShiftStatus('Morning', at('2027-01-01T20:30:00Z'), { isAdmin: true }).allowed, true);
+  assert.equal(attendanceShiftStatus('Evening', at('2027-01-01T20:30:00Z'), { isAdmin: true }).allowed, true);
+  assert.equal(attendanceShiftStatus('', at('2027-01-01T20:30:00Z'), { isAdmin: true }).allowed, true);
+  assert.equal(attendanceShiftStatus('Morning', at('2027-01-01T20:30:00Z'), { isAdmin: true }).exempt, true);
+  // Member rule unchanged at the same time
+  assert.equal(attendanceShiftStatus('Morning', at('2027-01-01T20:30:00Z')).allowed, false);
+  assert.equal(attendanceShiftStatus('Evening', at('2027-01-01T20:30:00Z'), { isAdmin: false }).allowed, false);
+});

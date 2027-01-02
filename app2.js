@@ -53,7 +53,7 @@ async function submitPin(){
   adminData=await api({action:'adminPinAuth',pin:entered});
   adminPin='';adminToken=adminData.adminToken||'';pinEntry='';pinAttempts=0;adminUnlocked=true;
   byId('adminLock').style.display='none';byId('adminPanelWrap').style.display='';
-  renderPinDots();pinMsg('');armAdminIdle();askAdminWho();
+  renderPinDots();pinMsg('');armAdminIdle();askAdminWho();updateMarkBtn();renderMyAttendance();
   // Heavy Admin DOM builds after the unlock/who screen paints.
   requestAnimationFrame(()=>setTimeout(renderAdmin,0));
  }catch(e){
@@ -84,7 +84,7 @@ function lockAdmin(manual){
  byId('adminPanelWrap').style.display='none';byId('adminLock').style.display='';
  bioAutoTried=false;
  updateAdminBadge();
- renderPinDots();refreshPinPad();refreshWebauthnButton(true);
+ renderPinDots();refreshPinPad();refreshWebauthnButton(true);updateMarkBtn();renderMyAttendance();
  if(manual)toastMsg('🔒 Admin Panel locked.');
 }
 function askAdminWho(){const o=byId('whoOverlay');if(o)o.classList.add('open')}
@@ -211,7 +211,7 @@ function adminFingerprint(){
   adminData=out;adminToken=out.adminToken;adminPin='';pinEntry='';pinAttempts=0;adminUnlocked=true;
   bioSetBusy(false);
   byId('adminLock').style.display='none';byId('adminPanelWrap').style.display='';
-  renderPinDots();pinMsg('');renderAdmin();armAdminIdle();askAdminWho();
+  renderPinDots();pinMsg('');renderAdmin();armAdminIdle();askAdminWho();updateMarkBtn();renderMyAttendance();
  }).catch(e=>{
   bioSetBusy(false);buzzErr();
   const msg=waError(e,false);

@@ -1097,6 +1097,12 @@ const myOpenVisit=()=>me()?openVisit(S.me.id):null;
 // enforces the same rule; EXIT is never blocked by shift timing.
 function shiftWindowStatus(){
  if(!me())return{known:false,allowed:true,message:''};
+ // Admin Panel exemption (Dilip, 2027-01-02): admin ke liye koi fixed
+ // shift nahi — Admin Panel unlocked ho to kabhi bhi IN mark ho sakta
+ // hai (50 m location rule phir bhi lagega; server bhi yahi check karta
+ // hai valid admin session se). Member rule bilkul waisa hi hai.
+ if(adminUnlocked&&adminToken)return{known:true,allowed:true,exempt:true,
+  message:'Admin attendance can be marked at any time. Location must be within 50 m of the gym.'};
  const key=String(S.me.shift||'').trim().toLowerCase();
  const win=key==='morning'?{start:300,end:600,message:'Morning shift attendance is open from 5:00 AM to 10:00 AM.'}
   :key==='evening'?{start:960,end:1320,message:'Evening shift attendance is open from 4:00 PM to 10:00 PM.'}:null;
@@ -1192,7 +1198,7 @@ async function markAttendance(){
  byId('markBtn').textContent='📍 Checking location…';
  navigator.geolocation.getCurrentPosition(async pos=>{
    const prevStreak=streakOfMember(selected);
-   try{const d=await api({action:'attendance',memberId:selected,lat:pos.coords.latitude,lng:pos.coords.longitude,accuracy:pos.coords.accuracy});
+   try{const d=await api({action:'attendance',memberId:selected,lat:pos.coords.latitude,lng:pos.coords.longitude,accuracy:pos.coords.accuracy,...(adminUnlocked&&adminToken?{adminToken}:{})});
      S=d.state;render();toastMsg(cheerInMessage(d.member,prevStreak));
      // Dilip, 2026-12-31: attendance IN hote hi MY TRAINER samne, taki
      // member trainer ki help le sake. Success toast upar dikhta rahega.

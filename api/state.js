@@ -574,7 +574,12 @@ export default async function handler(req, res) {
         }
         // IN: only in the member's own shift window (IST), checked here
         // on the server. EXIT above is never blocked by shift timing.
-        const shiftStatus = attendanceShiftStatus(member.shift, new Date(now));
+        // Admin Panel exemption (Dilip, 2027-01-02): no fixed shift for
+        // admin — a valid Admin Panel session (PIN/Face ID token, never
+        // a bare PIN guess) may mark IN at any time. The 50 m location
+        // check below still applies; members are unchanged.
+        const shiftStatus = attendanceShiftStatus(member.shift, new Date(now),
+          { isAdmin: !!adminSession });
         if (!shiftStatus.allowed) return res.status(400).json({ error: shiftStatus.message });
         // IN: only within the gym radius, checked here on the server.
         if (!hasLoc) return res.status(400).json({ error: 'Location is required to mark IN. Please allow location and try again.' });

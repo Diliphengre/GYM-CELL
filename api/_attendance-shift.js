@@ -3,6 +3,10 @@
 // Evening members from 4:00 PM to 10:00 PM IST. The closing minute is
 // inclusive, so 10:00 AM / 10:00 PM is allowed and the next minute is not.
 // EXIT is handled separately and is never blocked by this helper.
+// Admin Panel exemption (Dilip, 2027-01-02): a valid Admin Panel
+// session has no fixed shift — admin attendance IN is allowed at any
+// time. Members keep their Morning/Evening window exactly as before.
+// The 50 m location rule is separate and still applies to admin IN.
 export const SHIFT_WINDOWS = {
   morning: {
     label: 'Morning',
@@ -35,7 +39,11 @@ export function minutesIST(at = new Date()) {
   return hour * 60 + minute;
 }
 
-export function attendanceShiftStatus(shift, at = new Date()) {
+export function attendanceShiftStatus(shift, at = new Date(), options = {}) {
+  if (options && options.isAdmin) {
+    return { known: true, allowed: true, exempt: true, shift: '',
+      message: 'Admin attendance can be marked at any time.' };
+  }
   const key = normalizeShift(shift);
   if (!key) {
     // Fail closed (audit fix): join/admin-add/profile all require

@@ -43,7 +43,7 @@ Both apps open the live GYM CELL web app full-screen, so every update appears au
 
 ## Attendance
 - There is a big highlighted **Mark Attendance** button.
-- Marking **IN works only within 50 metres of the gym** — the location check happens on the server, so IN cannot be marked from home. Morning shift members can mark IN from **5:00 AM to 10:00 AM IST**, and Evening shift members from **4:00 PM to 10:00 PM IST**. **EXIT can be marked from anywhere at any time while IN**, and if a member leaves the gym area with the app open, the exit is marked automatically.
+- Marking **IN works only within 50 metres of the gym** — the location check happens on the server, so IN cannot be marked from home. Morning shift members can mark IN from **5:00 AM to 10:00 AM IST**, and Evening shift members from **4:00 PM to 10:00 PM IST**. The Admin Panel has no fixed shift — with the Admin Panel unlocked, admin attendance can be marked at any time (the 50-metre location check still applies). **EXIT can be marked from anywhere at any time while IN**, and if a member leaves the gym area with the app open, the exit is marked automatically.
 - Both In and Out options are there, and the time is recorded automatically.
 - If someone stays In for more than 3 hours, an Out reminder appears.
 - Every member has their own QR code, and there is a big QR poster for the gym — scanning it opens the app directly.

@@ -108,6 +108,8 @@ const HI = {
     'सुबह की शिफ़्ट की उपस्थिति सुबह 5:00 बजे से सुबह 10:00 बजे तक लगाई जा सकती है।',
   'Evening shift attendance is open from 4:00 PM to 10:00 PM.':
     'शाम की शिफ़्ट की उपस्थिति शाम 4:00 बजे से रात 10:00 बजे तक लगाई जा सकती है।',
+  'Admin attendance can be marked at any time. Location must be within 50 m of the gym.':
+    'एडमिन की उपस्थिति किसी भी समय लगाई जा सकती है। लोकेशन जिम के 50 मीटर के अंदर होनी चाहिए।',
   'IN works only within 50 m of the gym. EXIT can be marked from anywhere.':
     'इन सिर्फ़ जिम के 50 मीटर के अंदर लगेगा। आउट कहीं से भी लगाया जा सकता है।',
   'Please join and login to see the members list.': 'सदस्यों की सूची देखने के लिए जुड़ें और लॉगिन करें।',
