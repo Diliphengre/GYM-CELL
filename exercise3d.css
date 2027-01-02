@@ -52,3 +52,16 @@
 .ex3d-note a{color:#ffd77a}
 @media(max-width:430px){.ex3d-stage{min-height:390px}.ex3d-stage canvas{height:390px}.ex3d-head h3{font-size:23px}.ex3d-controls{gap:8px;padding:9px}.ex3d-play{width:44px;height:44px}}
 @media(prefers-reduced-motion:reduce){.ex3d-spinner{animation:none}}
+/* Text containment fix (2027-01-02): no label may spill outside its box. */
+.ex3d-card,.ex3d-body,.ex3d-head,.ex3d-head>div,.ex3d-list,.ex3d-item,.ex3d-item-main,.ex3d-controls,.ex3d-now{min-width:0;max-width:100%;box-sizing:border-box}
+.ex3d-card,.ex3d-body,.ex3d-list{width:100%;overflow:hidden}
+.ex3d-list{grid-template-columns:minmax(0,1fr)}
+.ex3d-item{overflow:hidden}
+.ex3d-item-main{flex:1 1 auto;overflow:hidden}
+.ex3d-item-main b,.ex3d-item-main small,.ex3d-head h3,.ex3d-sub,.ex3d-count,.ex3d-note,.ex3d-error{max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
+.ex3d-item-main b,.ex3d-item-main small{overflow:visible;text-overflow:clip;line-height:1.35}
+.ex3d-now b,.ex3d-now small{max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:break-word;overflow:visible;text-overflow:clip;line-height:1.3}
+.ex3d-segment{grid-template-columns:minmax(0,1fr) minmax(0,1fr);max-width:100%;box-sizing:border-box}
+.ex3d-segment button,.ex3d-muscle,.ex3d-mistake{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
+.ex3d-muscles,.ex3d-mistakes{max-width:100%;box-sizing:border-box}
+.ex3d-badge,.ex3d-drag{max-width:calc(50% - 18px);white-space:normal;overflow-wrap:anywhere;text-align:center}
