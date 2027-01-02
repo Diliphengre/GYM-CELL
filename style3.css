@@ -153,3 +153,19 @@ body.page-menu #tabs{bottom:calc(104px + env(safe-area-inset-bottom,0px))!import
  #admin.on{display:block!important}
  #adminLock{display:block}
 }
+
+/* Contact Us organise: teen circular photo upar, neeche ek box me list. */
+.contact-photos{display:flex;justify-content:center;gap:18px;padding:6px 2px 16px}
+.contact-photo{flex:0 1 104px;aspect-ratio:1;border-radius:50%;overflow:hidden;display:block;border:2px solid rgba(255,255,255,.55);box-shadow:0 0 0 4px rgba(255,255,255,.10),0 12px 28px rgba(0,0,0,.45),0 0 26px rgba(255,70,85,.30);transition:transform .18s ease}
+.contact-photo:active{transform:scale(.96)}
+.contact-photo img{width:100%;height:100%;object-fit:cover;display:block;background:#fff}
+.contact-list{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);border-radius:20px;overflow:hidden}
+.contact-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px;color:inherit;text-decoration:none}
+.contact-row+.contact-row{border-top:1px solid rgba(255,255,255,.12)}
+.contact-row .pc-main{min-width:0;display:flex;flex-direction:column}
+.contact-row .pc-name{font-size:16px;font-weight:900;line-height:1.25;overflow-wrap:anywhere}
+.contact-row .pc-post{color:var(--muted);font-size:12.5px;font-weight:700;margin-top:3px;line-height:1.35;overflow-wrap:anywhere}
+.contact-row .pc-phone{flex:0 0 auto;font-weight:800;font-size:13.5px;white-space:nowrap}
+html[data-theme="light"] .contact-list{background:rgba(122,16,32,.04);border-color:rgba(122,16,32,.14)}
+html[data-theme="light"] .contact-row+.contact-row{border-top-color:rgba(122,16,32,.12)}
+@media(max-width:560px){.contact-photos{gap:12px}.contact-photo{flex-basis:92px}.contact-row{flex-direction:column;align-items:flex-start;gap:6px;padding:13px 14px}.contact-row .pc-phone{white-space:normal}}
