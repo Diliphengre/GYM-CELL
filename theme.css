@@ -85,3 +85,82 @@ html[data-theme="light"] h1,html[data-theme="light"] h2,html[data-theme="light"]
 html[data-theme="light"] .muted,html[data-theme="light"] .hint,html[data-theme="light"] .dash-sub,html[data-theme="light"] .tc-sub,html[data-theme="light"] .ex3d-sub,html[data-theme="light"] .ex3d-count,html[data-theme="light"] .coffee-note,html[data-theme="light"] .contact-role,html[data-theme="light"] .contact-phone{color:#4b3a40}
 html[data-theme="light"] #tabs,html[data-theme="light"] .page-pill{background:linear-gradient(145deg,rgba(255,255,255,.82),rgba(255,240,235,.62));border-color:rgba(255,255,255,.78);box-shadow:inset 0 1px 0 #fff,0 24px 58px rgba(74,20,32,.26)}
 html[data-theme="light"] .page-lens{background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(255,226,218,.78));box-shadow:inset 0 1px 0 #fff,inset 0 -1px 0 rgba(122,16,32,.12),0 12px 30px rgba(74,20,32,.22)}
+
+/* Footer credit calligraphy (Dilip, 2027-01-02) */
+.footer-credit{display:inline-block;margin-top:6px;font-size:13px;line-height:1.55}
+.footer-name{display:inline-block;margin:2px 0 -2px;font-family:"Great Vibes","Snell Roundhand","Apple Chancery","Brush Script MT",cursive;font-size:30px;font-weight:400;letter-spacing:.02em;line-height:1.25;color:#ffd97a;text-shadow:0 2px 14px rgba(255,190,70,.28)}
+html[data-theme="light"] .footer-name{color:#12090d;text-shadow:none}
+
+/* Light-mode clear-text audit (Dilip, 2027-01-02): every faint label,
+   muted line and placeholder on a light surface reads dark and clear.
+   White text stays only on coloured/dark surfaces (buttons, badges,
+   trainer hero card, greeting sheet, splash, 3D stage pills). */
+html[data-theme="light"]{--ink:#12090d;--muted:#3a2930}
+html[data-theme="light"] body,html[data-theme="light"] section,html[data-theme="light"] .contact-always,html[data-theme="light"] footer,html[data-theme="light"] .footer-credit{color:#241318;text-shadow:none}
+html[data-theme="light"] .muted,html[data-theme="light"] .hint,html[data-theme="light"] small,html[data-theme="light"] .small,html[data-theme="light"] .dash-sub,html[data-theme="light"] .ex3d-sub,html[data-theme="light"] .ex3d-count,html[data-theme="light"] .ex3d-note,html[data-theme="light"] .coffee-note,html[data-theme="light"] .coffee-how,html[data-theme="light"] .contact-role,html[data-theme="light"] .pc-post,html[data-theme="light"] .chat-row-main span,html[data-theme="light"] .chat-row-time,html[data-theme="light"] .chat-msg-time,html[data-theme="light"] .chat-e2e-note,html[data-theme="light"] .chat-day,html[data-theme="light"] .bug-meta,html[data-theme="light"] .bug-shot-help,html[data-theme="light"] .photo-meta,html[data-theme="light"] .pdf-meta small,html[data-theme="light"] .join-window-desc,html[data-theme="light"] .my-att-note,html[data-theme="light"] .lock-page p,html[data-theme="light"] .profile-row .pr-label,html[data-theme="light"] .wo-role,html[data-theme="light"] .diff-label,html[data-theme="light"] .diff-old,html[data-theme="light"] .diff-same,html[data-theme="light"] .danger-view-meta,html[data-theme="light"] .tr-ex-name small,html[data-theme="light"] .tr-prog small,html[data-theme="light"] .tr-speed-label,html[data-theme="light"] .tr-water-n span,html[data-theme="light"] .bio-btn-sub,html[data-theme="light"] .pin-sub{color:#3a2930}
+html[data-theme="light"] input::placeholder,html[data-theme="light"] textarea::placeholder{color:#5a424c;opacity:1}
+html[data-theme="light"] .dash-label{color:#4a1420}
+html[data-theme="light"] .dash-big{color:#9a4a00;text-shadow:none}
+html[data-theme="light"] .stat b{color:#b30f24;text-shadow:none}
+html[data-theme="light"] .stat span,html[data-theme="light"] .stat small{color:#3a2930}
+html[data-theme="light"] header .lift-letter{color:#8a5a00}
+html[data-theme="light"] h3,html[data-theme="light"] th,html[data-theme="light"] .wo-day,html[data-theme="light"] .ex-sets,html[data-theme="light"] .lb-days{color:#8f0f20}
+html[data-theme="light"] .lb-points{color:#7a4d00}
+html[data-theme="light"] .lb-rank{color:#5c0d18;background:#ffe3e7}
+html[data-theme="light"] .lb-rank.r1{color:#6d4c00;background:#fff0bf}
+html[data-theme="light"] .lb-rank.r2{color:#333a44;background:#e8ecf2}
+html[data-theme="light"] .lb-rank.r3{color:#6d3a12;background:#ffe4c7}
+html[data-theme="light"] .by-line,html[data-theme="light"] .coffee-tap-hint,html[data-theme="light"] .coffee-payment-status,html[data-theme="light"] .pin-msg,html[data-theme="light"] .forgot-admin-pin,html[data-theme="light"] .notif-mini-btn,html[data-theme="light"] .coffee-chooser-cancel,html[data-theme="light"] .ex3d-note a{color:#7a4d00}
+html[data-theme="light"] .coffee-upi,html[data-theme="light"] .pc-phone,html[data-theme="light"] .contact-phone,html[data-theme="light"] .chat-row-main span.chat-preview-unread,html[data-theme="light"] .points-rules-list,html[data-theme="light"] .points-rules-list b{color:#241318}
+html[data-theme="light"] .admin-mini{background:linear-gradient(150deg,rgba(255,255,255,.92),rgba(255,243,238,.82));border-color:rgba(122,16,32,.22);color:#2a1218;box-shadow:inset 0 1px 0 #fff,0 10px 26px rgba(90,35,45,.14)}
+html[data-theme="light"] .admin-mini .am-chev{color:#7a1020}
+html[data-theme="light"] .admin-mini .am-bio .bio-ic,html[data-theme="light"] .bio-pill .bio-ic{color:#8a5a00}
+html[data-theme="light"] .admin-sec .as-chev{color:#8a5a00}
+html[data-theme="light"] .admin-sec.danger-sec{background:linear-gradient(150deg,#fff1f2,#ffe3e7);border-color:rgba(193,20,39,.40);color:#5c0d18}
+html[data-theme="light"] .admin-sec.danger-sec>summary,html[data-theme="light"] .danger-count,html[data-theme="light"] .danger-view-no{color:#8f0f20}
+html[data-theme="light"] .danger-view-sheet{background:rgba(255,250,248,.98);border-color:rgba(193,20,39,.35);color:#2a1218}
+html[data-theme="light"] .pdf-card{background:linear-gradient(150deg,#fff5f2,#ffe9ec);border-color:rgba(193,20,39,.35);color:#2a1218}
+html[data-theme="light"] .diff-new{color:#075c2e}
+html[data-theme="light"] .req-status.approved{color:#075c2e;background:#e7f8ee}
+html[data-theme="light"] .req-status.rejected{color:#8f0f20;background:#ffe9ec}
+html[data-theme="light"] .fb-new{color:#7a4d00}
+html[data-theme="light"] .fb-reply-new,html[data-theme="light"] .notif-on,html[data-theme="light"] .ms-status.safe,html[data-theme="light"] .tr-complete,html[data-theme="light"] .tr-done-tick{color:#075c2e}
+html[data-theme="light"] .ms-status.risk,html[data-theme="light"] .chat-req-banner,html[data-theme="light"] .chat-requests{color:#7a4d00}
+html[data-theme="light"] .chat-new-tag{color:#075c2e;background:#e7f8ee}
+html[data-theme="light"] .chat-tick.sent,html[data-theme="light"] .chat-tick.delivered{color:#5a424c}
+html[data-theme="light"] .chat-tick.seen{color:#067647}
+html[data-theme="light"] .chat-cam-btn{color:#4a1420}
+html[data-theme="light"] .pic-menu{background:rgba(255,252,250,.98);border-color:rgba(122,16,32,.20)}
+html[data-theme="light"] .pic-menu button{color:#2a1218}
+html[data-theme="light"] .pic-menu .pic-menu-delete{color:#b30f24}
+html[data-theme="light"] .join-closed-title{color:#8f0f20}
+html[data-theme="light"] .join-switch-off{color:#3a2930}
+html[data-theme="light"] .tr-chev,html[data-theme="light"] .tr-progress-text,html[data-theme="light"] .tr-timer,html[data-theme="light"] .tr-anim-btn,html[data-theme="light"] .tr-kicker{color:#7a4d00}
+html[data-theme="light"] .tr-undo{color:#4a1420}
+html[data-theme="light"] .tr-del{color:#b30f24}
+html[data-theme="light"] .tr-day{color:#3a2930}
+html[data-theme="light"] .tr-day b{color:#241318}
+html[data-theme="light"] .tr-ex-name{color:#241318}
+html[data-theme="light"] .tr-guide,html[data-theme="light"] .tr-form-note{color:#2a1218}
+html[data-theme="light"] .tr-form-note{border-left-color:#b97d10;background:rgba(255,246,217,.65)}
+html[data-theme="light"] .tr-preview-note{background:#fff6d9;color:#4a3200}
+html[data-theme="light"] .tr-video-head{color:#241318}
+html[data-theme="light"] .tr-video-caption{color:#3a2930}
+html[data-theme="light"] .tr-video-quality{color:#7a4d00}
+html[data-theme="light"] .tr-video-button{color:#2a1218;border-color:rgba(122,16,32,.35);background:#fff}
+html[data-theme="light"] .ex3d-item{color:#241318}
+html[data-theme="light"] .ex3d-now small{color:#3a2930}
+html[data-theme="light"] .ex3d-mistake,html[data-theme="light"] .ex3d-muscle{color:#2a1218;background:#fff;border-color:rgba(122,16,32,.22)}
+html[data-theme="light"] .ex3d-muscle.on{color:#5c0d18;background:#ffe3e7}
+html[data-theme="light"] .ex3d-mistake.on{color:#fff;background:linear-gradient(135deg,#d92d20,#a8071a)}
+html[data-theme="light"] .ex3d-error{color:#8f0f20}
+html[data-theme="light"] #tabs button,html[data-theme="light"] .page-pill button{color:#3a2930}
+html[data-theme="light"] .page-pill button.on{color:#a31224}
+html[data-theme="light"] .page-pill button.lens-preview{color:#8f0f20}
+html[data-theme="light"] .page-profile-initial{color:#7a4d00}
+html[data-theme="light"] a{color:#8f0f20}
+html[data-theme="light"] .btn,html[data-theme="light"] .btn a,html[data-theme="light"] #markBtn,html[data-theme="light"] .coffee-btn,html[data-theme="light"] .trainer-card,html[data-theme="light"] .trainer-card .tc-sub,html[data-theme="light"] .bubble.me,html[data-theme="light"] .chat-msg.me,html[data-theme="light"] .greeting-sheet,html[data-theme="light"] .toast{color:#fff}
+html[data-theme="light"] .trainer-card .tc-sub{color:#ffe9e4}
+html[data-theme="light"] .muted[style*="color"]{color:#3a2930!important}
+html[data-theme="light"] .tag[style*="color"]{color:#7a4d00!important}
+html[data-theme="light"] .trainer-card{background:linear-gradient(135deg,rgba(122,16,32,.94),rgba(194,20,39,.88) 55%,rgba(180,105,20,.82));border-color:rgba(255,217,122,.75);color:#fff}

@@ -1121,26 +1121,21 @@ async function downloadPoster(){
  }catch(e){toastMsg('Poster download failed. Please try again.')}
 }
 
-// Buy Me a Coffee: QR-only flow. Tapping the top button opens the
-// UPI QR section directly below (no payment-link / gateway step).
+// Buy Me a Coffee: QR-only flow. The coffee button itself toggles
+// the UPI QR section directly below (no separate Show/Hide button).
 const COFFEE_UPI_ID = 'paytm.s27wx4z@pty';
 function openCoffeePayment(){
   const box = document.getElementById('coffeeFallback');
-  if (box && box.hidden) toggleCoffeeFallback();
-  if (box) box.scrollIntoView({behavior:'smooth', block:'nearest'});
+  if (!box) return;
+  toggleCoffeeFallback();
+  if (!box.hidden) box.scrollIntoView({behavior:'smooth', block:'nearest'});
 }
 function toggleCoffeeFallback(){
   const box = document.getElementById('coffeeFallback');
-  const btn = document.querySelector('.coffee-fallback-btn');
+  const btn = document.querySelector('.coffee-btn');
   if (!box) return;
   box.hidden = !box.hidden;
-  if (btn) {
-    btn.setAttribute('aria-expanded', String(!box.hidden));
-    const hi = typeof gymLang !== 'undefined' && gymLang === 'hi';
-    btn.textContent = box.hidden
-      ? (hi ? 'QR दिखाएँ' : 'Show QR')
-      : (hi ? 'QR छिपाएँ' : 'Hide QR');
-  }
+  if (btn) btn.setAttribute('aria-expanded', String(!box.hidden));
 }
 function openCoffeeQr(){
   const box = document.getElementById('coffeeQrModal');

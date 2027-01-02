@@ -69,7 +69,7 @@
  .coffee-btn{border:0;font:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 20px;border-radius:999px;background:linear-gradient(135deg,#e0a52e,#c21427);color:#fff!important;font-size:15px;font-weight:900;letter-spacing:.2px;text-decoration:none;box-shadow:0 10px 24px rgba(194,20,39,.35)}
 .coffee-btn:active{transform:scale(.97)}
 .coffee-note{margin:10px auto 8px;max-width:360px;color:#d8c8c4;font-size:12.5px;line-height:1.5;letter-spacing:normal}
-.coffee-fallback-btn,.coffee-copy-btn{border:1px solid rgba(255,217,122,.5);background:rgba(255,255,255,.07);color:#ffd97a;border-radius:999px;padding:7px 14px;font:inherit;font-size:12.5px;font-weight:800;letter-spacing:normal;cursor:pointer}
+.coffee-copy-btn{border:1px solid rgba(255,217,122,.5);background:rgba(255,255,255,.07);color:#ffd97a;border-radius:999px;padding:7px 14px;font:inherit;font-size:12.5px;font-weight:800;letter-spacing:normal;cursor:pointer}
 .coffee-fallback{margin-top:12px}
 .coffee-qr-link{display:inline-block;border:0;background:none;padding:0;cursor:pointer;font:inherit;-webkit-tap-highlight-color:transparent}
 .coffee-qr-link:active{transform:scale(.98)}
@@ -118,9 +118,7 @@ input::selection,textarea::selection,[contenteditable="true"]::selection{backgro
 .coffee-qr-large{margin:4px auto 2px}
 .coffee-qr-large img{width:min(320px,76vw);height:min(320px,76vw)}
 
-/* Coffee layout (Dilip, 2027-01-01): payment button on top,
-   Show QR directly below it. */
-.coffee-show-qr-btn{display:block;margin:12px auto 2px}
+/* Coffee layout: Buy Me a Coffee itself toggles the QR below. */
 .coffee-payment-status{margin:8px auto;max-width:360px;padding:10px 12px;border:1px solid rgba(255,217,122,.45);border-radius:14px;background:rgba(224,165,46,.12);color:#ffe9a8;font-size:13px;font-weight:800;line-height:1.5;letter-spacing:normal}
 
 /* Menu tab bar sirf Menu page par (Dilip screenshot fix): Dashboard,
@@ -155,13 +153,13 @@ body.page-menu #tabs{bottom:calc(104px + env(safe-area-inset-bottom,0px))!import
 }
 
 /* Contact Us: teen circle, har circle ke neeche usi person ki details. */
-.contact-people{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:6px 2px 4px}
-.contact-person{min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;color:inherit;text-decoration:none;padding:14px 8px 12px;border-radius:22px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 14px 30px rgba(0,0,0,.28);backdrop-filter:blur(14px) saturate(1.25);-webkit-backdrop-filter:blur(14px) saturate(1.25);transition:transform .18s ease}
+.contact-people{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:6px 2px 4px;align-items:stretch}
+.contact-person{min-width:0;display:grid;grid-template-rows:auto auto 1fr auto;justify-items:center;text-align:center;color:inherit;text-decoration:none;padding:14px 8px 12px;border-radius:22px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 14px 30px rgba(0,0,0,.28);backdrop-filter:blur(14px) saturate(1.25);-webkit-backdrop-filter:blur(14px) saturate(1.25);transition:transform .18s ease}
 .contact-person:active{transform:scale(.97)}
 .contact-photo{width:min(104px,100%);aspect-ratio:1;border-radius:50%;overflow:hidden;display:block;border:2px solid rgba(255,255,255,.55);box-shadow:0 0 0 4px rgba(255,255,255,.10),0 12px 28px rgba(0,0,0,.45),0 0 26px rgba(255,70,85,.30)}
 .contact-photo img{width:100%;height:100%;object-fit:cover;display:block;background:#fff}
-.contact-person .pc-name{margin-top:12px;font-size:15.5px;font-weight:900;line-height:1.25;overflow-wrap:anywhere}
-.contact-person .pc-post{color:var(--muted);font-size:12px;font-weight:700;margin-top:5px;line-height:1.4;overflow-wrap:anywhere}
-.contact-person .pc-phone{margin-top:8px;font-weight:850;font-size:12.5px;line-height:1.35;overflow-wrap:anywhere}
+.contact-person .pc-name{width:100%;margin-top:12px;font-size:clamp(10px,1.55vw,15.5px);font-weight:900;line-height:1.25;white-space:nowrap;letter-spacing:-.25px}
+.contact-person .pc-post{width:100%;min-height:3.9em;display:flex;align-items:flex-start;justify-content:center;color:var(--muted);font-size:12px;font-weight:700;margin-top:5px;line-height:1.3;overflow-wrap:anywhere}
+.contact-person .pc-phone{width:100%;margin-top:8px;font-weight:850;font-size:clamp(9px,1.35vw,12.5px);line-height:1.35;white-space:nowrap;letter-spacing:-.2px}
 html[data-theme="light"] .contact-person{background:rgba(255,255,255,.42);border-color:rgba(122,16,32,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 14px 30px rgba(80,35,45,.14)}
-@media(max-width:560px){.contact-people{gap:8px}.contact-person{padding:11px 5px 10px;border-radius:18px}.contact-photo{width:min(86px,100%)}.contact-person .pc-name{font-size:13px;margin-top:9px}.contact-person .pc-post{font-size:10.5px}.contact-person .pc-phone{font-size:10.5px}}
+@media(max-width:560px){.contact-always{padding-left:10px;padding-right:10px}.contact-people{gap:6px;padding-left:0;padding-right:0}.contact-person{padding:11px 3px 10px;border-radius:18px}.contact-photo{width:min(82px,100%)}.contact-person .pc-name{font-size:clamp(7.8px,2.32vw,10.5px);margin-top:9px;letter-spacing:-.45px}.contact-person .pc-post{min-height:4.2em;font-size:10px;line-height:1.28}.contact-person .pc-phone{font-size:clamp(7.8px,2.28vw,9.8px);letter-spacing:-.35px}}
