@@ -21,7 +21,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="GYM CELL">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script>/* Android app WebView marker (UA token GymCellApp): set before CSS paints so style.css can scope its splash/header animation exception to the app only. */if(/GymCellApp/i.test(navigator.userAgent))document.documentElement.classList.add('gymcell-app');try{if(localStorage.getItem('gymcell-theme')==='light')document.documentElement.setAttribute('data-theme','light')}catch(e){}</script><link rel="stylesheet" href="style.css?v=70"><link rel="stylesheet" href="style2.css?v=66"><link rel="stylesheet" href="style3.css?v=84"><link rel="stylesheet" href="exercise3d.css?v=3"><link rel="stylesheet" href="effects.css?v=1"><link rel="stylesheet" href="theme.css?v=2"><script>/* Early-tap queue: defer scripts load hone se pehle Admin/Login/nav
+<script>/* Android app WebView marker (UA token GymCellApp): set before CSS paints so style.css can scope its splash/header animation exception to the app only. */if(/GymCellApp/i.test(navigator.userAgent))document.documentElement.classList.add('gymcell-app');try{if(localStorage.getItem('gymcell-theme')==='light')document.documentElement.setAttribute('data-theme','light')}catch(e){}</script><link rel="stylesheet" href="style.css?v=70"><link rel="stylesheet" href="style2.css?v=66"><link rel="stylesheet" href="style3.css?v=85"><link rel="stylesheet" href="exercise3d.css?v=3"><link rel="stylesheet" href="effects.css?v=1"><link rel="stylesheet" href="theme.css?v=3"><script>/* Early-tap queue: defer scripts load hone se pehle Admin/Login/nav
 tap dead nahi hoga. Screen turant badlegi, asal function ready hote hi
 queue chalegi. */(function(){var q=[];window.__gymQueue=q;window.__gymCoreReady=false;
 function show(id){var menu=['attendance','members','leaderboardTab','records','workout','maintenance','equipment','notices','more'];document.body.classList.remove('page-dashboard','page-menu','page-profile','page-section');document.body.classList.add(menu.indexOf(id)>=0?'page-menu':id==='profile'?'page-profile':'page-section');document.querySelectorAll('section').forEach(function(s){s.classList.toggle('on',s.id===id)});var el=document.getElementById(id);if(el)el.scrollIntoView({block:'start'})}
@@ -278,15 +278,10 @@ setTimeout(function(){if(window.__gymCoreReady)return;try{var k='gymcell-boot-re
 </div></section>
 
 <div class="contact-always" id="contactUs"><h2>Contact Us</h2>
-<div class="contact-photos">
-<a class="contact-photo" href="tel:+919929094165" aria-label="Call Dr. Anoop Singh Gurjar"><img loading="lazy" decoding="async" src="principal.jpg" alt="Dr. Anoop Singh Gurjar"></a>
-<a class="contact-photo" href="tel:+919785829334" aria-label="Call Dr. Yog Prakash Bairwa"><img loading="lazy" decoding="async" src="yog.jpg" alt="Dr. Yog Prakash Bairwa"></a>
-<a class="contact-photo" href="tel:+918094751121" aria-label="Call Dilip Hengre"><img loading="lazy" decoding="async" src="dilip.jpg" alt="Dilip Hengre"></a>
-</div>
-<div class="contact-list">
-<a class="contact-row" href="tel:+919929094165"><span class="pc-main"><span class="pc-name">Dr. Anoop Singh Gurjar</span><span class="pc-post">Principal and Controller, GMC Barmer</span></span><span class="pc-phone">📞 +91 99290 94165</span></a>
-<a class="contact-row" href="tel:+919785829334"><span class="pc-main"><span class="pc-name">Dr. Yog Prakash Bairwa</span><span class="pc-post">Assistant Professor &amp; Sports In-charge, GMC, Barmer</span></span><span class="pc-phone">📞 +91 97858 29334</span></a>
-<a class="contact-row" href="tel:+918094751121"><span class="pc-main"><span class="pc-name">Dilip Hengre</span><span class="pc-post">Nursing Officer / IC Gym Cell, GMC Barmer</span></span><span class="pc-phone">📞 +91 80947 51121</span></a>
+<div class="contact-people">
+<a class="contact-person" href="tel:+919929094165" aria-label="Call Dr. Anoop Singh Gurjar"><span class="contact-photo"><img loading="lazy" decoding="async" src="principal.jpg" alt="Dr. Anoop Singh Gurjar"></span><span class="pc-name">Dr. Anoop Singh Gurjar</span><span class="pc-post">Principal and Controller, GMC Barmer</span><span class="pc-phone">📞 +91 99290 94165</span></a>
+<a class="contact-person" href="tel:+919785829334" aria-label="Call Dr. Yog Prakash Bairwa"><span class="contact-photo"><img loading="lazy" decoding="async" src="yog.jpg" alt="Dr. Yog Prakash Bairwa"></span><span class="pc-name">Dr. Yog Prakash Bairwa</span><span class="pc-post">Assistant Professor &amp; Sports In-charge, GMC, Barmer</span><span class="pc-phone">📞 +91 97858 29334</span></a>
+<a class="contact-person" href="tel:+918094751121" aria-label="Call Dilip Hengre"><span class="contact-photo"><img loading="lazy" decoding="async" src="dilip.jpg" alt="Dilip Hengre"></span><span class="pc-name">Dilip Hengre</span><span class="pc-post">Nursing Officer / IC Gym Cell, GMC Barmer</span><span class="pc-phone">📞 +91 80947 51121</span></a>
 </div>
 </div>
 </main>
