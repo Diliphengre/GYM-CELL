@@ -1114,25 +1114,13 @@ async function downloadPoster(){
  }catch(e){toastMsg('Poster download failed. Please try again.')}
 }
 
-// Buy Me a Coffee (Dilip): the top button is for payment-app
-// payment through Cashfree. Paste the activated Cashfree payment
-// link between the quotes below — this is the only place to change.
-// Until then, tapping shows a clear pending message and points to
-// the Show QR option directly below (no failing UPI deep link).
-const COFFEE_PAYMENT_LINK = '';
+// Buy Me a Coffee: QR-only flow. Tapping the top button opens the
+// UPI QR section directly below (no payment-link / gateway step).
 const COFFEE_UPI_ID = 'paytm.s27wx4z@pty';
 function openCoffeePayment(){
-  if (/^https:\/\//i.test(COFFEE_PAYMENT_LINK)) {
-    window.open(COFFEE_PAYMENT_LINK, '_blank', 'noopener');
-    return;
-  }
-  const status = document.getElementById('coffeePaymentStatus');
-  const qrBtn = document.querySelector('.coffee-show-qr-btn');
-  if (status) status.hidden = false;
-  toastMsg(typeof gymLang !== 'undefined' && gymLang === 'hi'
-    ? 'भुगतान लिंक सक्रिय होना बाकी है। कृपया नीचे Show QR से भुगतान करें।'
-    : 'Payment link activation is pending. Please use Show QR below to pay.');
-  if (qrBtn) qrBtn.focus({preventScroll:true});
+  const box = document.getElementById('coffeeFallback');
+  if (box && box.hidden) toggleCoffeeFallback();
+  if (box) box.scrollIntoView({behavior:'smooth', block:'nearest'});
 }
 function toggleCoffeeFallback(){
   const box = document.getElementById('coffeeFallback');
