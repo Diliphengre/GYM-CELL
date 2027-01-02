@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GYM CELL — Government Medical College, Barmer</title>
 <meta name="theme-color" content="#0b090c">
 <meta name="description" content="GYM CELL — Government Medical College, Barmer. Member attendance, streaks, leaderboard, notices, gallery, chat and My Trainer for the college gym.">
@@ -21,7 +21,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="GYM CELL">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script>/* Android app WebView marker (UA token GymCellApp): set before CSS paints so style.css can scope its splash/header animation exception to the app only. */if(/GymCellApp/i.test(navigator.userAgent))document.documentElement.classList.add('gymcell-app')</script><link rel="stylesheet" href="style.css?v=70"><link rel="stylesheet" href="style2.css?v=66"><link rel="stylesheet" href="style3.css?v=83"><link rel="stylesheet" href="exercise3d.css?v=3"><link rel="stylesheet" href="effects.css?v=1"><script>/* Early-tap queue: defer scripts load hone se pehle Admin/Login/nav
+<script>/* Android app WebView marker (UA token GymCellApp): set before CSS paints so style.css can scope its splash/header animation exception to the app only. */if(/GymCellApp/i.test(navigator.userAgent))document.documentElement.classList.add('gymcell-app');try{if(localStorage.getItem('gymcell-theme')==='light')document.documentElement.setAttribute('data-theme','light')}catch(e){}</script><link rel="stylesheet" href="style.css?v=70"><link rel="stylesheet" href="style2.css?v=66"><link rel="stylesheet" href="style3.css?v=84"><link rel="stylesheet" href="exercise3d.css?v=3"><link rel="stylesheet" href="effects.css?v=1"><link rel="stylesheet" href="theme.css?v=1"><script>/* Early-tap queue: defer scripts load hone se pehle Admin/Login/nav
 tap dead nahi hoga. Screen turant badlegi, asal function ready hote hi
 queue chalegi. */(function(){var q=[];window.__gymQueue=q;window.__gymCoreReady=false;
 function show(id){var menu=['attendance','members','leaderboardTab','records','workout','maintenance','equipment','notices','more'];document.body.classList.remove('page-dashboard','page-menu','page-profile','page-section');document.body.classList.add(menu.indexOf(id)>=0?'page-menu':id==='profile'?'page-profile':'page-section');document.querySelectorAll('section').forEach(function(s){s.classList.toggle('on',s.id===id)});var el=document.getElementById(id);if(el)el.scrollIntoView({block:'start'})}
@@ -278,9 +278,16 @@ setTimeout(function(){if(window.__gymCoreReady)return;try{var k='gymcell-boot-re
 </div></section>
 
 <div class="contact-always" id="contactUs"><h2>Contact Us</h2>
-<a class="call card principal-card" href="tel:+919929094165"><img loading="lazy" decoding="async" src="principal.jpg" alt="Dr. Anoop Singh Gurjar, Principal and Controller, GMC Barmer"><span class="pc-main"><span class="pc-name">Dr. Anoop Singh Gurjar</span><br><span class="pc-post">Principal and Controller, GMC Barmer</span><br><span class="pc-phone">📞 +91 99290 94165</span></span></a>
-<a class="call card principal-card" href="tel:+919785829334"><img loading="lazy" decoding="async" src="yog.jpg" alt="Dr. Yog Prakash Bairwa, Assistant Professor &amp; Sports In-charge, GMC, Barmer"><span class="pc-main"><span class="pc-name">Dr. Yog Prakash Bairwa</span><br><span class="pc-post">Assistant Professor &amp; Sports In-charge, GMC, Barmer</span><br><span class="pc-phone">📞 +91 97858 29334</span></span></a>
-<a class="call card principal-card" href="tel:+918094751121"><img loading="lazy" decoding="async" src="dilip.jpg" alt="Dilip Hengre, Nursing Officer / IC Gym Cell, GMC Barmer"><span class="pc-main"><span class="pc-name">Dilip Hengre</span><br><span class="pc-post">Nursing Officer / IC Gym Cell, GMC Barmer</span><br><span class="pc-phone">📞 +91 80947 51121</span></span></a>
+<div class="contact-photos">
+<a class="contact-photo" href="tel:+919929094165" aria-label="Call Dr. Anoop Singh Gurjar"><img loading="lazy" decoding="async" src="principal.jpg" alt="Dr. Anoop Singh Gurjar"></a>
+<a class="contact-photo" href="tel:+919785829334" aria-label="Call Dr. Yog Prakash Bairwa"><img loading="lazy" decoding="async" src="yog.jpg" alt="Dr. Yog Prakash Bairwa"></a>
+<a class="contact-photo" href="tel:+918094751121" aria-label="Call Dilip Hengre"><img loading="lazy" decoding="async" src="dilip.jpg" alt="Dilip Hengre"></a>
+</div>
+<div class="contact-list">
+<a class="contact-row" href="tel:+919929094165"><span class="pc-main"><span class="pc-name">Dr. Anoop Singh Gurjar</span><span class="pc-post">Principal and Controller, GMC Barmer</span></span><span class="pc-phone">📞 +91 99290 94165</span></a>
+<a class="contact-row" href="tel:+919785829334"><span class="pc-main"><span class="pc-name">Dr. Yog Prakash Bairwa</span><span class="pc-post">Assistant Professor &amp; Sports In-charge, GMC, Barmer</span></span><span class="pc-phone">📞 +91 97858 29334</span></a>
+<a class="contact-row" href="tel:+918094751121"><span class="pc-main"><span class="pc-name">Dilip Hengre</span><span class="pc-post">Nursing Officer / IC Gym Cell, GMC Barmer</span></span><span class="pc-phone">📞 +91 80947 51121</span></a>
+</div>
 </div>
 </main>
 <nav id="tabs" aria-label="GYM CELL menu">
@@ -306,6 +313,7 @@ setTimeout(function(){if(window.__gymCoreReady)return;try{var k='gymcell-boot-re
 </div>
 </div><br>GYM CELL • Government Medical College, Barmer<br><span style="display:inline-block;margin-top:6px;font-size:13px;line-height:1.55">Developed and Maintained by<br><b style="color:#ffb3ba;letter-spacing:.5px">DILIP HENGRE</b><br><span style="font-size:18px">🫶</span></span>
 <div id="langWrap">
+<button id="themeBtn" onclick="toggleGymTheme()" aria-label="Switch to light mode" aria-pressed="false"><svg class="theme-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5 5l1.7 1.7M17.3 17.3L19 19M19 5l-1.7 1.7M6.7 17.3L5 19"/></svg><svg class="theme-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/></svg><span class="theme-label">Light</span></button>
 <button id="langBtn" onclick="toggleLangMenu()" aria-label="Change language / भाषा बदलें" aria-haspopup="true">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg>
 <span class="lang-code">EN</span></button>
@@ -342,4 +350,4 @@ setTimeout(function(){if(window.__gymCoreReady)return;try{var k='gymcell-boot-re
 <button class="btn grey" style="width:100%;margin-top:14px" onclick="closeDangerView()">Close — back to Danger Zone</button>
 </div></div>
 <div id="imgOverlay" onclick="closeNoticeImage()" role="dialog" aria-modal="true" aria-label="Image preview, tap to close" tabindex="-1"><img id="imgOverlayImg" alt="Notice image"></div>
-<script defer src="admin.js?v=62"></script><script defer src="app.js?v=80"></script><script defer src="app2.js?v=86"></script><script defer src="chat.js?v=52"></script><script defer src="trainer.js?v=71"></script><script defer src="i18n.js?v=84"></script><script defer src="exercise3d.js?v=3"></script><script defer src="effects.js?v=1"></script></body></html>
+<script defer src="admin.js?v=62"></script><script defer src="app.js?v=80"></script><script defer src="app2.js?v=86"></script><script defer src="chat.js?v=52"></script><script defer src="trainer.js?v=71"></script><script defer src="i18n.js?v=84"></script><script defer src="exercise3d.js?v=3"></script><script defer src="effects.js?v=1"></script><script defer src="theme.js?v=1"></script></body></html>
