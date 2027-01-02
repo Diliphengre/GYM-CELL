@@ -1,0 +1,43 @@
+/* Premium tap + scroll effects (Dilip, 2027-01-02): instant press
+   feedback, ripple glow, smooth card reveal and subtle parallax.
+   Transform/opacity only so scrolling stays fast; no layout work. */
+:root{--gc-scroll-glow:0;--gc-hero-y:0px}
+.gc-ripple-host{position:relative;overflow:hidden}
+.gc-ripple{position:absolute;border-radius:50%;pointer-events:none;z-index:3;
+ background:radial-gradient(circle,rgba(255,225,150,.55) 0%,rgba(255,120,110,.32) 42%,rgba(225,29,46,0) 72%);
+ transform:translate(-50%,-50%) scale(.15);opacity:.95;
+ animation:gcRipple .52s cubic-bezier(.22,.61,.36,1) forwards}
+@keyframes gcRipple{to{transform:translate(-50%,-50%) scale(1);opacity:0}}
+button,a,[role="button"],summary,.card,.stat,.dash-card,.trainer-card,.admin-sec{
+ transition:transform .14s cubic-bezier(.22,.61,.36,1),box-shadow .18s ease,filter .18s ease,border-color .18s ease}
+.gc-pressing{filter:brightness(1.14) saturate(1.08);
+ box-shadow:0 0 0 1px rgba(255,217,122,.38),0 10px 30px rgba(225,29,46,.30),inset 0 1px 0 rgba(255,255,255,.42)!important}
+button.gc-pressing,a.gc-pressing,[role="button"].gc-pressing,summary.gc-pressing{transform:scale(.972)}
+.card.gc-pressing,.dash-card.gc-pressing,.trainer-card.gc-pressing,.admin-sec.gc-pressing{transform:scale(.992)}
+.page-pill button.gc-pressing,#tabs button.gc-pressing{transform:none}
+@media(hover:hover) and (pointer:fine){
+ button:hover,a:hover,[role="button"]:hover,summary:hover{filter:brightness(1.07)}
+ .card:hover,.dash-card:hover,.trainer-card:hover{border-color:rgba(255,217,122,.42);
+  box-shadow:0 16px 38px rgba(0,0,0,.36),0 0 24px rgba(193,20,39,.16),inset 0 1px 0 rgba(255,255,255,.34)}
+}
+/* Scroll reveal: JS only arms cards below the fold, so first paint and
+   above-the-fold content never flash or wait. */
+.gc-reveal{opacity:0;transform:translateY(22px) scale(.992)}
+.gc-reveal.gc-in{opacity:1;transform:none;
+ transition:opacity .55s cubic-bezier(.22,.61,.36,1),transform .55s cubic-bezier(.22,.61,.36,1)}
+.gc-scroll-progress{position:fixed;left:0;top:0;height:3px;width:100%;z-index:120;pointer-events:none;
+ transform-origin:0 50%;transform:scaleX(0);
+ background:linear-gradient(90deg,#ffd97a,#ff5a4e,#c11427);
+ box-shadow:0 0 14px rgba(255,90,78,.75)}
+.gc-scroll-glow{position:fixed;left:50%;top:-18vh;width:min(760px,130vw);height:52vh;z-index:0;pointer-events:none;
+ border-radius:50%;opacity:calc(.16 + var(--gc-scroll-glow)*.20);
+ background:radial-gradient(ellipse at center,rgba(255,92,72,.42),rgba(150,16,38,.18) 48%,transparent 72%);
+ transform:translate3d(-50%,var(--gc-hero-y),0);will-change:transform,opacity}
+body.gc-scrolled .page-pill{box-shadow:inset 0 1px 0 rgba(255,255,255,.52),inset 0 -1px 0 rgba(255,255,255,.10),0 26px 58px rgba(0,0,0,.66),0 0 34px rgba(193,20,39,.28)}
+body.gc-scrolled #tabs{box-shadow:0 18px 44px rgba(0,0,0,.48),0 0 26px rgba(193,20,39,.20)}
+@media(prefers-reduced-motion:reduce){
+ .gc-ripple,.gc-scroll-progress,.gc-scroll-glow{display:none!important}
+ .gc-reveal{opacity:1!important;transform:none!important;transition:none!important}
+ button,a,[role="button"],summary,.card,.stat,.dash-card,.trainer-card,.admin-sec{transition:none!important}
+ .gc-pressing{transform:none!important}
+}
