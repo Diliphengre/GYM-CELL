@@ -88,8 +88,8 @@ html[data-theme="light"] .page-lens{background:linear-gradient(145deg,rgba(255,2
 
 /* Footer credit calligraphy (Dilip, 2027-01-02) */
 .footer-credit{display:inline-block;margin-top:6px;font-size:13px;line-height:1.55}
-.footer-name{display:inline-block;margin:2px 0 -2px;font-family:"Great Vibes","Snell Roundhand","Apple Chancery","Brush Script MT",cursive;font-size:30px;font-weight:400;letter-spacing:.02em;line-height:1.25;color:#ffd97a;text-shadow:0 2px 14px rgba(255,190,70,.28)}
-html[data-theme="light"] .footer-name{color:#12090d;text-shadow:none}
+.footer-signature{display:block;width:min(210px,62vw);height:auto;margin:3px auto -4px;filter:brightness(1.45) saturate(1.25) drop-shadow(0 2px 10px rgba(255,45,45,.35))}
+html[data-theme="light"] .footer-signature{filter:none}
 
 /* Light-mode clear-text audit (Dilip, 2027-01-02): every faint label,
    muted line and placeholder on a light surface reads dark and clear.
