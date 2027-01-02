@@ -853,7 +853,7 @@ function setLensPos(centerIdx,scale){
  const w=lensSegW();
  const x=Math.max(0,Math.min(2,centerIdx))*w;
  const reduced=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
- lens.style.transform='translateX('+x+'px) scale('+(reduced?1:(scale||1))+')';
+ lens.style.transform='translate3d('+x+'px,0,0) scale('+(reduced?1:(scale||1))+')';
 }
 function syncPageLens(){
  const pill=byId('pagePill');if(!pill||pill.classList.contains('dragging'))return;

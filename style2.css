@@ -65,3 +65,23 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .btn,button,input,select{min-height:44px}
 textarea{min-height:44px}
 .legal-nav a{display:inline-flex;align-items:center;min-height:44px;padding:6px 4px}
+
+/* No ghost copy (Dilip, 2027-01-02): iOS backdrop-filter on the fixed
+   pill repainted the moving lens at its old position. Glass blur now
+   sits on a separate static ::before layer; the single lens is the
+   only moving glass surface and active buttons add no second oval. */
+.page-pill{isolation:isolate;overflow:hidden;background:transparent!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.page-pill::before{content:"";position:absolute;inset:0;z-index:0;border-radius:inherit;pointer-events:none;background:linear-gradient(145deg,rgba(58,48,58,.72),rgba(28,20,30,.62));-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%)}
+.page-pill button,.page-pill button.on,.page-pill button.lens-preview,.page-pill button.gc-pressing{background:transparent!important;border:0!important;box-shadow:none!important;filter:none!important}
+.page-lens{z-index:1;will-change:transform;-webkit-backface-visibility:hidden;backface-visibility:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(255,255,255,.24),0 4px 14px rgba(0,0,0,.30)}
+.page-lens::before,.page-lens::after{display:none!important}
+.page-pill.dragging .page-lens{box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.30),0 6px 18px rgba(0,0,0,.36)}
+/* Menu tabs: one active surface only, no animated icon/shadow trail
+   while the tab row or page scrolls. */
+#tabs{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(28,18,28,.88)!important}
+#tabs button{transition:color .18s ease!important}
+#tabs button .ic,#tabs button.on .ic,#tabs button.tap .ic{animation:none!important;transform:none!important}
+#tabs button.gc-pressing{filter:none!important;box-shadow:none!important}
+html[data-theme="light"] .page-pill::before{background:linear-gradient(145deg,rgba(255,255,255,.86),rgba(255,238,232,.72))}
+html[data-theme="light"] #tabs{background:rgba(255,252,250,.92)!important}
+html[data-theme="light"] .page-lens{box-shadow:inset 0 1px 0 #fff,inset 0 -1px 0 rgba(122,16,32,.10),0 5px 16px rgba(74,20,32,.18)}
