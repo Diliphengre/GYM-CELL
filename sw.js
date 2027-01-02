@@ -6,8 +6,8 @@
 // deliberately NOT precached: they are cached cache-first at runtime
 // the first time the trainer actually needs them, so install stays
 // light and one missing chunk can never block the whole precache.
-const CACHE = 'gym-cell-v130';
-const CORE = ['/', '/index.html', '/style.css?v=70', '/style2.css?v=67', '/style3.css?v=89', '/exercise3d.css?v=3', '/effects.css?v=1', '/theme.css?v=7', '/app.js?v=80', '/admin.js?v=62', '/app2.js?v=88', '/chat.js?v=52', '/trainer.js?v=71', '/i18n.js?v=84', '/exercise3d.js?v=3', '/effects.js?v=1', '/theme.js?v=1', '/manifest.json', '/icon-192.png', '/college-logo.jpg', '/hero.jpg', '/logo.jpg', '/alex-brush.woff2'];
+const CACHE = 'gym-cell-v131';
+const CORE = ['/', '/index.html', '/style.css?v=70', '/style2.css?v=67', '/style3.css?v=89', '/exercise3d.css?v=3', '/effects.css?v=2', '/theme.css?v=7', '/app.js?v=80', '/admin.js?v=62', '/app2.js?v=88', '/chat.js?v=52', '/trainer.js?v=71', '/i18n.js?v=84', '/exercise3d.js?v=3', '/effects.js?v=2', '/theme.js?v=1', '/manifest.json', '/icon-192.png', '/college-logo.jpg', '/hero.jpg', '/logo.jpg', '/alex-brush.woff2'];
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
