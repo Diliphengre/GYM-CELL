@@ -144,7 +144,7 @@ const TRAINER_PLANS = {
     thu: ['Light Recovery', [['Treadmill Walk', '20 min'], ['Stretching', '8 min'], ['Crunch', '2 × 12']]],
     fri: ['Full Body C', [['Bodyweight Squat', '3 × 12'], ['Push-up', '3 × 10'], ['Lat Pulldown', '3 × 12'], ['Leg Curl', '2 × 12'], ['Dumbbell Curl', '2 × 12']]],
     sat: ['Cardio + Legs', [['Cycling', '15 min'], ['Leg Extension', '2 × 12'], ['Calf Raise', '3 × 15'], ['Plank', '3 × 30 sec']]],
-    sun: ['Rest / Recovery', [['Stretching', '10 min'], ['Treadmill Walk', '15 min']]],
+    sun: ['Holiday / Rest', []],
   },
   intermediate: {
     mon: ['Chest + Triceps', [['Bench Press', '4 × 10'], ['Incline Dumbbell Press', '3 × 10'], ['Chest Fly', '3 × 12'], ['Triceps Pushdown', '3 × 12'], ['Push-up', '2 × 15']]],
@@ -153,7 +153,7 @@ const TRAINER_PLANS = {
     thu: ['Shoulders + Abs', [['Shoulder Press', '4 × 10'], ['Lateral Raise', '3 × 12'], ['Reverse Fly', '3 × 12'], ['Crunch', '3 × 15'], ['Plank', '3 × 45 sec']]],
     fri: ['Arms + Chest Light', [['Bench Press', '3 × 12'], ['Dumbbell Curl', '4 × 12'], ['Overhead Triceps Extension', '3 × 12'], ['Push-up', '3 × 15']]],
     sat: ['Full Body + Cardio', [['Squat', '3 × 12'], ['Lat Pulldown', '3 × 12'], ['Shoulder Press', '3 × 10'], ['Treadmill Walk', '20 min'], ['Crunch', '3 × 15']]],
-    sun: ['Rest / Recovery', [['Stretching', '10 min'], ['Treadmill Walk', '20 min']]],
+    sun: ['Holiday / Rest', []],
   },
   expert: {
     mon: ['Chest + Triceps Heavy', [['Bench Press', '5 × 6'], ['Incline Dumbbell Press', '4 × 8'], ['Chest Fly', '4 × 10'], ['Bench Dips', '4 × 15'], ['Triceps Pushdown', '4 × 12'], ['Push-up', '3 × 25']]],
@@ -162,7 +162,7 @@ const TRAINER_PLANS = {
     thu: ['Shoulders + Abs', [['Shoulder Press', '5 × 8'], ['Lateral Raise', '4 × 14'], ['Front Raise', '3 × 12'], ['Reverse Fly', '4 × 12'], ['Crunch', '4 × 20'], ['Plank', '3 × 75 sec']]],
     fri: ['Arms + Chest', [['Bench Press', '4 × 8'], ['Dumbbell Curl', '5 × 10'], ['Overhead Triceps Extension', '4 × 12'], ['Chest Fly', '3 × 12'], ['Push-up', '4 × 25']]],
     sat: ['Full Body Power', [['Deadlift', '4 × 6'], ['Squat', '4 × 8'], ['Bench Press', '4 × 8'], ['Lat Pulldown', '4 × 10'], ['Cycling', '20 min']]],
-    sun: ['Rest / Recovery', [['Stretching', '12 min'], ['Treadmill Walk', '25 min']]],
+    sun: ['Holiday / Rest', []],
   },
 };
 let trainerLevelLocal = 'beginner';
@@ -192,7 +192,7 @@ async function trainerPickLevel(level) {
   renderTrainer(true);
 }
 async function trainerStartWorkout() {
-  if (!trainerIsToday()) return;
+  if (!trainerIsToday() || todayKeyIST() === 'sun') return;
   try {
     const d = await api({ action: 'trainerTaskStart', level: trainerLevel() });
     if (d.trainer) S.trainer = d.trainer;
@@ -201,7 +201,7 @@ async function trainerStartWorkout() {
   } catch (e) { toastMsg(e.message, false); }
 }
 async function trainerTaskDone(name, done) {
-  if (!trainerIsToday()) return;
+  if (!trainerIsToday() || todayKeyIST() === 'sun') return;
   const plan = trainerPlanToday();
   try {
     const d = await api({ action: 'trainerTaskDone', level: plan.level, ex: name, done, total: plan.tasks.length });
@@ -461,6 +461,7 @@ function renderTrainer(force) {
   const today = todayKeyIST();
   const selected = trainerSelectedDay || today;
   const isToday = selected === today;
+  const isHoliday = selected === 'sun';
   const plan = trainerPlanForDay(selected);
   const previousVideo = document.getElementById('trVideo');
   const videoState = previousVideo ? { slug: previousVideo.dataset.exercise, time: previousVideo.currentTime, paused: previousVideo.paused, rate: previousVideo.playbackRate } : null;
@@ -477,7 +478,7 @@ function renderTrainer(force) {
   const progress = [...d.sets].reverse().slice(0, 12);
   box.innerHTML = `
   <div class="tr-hero">
-    <div><span class="tr-kicker">GYM CELL</span><h3>Train with confidence</h3><p>Weekly training · 3D exercise guides</p></div>
+    <div><span class="tr-kicker">GYM CELL</span><h3>Train with confidence</h3><p>6-day training · Sunday holiday · 3D exercise guides</p></div>
     <span class="tr-hero-visual"><img class="tr-hero-art tr-clear-video" src="trainer-transparent.webp?v=1" data-animated-src="trainer-transparent.webp?v=1" data-poster-src="trainer-poster.png?v=45" width="720" height="880" alt="Trainer lifting a barbell"></span>
   </div>
   <div class="card tr-plan">
@@ -489,13 +490,13 @@ function renderTrainer(force) {
     </div>
     <div class="tr-head">
       <span class="tr-head-text">
-        <span class="wo-day">${esc(dayName)} • ${isToday ? "Today's workout" : 'Preview'}</span>
+        <span class="wo-day">${esc(dayName)} • ${isHoliday ? 'Holiday' : isToday ? "Today's workout" : 'Preview'}</span>
         <span class="wo-title">${esc(day.title)}</span>
-        <span class="tr-progress-text">${isToday ? doneCount+'/'+plan.tasks.length+' tasks done' : plan.tasks.length+' exercises'}</span>
+        <span class="tr-progress-text">${isHoliday ? 'No workout tasks' : isToday ? doneCount+'/'+plan.tasks.length+' tasks done' : plan.tasks.length+' exercises'}</span>
       </span>
     </div>
-    ${isToday ? `<div class="tr-progress-bar"><span style="width:${plan.tasks.length ? Math.round(doneCount / plan.tasks.length * 100) : 0}%"></span></div>` : '<p class="tr-preview-note">Preview only. Workout logging is available on the current day.</p>'}
-    ${isToday ? (logged ? (allDone
+    ${isHoliday ? '<p class="tr-preview-note">Sunday is a holiday. Rest and recover — no workout tasks today.</p>' : isToday ? `<div class="tr-progress-bar"><span style="width:${plan.tasks.length ? Math.round(doneCount / plan.tasks.length * 100) : 0}%"></span></div>` : '<p class="tr-preview-note">Preview only. Workout logging is available on the current day.</p>'}
+    ${isHoliday ? '' : isToday ? (logged ? (allDone
       ? `<p class="tr-complete">Workout complete${taskDay && taskDay.finishedAt ? ' at ' + esc(trainerClock(taskDay.finishedAt)) : ''}${taskDay && taskDay.startedAt && taskDay.finishedAt ? ' • Total time ' + esc(trainerDuration(taskDay.startedAt, taskDay.finishedAt)) : ''}</p>`
       : taskDay && taskDay.startedAt
         ? `<p class="muted tr-started">Started at ${esc(trainerClock(taskDay.startedAt))} — tap Done as you finish each task.</p>`

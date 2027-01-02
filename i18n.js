@@ -31,8 +31,8 @@ const HI = {
   '🔒 Admin Login': '🔒 एडमिन लॉगिन',
   // Trainer
   'MY TRAINER': 'मेरा ट्रेनर', 'My Trainer': 'मेरा ट्रेनर', 'Open': 'खोलें', 'Live Trainer': 'लाइव ट्रेनर',
-  "Weekly plan • 3D exercise videos • Sets • Water • Progress":
-    'साप्ताहिक प्लान • 3D एक्सरसाइज़ वीडियो • सेट • पानी • प्रगति',
+  "6-day plan • Sunday holiday • 3D exercise videos • Sets • Water • Progress":
+    '6 दिन का प्लान • रविवार छुट्टी • 3D एक्सरसाइज़ वीडियो • सेट • पानी • प्रगति',
   "Your personal training corner. Follow today's plan, write your sets, and watch your own progress. Only you can see your record.":
     'आपका अपना ट्रेनिंग कोना। आज का प्लान देखें, अपने सेट लिखें,  अपनी प्रगति देखें। आपका रिकॉर्ड सिर्फ़ आप देख सकते हैं।',
   "Today's workout": 'आज का वर्कआउट', 'Muscle:': 'मांसपेशी:', 'How to do it:': 'कैसे करें:',
@@ -522,6 +522,9 @@ HI_PATTERNS.push(
 Object.assign(HI_TRAINER, {
   'Train with confidence': 'आत्मविश्वास के साथ ट्रेनिंग करें',
   'Weekly training · 3D exercise guides': 'साप्ताहिक ट्रेनिंग · 3D एक्सरसाइज़ गाइड',
+  '6-day training · Sunday holiday · 3D exercise guides': '6 दिन ट्रेनिंग · रविवार छुट्टी · 3D एक्सरसाइज़ गाइड',
+  'Holiday / Rest': 'छुट्टी / आराम', 'Holiday': 'छुट्टी', 'No workout tasks': 'कोई वर्कआउट टास्क नहीं',
+  'Sunday is a holiday. Rest and recover — no workout tasks today.': 'रविवार को छुट्टी है। आराम करें — आज कोई वर्कआउट टास्क नहीं है।',
   'Mon':'सोम','Tue':'मंगल','Wed':'बुध','Thu':'गुरु','Fri':'शुक्र','Sat':'शनि','Sun':'रवि',
   'Preview':'झलक','3D exercise guide':'3D एक्सरसाइज़ गाइड',
   'Illustrated guide':'चित्रात्मक गाइड','Speed':'गति','↻ Replay':'↻ फिर चलाएँ',

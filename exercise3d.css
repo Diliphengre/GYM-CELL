@@ -28,7 +28,7 @@
 .ex3d-loading[hidden]{display:none}
 .ex3d-spinner{width:38px;height:38px;margin:0 auto 12px;border-radius:50%;border:4px solid rgba(255,255,255,.25);border-top-color:#f4c542;animation:ex3dSpin .8s linear infinite}
 @keyframes ex3dSpin{to{transform:rotate(360deg)}}
-.ex3d-controls{position:absolute;left:10px;right:10px;bottom:10px;z-index:3;display:flex;align-items:center;gap:10px;padding:10px;border-radius:18px;background:rgba(8,4,6,.66);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(14px)}
+.ex3d-controls{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px;border-radius:18px;background:rgba(8,4,6,.66);border:1px solid rgba(255,255,255,.16)}
 .ex3d-play{flex:none;width:48px;height:48px;border-radius:50%;border:1px solid rgba(255,217,122,.7);background:linear-gradient(135deg,#d71932,#8f0f22);color:#fff;font-size:19px;cursor:pointer}
 .ex3d-now{min-width:0;flex:1}.ex3d-now b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ex3d-now small{display:block;color:#e8d8d2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
 .ex3d-speed{display:flex;gap:5px;flex:none}.ex3d-speed button{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);color:#fff;border-radius:999px;padding:7px 9px;font:inherit;font-size:13px;font-weight:800;cursor:pointer}.ex3d-speed button.on{background:#fff;color:#5b0d18}

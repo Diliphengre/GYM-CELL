@@ -55,7 +55,7 @@ Both apps open the live GYM CELL web app full-screen, so every update appears au
 - Mobile numbers are visible only in the Admin Panel, not to everyone.
 
 ## My Trainer and 3D Exercise Library
-- My Trainer has a Monday–Sunday weekly plan, Beginner/Intermediate/Expert levels, exercise guides and videos, set logging, water counting, and progress.
+- My Trainer has a Monday–Saturday 6-day plan with Sunday as a holiday/rest day, Beginner/Intermediate/Expert levels, exercise guides and videos, set logging, water counting, and progress.
 - Below it, the **3D Exercise Library** has 684 exercises with search, muscle-group filters, Male/Female bodies, drag-to-rotate 3D animation, speed control, and correct-form/common-mistake views. The heavy 3D player loads only when the library is opened.
 
 ## Maintenance and Equipment

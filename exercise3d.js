@@ -58,12 +58,12 @@
       '<div class="ex3d-stage" id="ex3dStage">' +
       '<span class="ex3d-badge">3D</span><span class="ex3d-drag">Drag to rotate</span>' +
       '<canvas id="ex3dCanvas" aria-label="3D exercise. Drag to rotate."></canvas>' +
-      '<div class="ex3d-loading" id="ex3dLoading"><div><div class="ex3d-spinner"></div><span id="ex3dLoadingText">Loading 3D library…</span></div></div>' +
+      '<div class="ex3d-loading" id="ex3dLoading"><div><div class="ex3d-spinner"></div><span id="ex3dLoadingText">Loading 3D library…</span></div></div></div>' +
       '<div class="ex3d-controls"><button type="button" class="ex3d-play" id="ex3dPlay" aria-label="Pause">❚❚</button>' +
       '<div class="ex3d-now"><b id="ex3dNowName">Barbell Bench Press</b><small id="ex3dNowMeta">Chest</small></div>' +
       '<div class="ex3d-speed" role="group" aria-label="Speed">' +
       '<button type="button" data-ex3d-speed="0.5" aria-pressed="' + (state.speed === 0.5) + '" class="' + (state.speed === 0.5 ? 'on' : '') + '">0.5×</button>' +
-      '<button type="button" data-ex3d-speed="1" aria-pressed="' + (state.speed === 1) + '" class="' + (state.speed === 1 ? 'on' : '') + '">1×</button></div></div></div>' +
+      '<button type="button" data-ex3d-speed="1" aria-pressed="' + (state.speed === 1) + '" class="' + (state.speed === 1 ? 'on' : '') + '">1×</button></div></div>' +
       '<input class="ex3d-seek" id="ex3dSeek" type="range" min="0" max="100" value="0" aria-label="Exercise frame">' +
       '<div class="ex3d-muscles" id="ex3dMuscles" aria-label="Working muscles"></div>' +
       '<div class="ex3d-segment" role="group" aria-label="Form">' +
